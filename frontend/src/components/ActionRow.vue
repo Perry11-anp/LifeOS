@@ -6,7 +6,7 @@ import type { Action, PracticeResult } from '../api'
 import { actionDetailLink, patchPlannedAction } from '../planning'
 import PracticeResultForm from './PracticeResultForm.vue'
 
-const props = defineProps<{ action: Action }>()
+const props = defineProps<{ action: Action; hideSource?: boolean; showDate?: boolean }>()
 const emit = defineEmits<{ updated: [action: Action] }>()
 
 const editing = ref<'title' | 'date' | 'result'>()
@@ -17,7 +17,10 @@ const errorMessage = ref('')
 const editInput = ref<HTMLInputElement>()
 const editButton = ref<HTMLButtonElement>()
 const detailLink = computed(() => actionDetailLink(props.action))
-const sourceLabels = { temporary: '临时事项', plan: '年度计划', practice: '刻意练习', project: '事业发展 · 项目', contact: '事业发展 · 人脉' }
+const sourceLabels = {
+  temporary: '临时事项', plan: '年度计划', practice: '刻意练习', project: '事业发展 · 项目',
+  contact: '事业发展 · 人脉', learning: '终身学习', hobby: '兴趣爱好',
+}
 const completionLabel = computed(() => {
   const { title, kind, completed } = props.action
   if (!completed) return `为「${title}」标记完成`
@@ -144,8 +147,9 @@ function toggleCompletion() {
         <p class="action-source">
           {{ sourceLabels[action.kind ?? 'temporary'] }}
           <span v-if="action.result"> · {{ action.result.minutes }} 分钟</span>
+          <span v-if="showDate"> · <time :datetime="action.date">{{ action.date }}</time></span>
         </p>
-        <RouterLink v-if="detailLink" class="text-link action-detail-link" :to="detailLink">
+        <RouterLink v-if="detailLink && !hideSource" class="text-link action-detail-link" :to="detailLink">
           查看来源
         </RouterLink>
       </div>

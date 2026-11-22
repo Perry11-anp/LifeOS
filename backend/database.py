@@ -204,6 +204,64 @@ MIGRATIONS = (
         """,
         "CREATE INDEX health_occurrences_by_date ON health_occurrences (scheduled_date)",
     ),
+    (
+        """
+        CREATE TABLE learning_directions (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        """
+        CREATE TABLE learning_resources (
+            id INTEGER PRIMARY KEY,
+            direction_id INTEGER NOT NULL REFERENCES learning_directions(id),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('book', 'course', 'other')),
+            status TEXT NOT NULL CHECK (status IN ('planned', 'active', 'completed')),
+            notes TEXT NOT NULL DEFAULT '',
+            application TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        "CREATE INDEX learning_resources_by_direction ON learning_resources (direction_id)",
+        """
+        CREATE TABLE hobbies (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        """
+        CREATE TABLE hobby_entries (
+            id INTEGER PRIMARY KEY,
+            hobby_id INTEGER NOT NULL REFERENCES hobbies(id),
+            name TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('activity', 'work')),
+            occurred_on TEXT NOT NULL,
+            notes TEXT NOT NULL DEFAULT '',
+            location TEXT NOT NULL DEFAULT '',
+            rating INTEGER CHECK (rating BETWEEN 1 AND 10),
+            attachment_id INTEGER UNIQUE REFERENCES attachments(id)
+        )
+        """,
+        "CREATE INDEX hobby_entries_by_hobby ON hobby_entries (hobby_id, occurred_on DESC, id DESC)",
+        """
+        CREATE TABLE moments (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            year INTEGER NOT NULL CHECK (year BETWEEN 1 AND 9999),
+            occurred_on TEXT,
+            significance TEXT NOT NULL DEFAULT '',
+            annual_goal_id INTEGER REFERENCES annual_goals(id),
+            CHECK (occurred_on IS NULL OR substr(occurred_on, 1, 4) = printf('%04d', year))
+        )
+        """,
+        "CREATE INDEX moments_by_year ON moments (year DESC, occurred_on DESC, id DESC)",
+        "ALTER TABLE actions ADD COLUMN learning_resource_id INTEGER REFERENCES learning_resources(id)",
+        "ALTER TABLE actions ADD COLUMN hobby_id INTEGER REFERENCES hobbies(id)",
+        "CREATE INDEX actions_by_learning ON actions (learning_resource_id) WHERE learning_resource_id IS NOT NULL",
+        "CREATE INDEX actions_by_hobby ON actions (hobby_id) WHERE hobby_id IS NOT NULL",
+    ),
 )
 
 ACTION_SELECT = """
@@ -271,6 +329,10 @@ def serialize_action(row: sqlite3.Row) -> dict:
         action["projectId"] = row["project_id"]
     if row["kind"] == "contact":
         action["contactId"] = row["contact_id"]
+    if row["kind"] == "learning":
+        action["resourceId"] = row["learning_resource_id"]
+    if row["kind"] == "hobby":
+        action["hobbyId"] = row["hobby_id"]
     if row["kind"] == "practice":
         result = None if row["minutes"] is None else {
             "minutes": row["minutes"], "feedback": row["feedback"],
@@ -338,18 +400,24 @@ def add_action(
     database_path: Path, title: str, scheduled_date: str, *,
     kind: str = "temporary", month_goal_id: Optional[int] = None, skill_id: Optional[int] = None,
     difficulty: str = "", method: str = "", result: Optional[dict] = None,
+    resource_id: Optional[int] = None, hobby_id: Optional[int] = None,
 ) -> dict:
     with closing(connect(database_path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         validate_action_references(connection, {"monthGoalId": month_goal_id, "skillId": skill_id})
+        require_reference(connection, "learning_resources", resource_id, "找不到关联的学习资料。")
+        require_reference(connection, "hobbies", hobby_id, "找不到关联的爱好。")
         cursor = connection.execute(
             """
-            INSERT INTO actions (title, scheduled_date, kind, month_goal_id, skill_id, difficulty, method, completed, is_scheduled)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO actions (
+                title, scheduled_date, kind, month_goal_id, skill_id, difficulty, method, completed, is_scheduled,
+                learning_resource_id, hobby_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 title, scheduled_date, kind, month_goal_id, skill_id,
-                difficulty, method, result is not None, result is None,
+                difficulty, method, result is not None, result is None, resource_id, hobby_id,
             ),
         )
         action_id = cursor.lastrowid

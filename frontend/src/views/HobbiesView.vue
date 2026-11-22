@@ -1,0 +1,151 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import LibraryActions from '../components/LibraryActions.vue'
+import { encodeImage, readHobbies, saveCollection, saveHobbyEntry, useLibraryRecords } from '../library'
+import type { Collection, HobbyEntry } from '../library'
+
+const route = useRoute()
+const router = useRouter()
+const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readHobbies)
+const hobby = computed(() => data.value?.hobbies.find((item) => String(item.id) === route.query.hobby))
+const entries = computed(() => data.value?.entries.filter((item) => item.hobbyId === hobby.value?.id) ?? [])
+const hobbyForm = ref<Omit<Collection, 'id'> & { id?: number }>()
+const entryForm = ref<Omit<HobbyEntry, 'id' | 'rating'> & { id?: number; rating: number | string; image?: File; removeImage: boolean }>()
+
+watch(() => route.query.hobby, () => {
+  hobbyForm.value = undefined
+  entryForm.value = undefined
+})
+
+function openHobby(item?: Collection) {
+  hobbyForm.value = { id: item?.id, name: item?.name ?? '', description: item?.description ?? '' }
+  error.value = ''
+}
+
+function openEntry(item?: HobbyEntry) {
+  if (!hobby.value) return
+  entryForm.value = {
+    id: item?.id, hobbyId: hobby.value.id, name: item?.name ?? '', kind: item?.kind ?? 'activity',
+    date: item?.date ?? data.value?.today ?? '', notes: item?.notes ?? '', location: item?.location ?? '',
+    rating: item?.rating ?? '', attachmentId: item?.attachmentId ?? null, removeImage: false,
+  }
+  error.value = ''
+}
+
+function pickImage(event: Event) {
+  if (entryForm.value) entryForm.value.image = (event.target as HTMLInputElement).files?.[0]
+}
+
+function submitHobby() {
+  const form = hobbyForm.value
+  if (!form) return
+  void submit(async () => {
+    const { id, ...values } = form
+    const item = await saveCollection('hobbies', values, id)
+    hobbyForm.value = undefined
+    await router.replace({ name: 'hobbies', query: { hobby: item.id } })
+  })
+}
+
+function submitEntry() {
+  const form = entryForm.value
+  if (!form) return
+  void submit(async () => {
+    const { id, attachmentId, image, removeImage, rating, ...values } = form
+    await saveHobbyEntry({
+      ...values, rating: rating === '' ? null : Number(rating),
+      image: image ? await encodeImage(image) : removeImage ? null : undefined,
+    }, id)
+    entryForm.value = undefined
+  })
+}
+</script>
+
+<template>
+  <header class="page-header"><h1>兴趣爱好</h1></header>
+  <div v-if="loadingError" class="load-error">
+    <p class="error-message" role="alert">{{ loadingError }}</p>
+    <button class="secondary-button" type="button" @click="load">重新加载</button>
+  </div>
+  <p v-else-if="!data" class="loading" role="status">正在读取爱好记录…</p>
+  <div v-if="data" class="planning-view">
+    <section class="panel planning-panel" aria-label="爱好档案">
+      <div class="planning-header">
+        <h2>爱好档案</h2>
+        <button class="primary-button" type="button" @click="openHobby()">新建爱好</button>
+      </div>
+      <ul v-if="data.hobbies.length" class="planning-menu">
+        <li v-for="item in data.hobbies" :key="item.id">
+          <RouterLink :to="{ name: 'hobbies', query: { hobby: item.id } }" :aria-current="item.id === hobby?.id ? 'true' : undefined">
+            {{ item.name }}
+          </RouterLink>
+        </li>
+      </ul>
+      <p v-else-if="!hobbyForm" class="planning-empty">创建一个爱好，保存相关活动与作品。</p>
+      <form v-if="hobbyForm" class="planning-form planning-subsection" @submit.prevent="submitHobby">
+        <label>爱好名称<input v-model="hobbyForm.name" maxlength="200" required /></label>
+        <label class="planning-wide">爱好说明<textarea v-model="hobbyForm.description" rows="2" maxlength="2000" /></label>
+        <div class="planning-wide planning-actions">
+          <button class="primary-button" type="submit" :disabled="saving">保存爱好</button>
+          <button class="secondary-button" type="button" @click="hobbyForm = undefined">取消</button>
+        </div>
+      </form>
+    </section>
+    <section v-if="hobby" class="panel planning-panel" aria-label="爱好详情">
+      <div class="planning-header">
+        <h2>{{ hobby.name }}</h2>
+        <div class="planning-actions">
+          <button class="secondary-button" type="button" @click="openHobby(hobby)">编辑爱好</button>
+          <button class="primary-button" type="button" @click="openEntry()">添加活动或作品</button>
+        </div>
+      </div>
+      <p v-if="hobby.description" class="planning-empty">{{ hobby.description }}</p>
+      <form v-if="entryForm" class="planning-form planning-subsection" @submit.prevent="submitEntry">
+        <label>活动或作品名称<input v-model="entryForm.name" maxlength="200" required /></label>
+        <div class="entry-field">
+          <label for="hobby-entry-kind">记录类型</label>
+          <select id="hobby-entry-kind" v-model="entryForm.kind"><option value="activity">活动</option><option value="work">作品</option></select>
+        </div>
+        <label>记录日期<input v-model="entryForm.date" type="date" required /></label>
+        <label>地点<input v-model="entryForm.location" maxlength="200" /></label>
+        <label>评分（1 至 10 分）<input v-model.number="entryForm.rating" type="number" min="1" max="10" step="1" /></label>
+        <label>作品图片<input type="file" accept="image/png,image/jpeg,image/webp" @change="pickImage" /></label>
+        <label v-if="entryForm.attachmentId && !entryForm.image" class="planning-check">
+          <input v-model="entryForm.removeImage" type="checkbox" />移除当前图片
+        </label>
+        <label class="planning-wide">记录与感受<textarea v-model="entryForm.notes" rows="4" maxlength="8000" /></label>
+        <div class="planning-wide planning-actions">
+          <button class="primary-button" type="submit" :disabled="saving">保存活动或作品</button>
+          <button class="secondary-button" type="button" @click="entryForm = undefined">取消</button>
+        </div>
+      </form>
+      <article v-for="entry in entries" :key="entry.id" class="planning-subsection">
+        <div class="planning-header">
+          <h3>{{ entry.name }}</h3>
+          <button class="secondary-button" type="button" @click="openEntry(entry)">编辑记录</button>
+        </div>
+        <p class="planning-meta">
+          {{ entry.kind === 'work' ? '作品' : '活动' }} · <time :datetime="entry.date">{{ entry.date }}</time>
+          <span v-if="entry.location"> · {{ entry.location }}</span><span v-if="entry.rating"> · {{ entry.rating }}/10 分</span>
+        </p>
+        <p v-if="entry.notes" class="entry-notes">{{ entry.notes }}</p>
+        <a v-if="entry.attachmentId" class="work-image" :href="`/api/attachments/${entry.attachmentId}`" target="_blank" rel="noopener">
+          <img :src="`/api/attachments/${entry.attachmentId}`" :alt="entry.name" loading="lazy" />
+        </a>
+      </article>
+      <LibraryActions
+        :key="hobby.id" :today="data.today" :source="{ kind: 'hobby', hobbyId: hobby.id }"
+        :actions="data.actions.filter((action) => action.hobbyId === hobby?.id)" label="安排下次活动" @updated="load"
+      />
+    </section>
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+  </div>
+</template>
+
+<style scoped>
+.entry-field { display: grid; gap: 5px; }
+.entry-notes { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.work-image { display: inline-block; margin-top: 12px; max-width: 100%; }
+.work-image img { display: block; max-width: 100%; max-height: 330px; border-radius: 8px; }
+</style>

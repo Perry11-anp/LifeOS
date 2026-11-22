@@ -10,6 +10,7 @@ import zlib
 
 from .api_validation import ApiError
 from .database import MIGRATIONS, connect, migrate
+from .library import MAX_IMAGE_BYTES, image_type
 from .settings import SUMMARY_KEY, validate_summaries
 
 
@@ -100,6 +101,8 @@ def validate_database(connection: sqlite3.Connection, version: int):
         kinds = ("temporary", "plan", "practice")
         if version >= 5:
             kinds += ("project", "contact")
+        if version >= 7:
+            kinds += ("learning", "hobby")
         allowed_kinds = ", ".join("?" for _ in kinds)
         invalid_relation = connection.execute(f"""
             SELECT 1 FROM month_goals AS month JOIN annual_goals AS annual ON month.annual_goal_id = annual.id
@@ -132,6 +135,24 @@ def validate_database(connection: sqlite3.Connection, version: int):
         """).fetchone()
         if invalid_career:
             raise BackupError("备份中的项目行动或联系人跟进关联无效。")
+    if version >= 7:
+        invalid_library = connection.execute("""
+            SELECT 1 FROM actions
+            WHERE (kind = 'learning') <> (learning_resource_id IS NOT NULL)
+               OR (kind = 'hobby') <> (hobby_id IS NOT NULL)
+            LIMIT 1
+        """).fetchone()
+        if invalid_library:
+            raise BackupError("备份中的学习或爱好行动关联无效。")
+        for content, media_type in connection.execute("""
+            SELECT a.content, a.media_type FROM attachments AS a
+            JOIN hobby_entries AS h ON h.attachment_id = a.id
+        """):
+            try:
+                if len(content) > MAX_IMAGE_BYTES or image_type(content) != media_type:
+                    raise BackupError("备份中的作品图片无效。")
+            except ApiError:
+                raise BackupError("备份中的作品图片无效。") from None
 
 
 def validate_settings_and_attachments(connection: sqlite3.Connection):

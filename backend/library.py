@@ -1,0 +1,196 @@
+import base64
+from contextlib import closing
+from datetime import date
+from functools import partial
+import hashlib
+from pathlib import Path
+
+from .api_validation import calendar_date, calendar_year, identifier, invalid, nullable, read_fields, text, title
+from .database import connect, read_actions, require_reference
+
+
+MAX_IMAGE_BYTES = 8 * 1024 * 1024
+IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
+
+
+def choice(choices, message):
+    def validate(value):
+        if value not in choices:
+            raise invalid(message)
+        return value
+    return validate
+
+
+def rating(value):
+    if type(value) is not int or not 1 <= value <= 10:
+        raise invalid("请填写 1 至 10 的整数评分。")
+    return value
+
+
+def image_type(content):
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        return "image/webp"
+    raise invalid("请选择 PNG、JPEG 或 WebP 图片。")
+
+
+def decode_image(value):
+    fields = read_fields(value, {
+        "name": partial(title, name="文件名"), "data": lambda data: data,
+    }, required=("name", "data"))
+    encoded = fields["data"]
+    if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_IMAGE_BYTES + 2) // 3):
+        raise invalid("图片最大支持 8 MB。")
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except ValueError:
+        raise invalid("无法读取图片，请重新选择。") from None
+    if len(content) > MAX_IMAGE_BYTES:
+        raise invalid("图片最大支持 8 MB。")
+    return fields["name"], image_type(content), content, hashlib.sha256(content).hexdigest()
+
+
+PARENT_FIELDS = {
+    "name": partial(title, name="名称"), "description": partial(text, name="说明"),
+}
+LEARNING_FIELDS = {
+    "directionId": identifier, "name": partial(title, name="资料名称"),
+    "kind": choice(("book", "course", "other"), "请选择书籍、课程或其他资料。"),
+    "status": choice(("planned", "active", "completed"), "请选择学习状态。"),
+    "notes": partial(text, name="学习笔记", maximum=8000),
+    "application": partial(text, name="应用与成果", maximum=8000),
+}
+HOBBY_FIELDS = {
+    "hobbyId": identifier, "name": partial(title, name="活动或作品名称"),
+    "kind": choice(("activity", "work"), "请选择活动或作品。"),
+    "date": calendar_date,
+    "notes": partial(text, name="记录与感受", maximum=8000),
+    "location": partial(text, name="地点", maximum=200, single_line=True),
+    "rating": nullable(rating), "image": nullable(decode_image),
+}
+MOMENT_FIELDS = {
+    "title": partial(title, name="时刻名称"), "year": calendar_year, "date": nullable(calendar_date),
+    "significance": partial(text, name="意义", maximum=8000), "goalId": identifier,
+}
+
+COLUMNS = {
+    "learning_directions": {"name": "name", "description": "description"},
+    "learning_resources": {
+        "directionId": "direction_id", "name": "name", "kind": "kind", "status": "status",
+        "notes": "notes", "application": "application",
+    },
+    "hobbies": {"name": "name", "description": "description"},
+    "hobby_entries": {
+        "hobbyId": "hobby_id", "name": "name", "kind": "kind", "date": "occurred_on",
+        "notes": "notes", "location": "location", "rating": "rating", "attachmentId": "attachment_id",
+    },
+    "moments": {
+        "title": "title", "year": "year", "date": "occurred_on",
+        "significance": "significance", "goalId": "annual_goal_id",
+    },
+}
+VALIDATORS = {
+    "learning_directions": PARENT_FIELDS, "hobbies": PARENT_FIELDS,
+    "learning_resources": LEARNING_FIELDS, "hobby_entries": HOBBY_FIELDS, "moments": MOMENT_FIELDS,
+}
+REQUIRED = {
+    "learning_directions": ("name",), "hobbies": ("name",),
+    "learning_resources": ("directionId", "name", "kind", "status"),
+    "hobby_entries": ("hobbyId", "name", "kind", "date"),
+    "moments": ("title", "year"),
+}
+
+
+def records(connection, table, tail="", parameters=()) -> list[dict]:
+    fields = ", ".join(f"{column} AS {name}" for name, column in COLUMNS[table].items())
+    return [dict(row) for row in connection.execute(f"SELECT id, {fields} FROM {table} {tail}", parameters)]
+
+
+def library_snapshot(path: Path, today: date, module: str) -> dict:
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN")
+        if module == "learning":
+            return {
+                "today": today.isoformat(), "directions": records(connection, "learning_directions", "ORDER BY id"),
+                "resources": records(connection, "learning_resources", "ORDER BY id"),
+                "actions": read_actions(connection, "a.kind = 'learning'"),
+            }
+        if module == "hobbies":
+            return {
+                "today": today.isoformat(), "hobbies": records(connection, "hobbies", "ORDER BY id"),
+                "entries": records(connection, "hobby_entries", "ORDER BY occurred_on DESC, id DESC"),
+                "actions": read_actions(connection, "a.kind = 'hobby'"),
+            }
+        goals = [dict(row) for row in connection.execute("""
+            SELECT id, title, year, CASE WHEN target IS NULL THEN completed ELSE achieved >= target END AS completed
+            FROM annual_goals ORDER BY year DESC, id
+        """)]
+        return {
+            "today": today.isoformat(), "goals": [{**goal, "completed": bool(goal["completed"])} for goal in goals],
+            "moments": records(connection, "moments", "ORDER BY year DESC, occurred_on DESC, id DESC"),
+        }
+
+
+def validate_moment(connection, fields, previous):
+    values = {**(previous or {}), **fields}
+    if values.get("date") and int(values["date"][:4]) != values["year"]:
+        raise invalid("日期须属于填写的年份。")
+    if "goalId" in fields:
+        goal = require_reference(connection, "annual_goals", fields["goalId"], "找不到关联的年度目标。")
+        completed = goal["completed"] if goal["target"] is None else goal["achieved"] >= goal["target"]
+        if not completed:
+            raise invalid("请从已完成的年度目标记录成就。")
+
+
+def save_library_record(path: Path, resource: str, payload: dict, record_id: int | None) -> dict | None:
+    table = resource.replace("-", "_")
+    validators = VALIDATORS[table]
+    if table == "moments" and record_id is not None:
+        validators = {name: validate for name, validate in validators.items() if name != "goalId"}
+    fields = read_fields(payload, validators, required=REQUIRED[table] if record_id is None else ())
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        previous = None
+        if record_id is not None:
+            matches = records(connection, table, "WHERE id = ?", (record_id,))
+            if not matches:
+                return None
+            previous = matches[0]
+
+        if "directionId" in fields:
+            require_reference(connection, "learning_directions", fields["directionId"], "找不到学习方向。")
+        if "hobbyId" in fields:
+            require_reference(connection, "hobbies", fields["hobbyId"], "找不到关联的爱好。")
+        if table == "moments":
+            validate_moment(connection, fields, previous)
+        obsolete = None
+        if "image" in fields:
+            image = fields.pop("image")
+            obsolete = previous["attachmentId"] if previous else None
+            fields["attachmentId"] = None if image is None else connection.execute(
+                "INSERT INTO attachments (name, media_type, content, sha256) VALUES (?, ?, ?, ?)", image,
+            ).lastrowid
+
+        columns = [COLUMNS[table][field] for field in fields]
+        if record_id is None:
+            parameters = ", ".join("?" for _ in columns)
+            record_id = connection.execute(
+                f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({parameters})", tuple(fields.values()),
+            ).lastrowid
+        else:
+            assignments = ", ".join(f"{column} = ?" for column in columns)
+            connection.execute(f"UPDATE {table} SET {assignments} WHERE id = ?", (*fields.values(), record_id))
+        if obsolete is not None:
+            connection.execute("DELETE FROM attachments WHERE id = ?", (obsolete,))
+        return records(connection, table, "WHERE id = ?", (record_id,))[0]
+
+
+def read_attachment(path: Path, attachment_id: int):
+    with closing(connect(path)) as connection:
+        return connection.execute("""
+            SELECT media_type, content FROM attachments AS a JOIN hobby_entries AS h ON h.attachment_id = a.id
+            WHERE a.id = ?
+        """, (attachment_id,)).fetchone()

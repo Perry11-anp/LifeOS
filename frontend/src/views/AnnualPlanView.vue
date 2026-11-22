@@ -196,6 +196,9 @@ function actionSaved(action: Action) {
         <RouterLink v-if="selectedGoal.dreamId" class="text-link" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
           查看关联理想
         </RouterLink>
+        <div v-if="selectedGoal.completed">
+          <RouterLink class="text-link" :to="{ name: 'moments', query: { goal: selectedGoal.id } }">记录为重要时刻</RouterLink>
+        </div>
 
         <section class="planning-subsection" aria-label="月目标">
           <div class="planning-header">

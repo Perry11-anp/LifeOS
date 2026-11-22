@@ -25,6 +25,9 @@ const views: Record<string, RouteRecordRaw['component']> = {
   health: () => import('./views/HealthView.vue'),
   wealth: () => import('./views/WealthView.vue'),
   practice: () => import('./views/PracticeView.vue'),
+  learning: () => import('./views/LearningView.vue'),
+  hobbies: () => import('./views/HobbiesView.vue'),
+  moments: () => import('./views/MomentsView.vue'),
   settings: () => import('./views/SettingsView.vue'),
 }
 

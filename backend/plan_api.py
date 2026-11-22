@@ -23,6 +23,7 @@ from .api_validation import (
 from .database import add_action, get_action, list_actions, update_action
 from .career import career_snapshot, save_communication, save_contact, save_project
 from .health import day_activities, health_snapshot, save_health_record, save_occurrence, save_schedule
+from .library import library_snapshot, save_library_record
 from .planning import planning_snapshot, practice_snapshot, save_record
 from .wealth import month_end_review, save_cash_flow, save_item, save_review, wealth_snapshot, wealth_summary
 
@@ -66,6 +67,7 @@ CAREER_WRITES = {
     "career-communications": save_communication,
 }
 HEALTH_WRITES = {"health-records": save_health_record, "health-schedules": save_schedule}
+LIBRARY_WRITES = {"learning-directions", "learning-resources", "hobbies", "hobby-entries", "moments"}
 
 
 def practice_minutes(value: object) -> int:
@@ -120,7 +122,7 @@ def query_year(query: str, today: date) -> int:
 
 def create_action(database_path: Path, today: date, payload: dict) -> dict:
     kind = payload.get("kind", "temporary")
-    if kind not in ("temporary", "plan", "practice"):
+    if kind not in ("temporary", "plan", "practice", "learning", "hobby"):
         raise invalid("事项来源无效。")
 
     fields = payload.copy()
@@ -132,13 +134,19 @@ def create_action(database_path: Path, today: date, payload: dict) -> dict:
     if kind == "practice":
         allowed.update(("skillId", "difficulty", "method", "result"))
         required.add("skillId")
-    fields = read_fields(fields, {field: ACTION_FIELDS[field] for field in allowed}, required=required)
+    validators = {field: ACTION_FIELDS[field] for field in allowed}
+    source_field = {"learning": "resourceId", "hobby": "hobbyId"}.get(kind)
+    if source_field:
+        validators.update({source_field: identifier, "date": calendar_date})
+        required.update((source_field, "date"))
+    fields = read_fields(fields, validators, required=required)
     result = fields.get("result")
     default_date = today.isoformat() if result is None else result["practicedOn"]
     return add_action(
         database_path, fields["title"], fields.get("date", default_date), kind=kind,
         month_goal_id=fields.get("monthGoalId"), skill_id=fields.get("skillId"),
         difficulty=fields.get("difficulty", ""), method=fields.get("method", ""), result=result,
+        resource_id=fields.get("resourceId"), hobby_id=fields.get("hobbyId"),
     )
 
 
@@ -186,6 +194,8 @@ def read_resource(database_path: Path, today: date, path: str, query: str) -> di
             requested = query_choice(query, "date")
             selected = today if requested is None else date.fromisoformat(calendar_date(requested))
             return health_snapshot(database_path, today, selected)
+        if resource in ("learning", "hobbies", "moments"):
+            return library_snapshot(database_path, today, resource)
     raise not_found()
 
 
@@ -211,6 +221,8 @@ def write_resource(database_path: Path, today: date, path: str, method: str, pay
         result = CAREER_WRITES[resource](database_path, payload, record_id)
     elif resource in HEALTH_WRITES:
         result = HEALTH_WRITES[resource](database_path, payload, record_id)
+    elif resource in LIBRARY_WRITES:
+        result = save_library_record(database_path, resource, payload, record_id)
     elif resource in RECORDS:
         required = REQUIRED_FIELDS[resource] if record_id is None else ()
         fields = read_fields(payload, RECORDS[resource], required=required)

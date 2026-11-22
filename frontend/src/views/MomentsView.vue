@@ -1,0 +1,105 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { readMoments, saveMoment, useLibraryRecords } from '../library'
+import type { Moment } from '../library'
+
+const route = useRoute()
+const router = useRouter()
+const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readMoments)
+const selectedYear = ref<number | ''>('')
+const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId?: number }>()
+const years = computed(() => [...new Set(data.value?.moments.map(({ year }) => year) ?? [])])
+const timeline = computed(() => years.value.filter((year) => !selectedYear.value || selectedYear.value === year))
+
+function openMoment(record?: Moment) {
+  const goal = data.value?.goals.find((item) => String(item.id) === route.query.goal && item.completed)
+  form.value = {
+    id: record?.id, title: record?.title ?? goal?.title ?? '',
+    year: record?.year ?? Number(data.value?.today.slice(0, 4)), date: record?.date ?? '',
+    significance: record?.significance ?? '', goalId: record ? undefined : goal?.id,
+  }
+  error.value = ''
+}
+
+watch([data, () => route.query.goal], ([loaded, goal]) => {
+  if (loaded && goal && !form.value) openMoment()
+})
+
+async function closeForm() {
+  form.value = undefined
+  if (route.query.goal) await router.replace({ name: 'moments' })
+}
+
+function submitMoment() {
+  const entry = form.value
+  if (!entry) return
+  void submit(async () => {
+    const { id, date, ...values } = entry
+    const saved = await saveMoment({ ...values, date: date || null }, id)
+    if (selectedYear.value) selectedYear.value = saved.year
+    await closeForm()
+  })
+}
+</script>
+
+<template>
+  <header class="page-header"><h1>重要时刻</h1></header>
+  <div v-if="loadingError" class="load-error">
+    <p class="error-message" role="alert">{{ loadingError }}</p>
+    <button class="secondary-button" type="button" @click="load">重新加载</button>
+  </div>
+  <p v-else-if="!data" class="loading" role="status">正在读取重要时刻…</p>
+  <div v-if="data" class="planning-view">
+    <section class="panel planning-panel" aria-labelledby="timeline-heading">
+      <div class="planning-header">
+        <h2 id="timeline-heading">成长时间线</h2>
+        <button class="primary-button" type="button" @click="openMoment()">记录重要时刻</button>
+      </div>
+      <form v-if="form" class="planning-form planning-subsection" @submit.prevent="submitMoment">
+        <label class="planning-wide">时刻名称<input v-model="form.title" maxlength="200" required /></label>
+        <label>发生年份<input v-model.number="form.year" type="number" min="1" max="9999" required /></label>
+        <label>具体日期（可空）
+          <input v-model="form.date" type="date" @change="form.date && (form.year = Number(form.date.slice(0, 4)))" />
+        </label>
+        <label class="planning-wide">意义<textarea v-model="form.significance" rows="4" maxlength="8000" /></label>
+        <p v-if="form.goalId" class="planning-meta planning-wide">已关联年度目标 {{ data.goals.find((item) => item.id === form?.goalId)?.title }}</p>
+        <div class="planning-actions planning-wide">
+          <button class="primary-button" type="submit" :disabled="saving">保存时刻</button>
+          <button class="secondary-button" type="button" @click="closeForm">取消</button>
+        </div>
+      </form>
+      <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+      <label v-if="years.length" class="planning-controls year-select">筛选年份
+        <select v-model="selectedYear">
+          <option value="">全部年份</option>
+          <option v-for="year in years" :key="year" :value="year">{{ year }} 年</option>
+        </select>
+      </label>
+      <p v-else-if="!form" class="planning-empty">暂无重要时刻。</p>
+      <section v-for="year in timeline" :key="year" class="planning-subsection" :aria-label="`${year} 年`">
+        <h3>{{ year }} 年</h3>
+        <ul class="planning-action-list timeline">
+          <li v-for="record in data.moments.filter((item) => item.year === year)" :key="record.id">
+            <div class="planning-header">
+              <h4>{{ record.title }}</h4>
+              <button class="secondary-button" type="button" @click="openMoment(record)">更正时刻</button>
+            </div>
+            <p class="planning-meta">{{ record.date ?? `只记得 ${year} 年` }}</p>
+            <p v-if="record.significance" class="significance">{{ record.significance }}</p>
+            <RouterLink
+              v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id"
+              class="text-link" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
+            >查看年度目标 · {{ goal.title }}</RouterLink>
+          </li>
+        </ul>
+      </section>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.year-select select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+.timeline { border-left: 2px solid var(--active); padding-left: 8px; }
+.significance { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+</style>

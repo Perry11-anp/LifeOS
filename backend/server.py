@@ -20,7 +20,8 @@ from urllib.parse import unquote, urlsplit
 from .api_validation import ApiError, invalid
 from .backup import BackupError, MAX_ARCHIVE_SIZE, export_backup, file_digest, replace_records, verified_backup
 from .database import RecordValidationError, initialize_database
-from .plan_api import not_found, read_resource, write_resource
+from .library import IMAGE_TYPES, MAX_IMAGE_BYTES, read_attachment
+from .plan_api import not_found, read_resource, resource_path, write_resource
 from .settings import read_settings, save_settings
 
 
@@ -120,6 +121,13 @@ class LifeOSHandler(BaseHTTPRequestHandler):
             if path in ("/api/backup/preview", "/api/backup/restore") and self.command == "POST":
                 self.send_json(HTTPStatus.OK, self.process_backup(restore=path.endswith("/restore")))
                 return
+            if path.startswith("/api/attachments/") and self.command in ("GET", "HEAD"):
+                _, attachment_id = resource_path(path)
+                record = read_attachment(self.server.database_path, attachment_id)
+                if record is None or record["media_type"] not in IMAGE_TYPES:
+                    raise not_found("找不到作品图片。")
+                self.send_content(HTTPStatus.OK, record["content"], record["media_type"])
+                return
             status, payload = self.api_result(path, query)
         except BackupError as error:
             raise invalid(str(error)) from None
@@ -144,15 +152,20 @@ class LifeOSHandler(BaseHTTPRequestHandler):
         if self.command in ("POST", "PATCH"):
             if path == "/api/settings" and self.command == "PATCH":
                 return HTTPStatus.OK, save_settings(self.server.database_path, self.read_json())
-            result = write_resource(self.server.database_path, self.server.today(), path, self.command, self.read_json())
+            max_size = MAX_REQUEST_SIZE
+            if path == "/api/hobby-entries" or path.startswith("/api/hobby-entries/"):
+                max_size += 4 * ((MAX_IMAGE_BYTES + 2) // 3)
+            result = write_resource(
+                self.server.database_path, self.server.today(), path, self.command, self.read_json(max_size),
+            )
             status = HTTPStatus.CREATED if self.command == "POST" else HTTPStatus.OK
             return status, result
         raise not_found()
 
-    def read_json(self) -> dict:
+    def read_json(self, max_size: int = MAX_REQUEST_SIZE) -> dict:
         if self.headers.get_content_type() != "application/json":
             raise ApiError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "请求必须使用 JSON 格式。")
-        length = self.content_length(MAX_REQUEST_SIZE)
+        length = self.content_length(max_size)
         try:
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
         except (ValueError, RecursionError, TimeoutError):

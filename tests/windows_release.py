@@ -96,6 +96,9 @@ class WindowsReleaseTest(unittest.TestCase):
                     ("年度计划", "新建年度目标"),
                     ("事业发展", "新建项目"),
                     ("刻意练习", "新增技能"),
+                    ("终身学习", "新建学习方向"),
+                    ("兴趣爱好", "新建爱好"),
+                    ("重要时刻", "记录重要时刻"),
                 ):
                     nav.get_by_role("link", name=label, exact=True).click()
                     expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
