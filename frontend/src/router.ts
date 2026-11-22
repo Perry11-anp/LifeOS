@@ -22,6 +22,7 @@ const views: Record<string, RouteRecordRaw['component']> = {
   dreams: () => import('./views/DreamsView.vue'),
   'annual-plan': () => import('./views/AnnualPlanView.vue'),
   practice: () => import('./views/PracticeView.vue'),
+  settings: () => import('./views/SettingsView.vue'),
 }
 
 export const router = createRouter({

@@ -35,7 +35,7 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(connection.execute("SELECT notes FROM actions").fetchone()[0], "")
         self.assertEqual(list_actions(self.database_path, self.day), [action])
 
-    def test_v1_profile_preserves_completed_temporary_action_in_v2(self):
+    def test_v1_profile_preserves_completed_temporary_action_on_upgrade(self):
         data_dir = self.database_path.parent / "v1"
         with patch("backend.database.MIGRATIONS", MIGRATIONS[:1]):
             database = initialize_database(data_dir)
@@ -50,7 +50,7 @@ class DatabaseTests(unittest.TestCase):
             {"id": 7, "title": "取快递", "date": self.day, "completed": True},
         ])
         with closing(connect(database)) as connection:
-            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
             self.assertEqual(connection.execute("PRAGMA foreign_key_check").fetchall(), [])
 
     def test_failed_upgrade_rolls_back_schema_and_version(self):

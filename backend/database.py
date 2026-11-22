@@ -78,6 +78,23 @@ MIGRATIONS = (
         )
         """,
     ),
+    (
+        """
+        CREATE TABLE settings (
+            key TEXT PRIMARY KEY NOT NULL,
+            value TEXT NOT NULL
+        )
+        """,
+        """
+        CREATE TABLE attachments (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            content BLOB NOT NULL CHECK (typeof(content) = 'blob' AND length(content) > 0),
+            sha256 TEXT NOT NULL CHECK (length(sha256) = 64)
+        )
+        """,
+    ),
 )
 
 ACTION_SELECT = """
@@ -114,14 +131,20 @@ def initialize_database(data_dir: Path) -> Path:
     database_path = data_dir / DATABASE_FILENAME
     with closing(connect(database_path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
-        version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if not 0 <= version <= len(MIGRATIONS):
-            raise RuntimeError(f"当前 LifeOS 无法打开版本为 {version} 的数据库。")
-        for next_version, statements in enumerate(MIGRATIONS[version:], start=version + 1):
-            for statement in statements:
-                connection.execute(statement)
-            connection.execute(f"PRAGMA user_version = {next_version}")
+        migrate(connection)
     return database_path
+
+
+def migrate(connection: sqlite3.Connection, target_version: Optional[int] = None):
+    version = connection.execute("PRAGMA user_version").fetchone()[0]
+    if target_version is None:
+        target_version = len(MIGRATIONS)
+    if not 0 <= version <= target_version <= len(MIGRATIONS):
+        raise RuntimeError(f"当前 LifeOS 无法打开版本为 {version} 的数据库。")
+    for next_version, statements in enumerate(MIGRATIONS[version:target_version], start=version + 1):
+        for statement in statements:
+            connection.execute(statement)
+        connection.execute(f"PRAGMA user_version = {next_version}")
 
 
 def serialize_action(row: sqlite3.Row) -> dict:

@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { addAction, readTodayActions } from '../api'
 import type { Action, DailyActions } from '../api'
 import ActionRow from '../components/ActionRow.vue'
+import HomeSummaries from '../components/HomeSummaries.vue'
 
 const day = ref<DailyActions>()
 const selectedDate = ref<string>()
@@ -164,4 +165,5 @@ onUnmounted(() => {
     </div>
     <p v-else class="empty-message">{{ selectedDate ? '这一天还没有事项。' : '今天还没有事项。' }}</p>
   </section>
+  <HomeSummaries v-if="!selectedDate" />
 </template>

@@ -1,21 +1,27 @@
 from datetime import date
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import hmac
 import json
 import logging
 import mimetypes
 import os
 from pathlib import Path
 import re
+import secrets
+import shutil
 import socket
 from socketserver import TCPServer
 import sqlite3
+from tempfile import TemporaryDirectory
 from typing import Callable
 from urllib.parse import unquote, urlsplit
 
 from .api_validation import ApiError, invalid
+from .backup import BackupError, MAX_ARCHIVE_SIZE, export_backup, file_digest, replace_records, verified_backup
 from .database import RecordValidationError, initialize_database
 from .plan_api import not_found, read_resource, write_resource
+from .settings import read_settings, save_settings
 
 
 LOOPBACK = "127.0.0.1"
@@ -30,6 +36,7 @@ class LifeOSServer(ThreadingHTTPServer):
         self.data_dir = data_dir.resolve()
         self.static_dir = static_dir.resolve()
         self.today = today
+        self.backup_key = secrets.token_bytes(32)
         super().__init__((host, port), LifeOSHandler)
         try:
             self.database_path = initialize_database(self.data_dir)
@@ -107,7 +114,15 @@ class LifeOSHandler(BaseHTTPRequestHandler):
                 raise ApiError(HTTPStatus.FORBIDDEN, "请从 LifeOS 页面保存数据。")
 
         try:
+            if path == "/api/backup" and self.command in ("GET", "HEAD"):
+                self.download_backup()
+                return
+            if path in ("/api/backup/preview", "/api/backup/restore") and self.command == "POST":
+                self.send_json(HTTPStatus.OK, self.process_backup(restore=path.endswith("/restore")))
+                return
             status, payload = self.api_result(path, query)
+        except BackupError as error:
+            raise invalid(str(error)) from None
         except RecordValidationError as error:
             raise invalid(str(error)) from None
         except sqlite3.Error:
@@ -123,8 +138,12 @@ class LifeOSHandler(BaseHTTPRequestHandler):
         if self.command in ("GET", "HEAD"):
             if path == "/api/health":
                 return HTTPStatus.OK, {"app": "LifeOS", "dataDirectory": str(self.server.data_dir)}
+            if path == "/api/settings":
+                return HTTPStatus.OK, read_settings(self.server.database_path)
             return HTTPStatus.OK, read_resource(self.server.database_path, self.server.today(), path, query)
         if self.command in ("POST", "PATCH"):
+            if path == "/api/settings" and self.command == "PATCH":
+                return HTTPStatus.OK, save_settings(self.server.database_path, self.read_json())
             result = write_resource(self.server.database_path, self.server.today(), path, self.command, self.read_json())
             status = HTTPStatus.CREATED if self.command == "POST" else HTTPStatus.OK
             return status, result
@@ -133,12 +152,7 @@ class LifeOSHandler(BaseHTTPRequestHandler):
     def read_json(self) -> dict:
         if self.headers.get_content_type() != "application/json":
             raise ApiError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "请求必须使用 JSON 格式。")
-        lengths = self.headers.get_all("Content-Length", [])
-        if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,10}", lengths[0]):
-            raise ApiError(HTTPStatus.BAD_REQUEST, "请求长度无效。")
-        length = int(lengths[0])
-        if length > MAX_REQUEST_SIZE:
-            raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "请求内容过长。")
+        length = self.content_length(MAX_REQUEST_SIZE)
         try:
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
         except (ValueError, RecursionError, TimeoutError):
@@ -146,6 +160,65 @@ class LifeOSHandler(BaseHTTPRequestHandler):
         if not isinstance(payload, dict):
             raise ApiError(HTTPStatus.BAD_REQUEST, "请求内容无效。")
         return payload
+
+    def content_length(self, limit: int) -> int:
+        lengths = self.headers.get_all("Content-Length", [])
+        if len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,10}", lengths[0]):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "请求长度无效。")
+        length = int(lengths[0])
+        if length > limit:
+            raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "请求内容过长。")
+        return length
+
+    def download_backup(self):
+        with TemporaryDirectory(prefix="lifeos-backup-export-") as directory:
+            archive = Path(directory) / "backup.lifeos"
+            try:
+                export_backup(self.server.database_path, archive)
+            except (OSError, sqlite3.Error) as error:
+                raise BackupError("备份导出失败，请检查可用磁盘空间后重试。") from error
+            filename = f"LifeOS-{self.server.today().isoformat()}.lifeos"
+            try:
+                self.send_headers(HTTPStatus.OK, archive.stat().st_size, "application/octet-stream",
+                                  disposition=f'attachment; filename="{filename}"')
+                if self.command != "HEAD":
+                    with archive.open("rb") as stream:
+                        shutil.copyfileobj(stream, self.wfile)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                pass
+
+    def process_backup(self, *, restore: bool) -> dict:
+        if self.headers.get_content_type() != "application/octet-stream":
+            raise ApiError(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "请选择 LifeOS 备份文件。")
+        confirmation = self.headers.get("X-LifeOS-Backup-Confirmation", "")
+        if restore and not re.fullmatch("[0-9a-f]{64}", confirmation):
+            raise invalid("请先验证备份并确认替换。")
+        length = self.content_length(MAX_ARCHIVE_SIZE)
+        if length < 1:
+            raise invalid("备份文件为空。")
+        with TemporaryDirectory(prefix="lifeos-backup-upload-") as directory:
+            archive = Path(directory) / "upload.lifeos"
+            try:
+                with archive.open("wb") as output:
+                    remaining = length
+                    while remaining:
+                        chunk = self.rfile.read(min(remaining, 1024 * 1024))
+                        if not chunk:
+                            raise BackupError("备份文件读取不完整，请重新选择。")
+                        output.write(chunk)
+                        remaining -= len(chunk)
+                digest = file_digest(archive)
+                token = hmac.digest(self.server.backup_key, bytes.fromhex(digest), "sha256").hex()
+                if restore and not hmac.compare_digest(confirmation, token):
+                    raise BackupError("备份内容已变化，请重新验证。")
+                with verified_backup(archive) as (source, metadata):
+                    if restore:
+                        replace_records(self.server.database_path, source)
+                return {**metadata, "confirmation": token}
+            except TimeoutError as error:
+                raise BackupError("读取备份文件超时，请重试。") from error
+            except OSError as error:
+                raise BackupError("备份文件处理失败，请检查可用磁盘空间后重试。") from error
 
     def serve_static(self, path: str):
         root = self.server.static_dir
@@ -175,17 +248,22 @@ class LifeOSHandler(BaseHTTPRequestHandler):
 
     def send_content(self, status: HTTPStatus, body: bytes, media_type: str):
         try:
-            self.send_response(status)
-            self.send_header("Content-Type", media_type)
-            self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header(
-                "Content-Security-Policy",
-                "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
-            )
-            self.end_headers()
+            self.send_headers(status, len(body), media_type)
             if self.command != "HEAD":
                 self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
             pass
+
+    def send_headers(self, status: HTTPStatus, size: int, media_type: str, disposition: str | None = None):
+        self.send_response(status)
+        self.send_header("Content-Type", media_type)
+        self.send_header("Content-Length", str(size))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header(
+            "Content-Security-Policy",
+            "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'",
+        )
+        if disposition:
+            self.send_header("Content-Disposition", disposition)
+        self.end_headers()

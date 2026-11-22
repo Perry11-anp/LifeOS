@@ -1,0 +1,58 @@
+import { request } from './api'
+
+export const summaryModules = [
+  { name: 'dreams', label: '人生理想' },
+  { name: 'annual-plan', label: '年度计划' },
+  { name: 'career', label: '事业发展' },
+  { name: 'health', label: '健康管理' },
+  { name: 'wealth', label: '财富管理' },
+  { name: 'practice', label: '刻意练习' },
+  { name: 'learning', label: '终身学习' },
+  { name: 'hobbies', label: '兴趣爱好' },
+  { name: 'moments', label: '重要时刻' },
+] as const
+
+export type SummaryModule = typeof summaryModules[number]['name']
+
+interface Settings {
+  homeSummaries: SummaryModule[]
+}
+
+interface BackupPreview {
+  formatVersion: number
+  databaseVersion: number
+  exportedAt: string
+  confirmation: string
+}
+
+export function readSettings() {
+  return request<Settings>('/api/settings', '无法读取首页摘要设置，请重试。')
+}
+
+export function saveSettings(homeSummaries: SummaryModule[]) {
+  return request<Settings>('/api/settings', '设置保存失败，请重试。', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ homeSummaries }),
+  }, true)
+}
+
+function uploadBackup(path: string, file: File, confirmation?: string) {
+  const headers = new Headers({ 'Content-Type': 'application/octet-stream' })
+  if (confirmation) headers.set('X-LifeOS-Backup-Confirmation', confirmation)
+  return request<BackupPreview>(path, '备份处理失败，请重试。', {
+    method: 'POST',
+    headers,
+    body: file,
+  }, true)
+}
+
+export function previewBackup(file: File) {
+  return uploadBackup('/api/backup/preview', file)
+}
+
+export function restoreBackup(file: File, confirmation: string) {
+  return uploadBackup('/api/backup/restore', file, confirmation)
+}
+
+export const restoreEventKey = 'lifeos:last-restore'

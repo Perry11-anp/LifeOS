@@ -1,6 +1,15 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
 import { navigation } from './router'
+import { restoreEventKey } from './settings'
+
+function reloadAfterRestore(event: StorageEvent) {
+  if (event.key === restoreEventKey && event.newValue) window.location.reload()
+}
+
+onMounted(() => window.addEventListener('storage', reloadAfterRestore))
+onUnmounted(() => window.removeEventListener('storage', reloadAfterRestore))
 </script>
 
 <template>

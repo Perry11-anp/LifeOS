@@ -98,6 +98,24 @@ class WindowsReleaseTest(unittest.TestCase):
                 ):
                     nav.get_by_role("link", name=label, exact=True).click()
                     expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
+                nav.get_by_role("link", name="数据与设置", exact=True).click()
+                with page.expect_download() as download:
+                    page.get_by_role("button", name="导出完整备份").click()
+                backup = data_dir / "release.lifeos"
+                download.value.save_as(backup)
+                nav.get_by_role("link", name="首页总览", exact=True).click()
+                page.get_by_role("textbox", name="事项名称", exact=True).fill("备份后添加")
+                page.get_by_role("button", name="添加事项", exact=True).click()
+                expect(page.get_by_text("备份后添加", exact=True)).to_be_visible()
+                nav.get_by_role("link", name="数据与设置", exact=True).click()
+                page.get_by_label("选择本地备份").set_input_files(backup)
+                page.get_by_role("group", name="确认替换当前数据").get_by_role(
+                    "button", name="确认替换",
+                ).click()
+                expect(page.get_by_text("备份已恢复。")).to_be_visible()
+                nav.get_by_role("link", name="首页总览", exact=True).click()
+                expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
+                expect(page.get_by_text("备份后添加", exact=True)).to_have_count(0)
                 self.assertEqual(external_requests, [])
 
 
