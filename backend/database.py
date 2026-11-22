@@ -132,6 +132,41 @@ MIGRATIONS = (
         )
         """,
     ),
+    (
+        """
+        CREATE TABLE career_projects (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            status TEXT NOT NULL CHECK (status IN ('planned', 'active', 'completed')),
+            delivery TEXT NOT NULL DEFAULT '',
+            deadline TEXT,
+            next_step TEXT NOT NULL DEFAULT '',
+            next_action_id INTEGER REFERENCES actions(id)
+        )
+        """,
+        """
+        CREATE TABLE career_contacts (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            background TEXT NOT NULL DEFAULT '',
+            frequency_days INTEGER CHECK (frequency_days BETWEEN 1 AND 3650)
+        )
+        """,
+        """
+        CREATE TABLE career_communications (
+            id INTEGER PRIMARY KEY,
+            contact_id INTEGER NOT NULL REFERENCES career_contacts(id),
+            occurred_on TEXT NOT NULL,
+            notes TEXT NOT NULL,
+            action_id INTEGER UNIQUE REFERENCES actions(id)
+        )
+        """,
+        "CREATE INDEX career_communications_by_contact ON career_communications (contact_id, occurred_on DESC, id DESC)",
+        "ALTER TABLE actions ADD COLUMN project_id INTEGER REFERENCES career_projects(id)",
+        "ALTER TABLE actions ADD COLUMN contact_id INTEGER REFERENCES career_contacts(id)",
+        "CREATE INDEX actions_by_project ON actions (project_id) WHERE project_id IS NOT NULL",
+        "CREATE UNIQUE INDEX pending_action_by_contact ON actions (contact_id) WHERE contact_id IS NOT NULL AND completed = 0",
+    ),
 )
 
 ACTION_SELECT = """
@@ -192,7 +227,13 @@ def serialize_action(row: sqlite3.Row) -> dict:
         "completed": bool(row["completed"]),
     }
     if row["kind"] != "temporary":
-        action.update(kind=row["kind"], monthGoalId=row["month_goal_id"], annualYear=row["goal_year"])
+        action["kind"] = row["kind"]
+    if row["kind"] in ("plan", "practice"):
+        action.update(monthGoalId=row["month_goal_id"], annualYear=row["goal_year"])
+    if row["kind"] == "project":
+        action["projectId"] = row["project_id"]
+    if row["kind"] == "contact":
+        action["contactId"] = row["contact_id"]
     if row["kind"] == "practice":
         result = None if row["minutes"] is None else {
             "minutes": row["minutes"], "feedback": row["feedback"],
@@ -296,6 +337,17 @@ def update_action(
         allowed = {"title", "date", "completed"}
         if action.get("kind") in ("plan", "practice"):
             allowed.add("monthGoalId")
+        if action.get("kind") == "contact":
+            allowed.discard("title")
+        if action.get("kind") == "contact" and fields.get("completed") is False and action["completed"]:
+            pending = connection.execute(
+                "SELECT 1 FROM actions WHERE contact_id = ? AND completed = 0", (action["contactId"],),
+            ).fetchone()
+            joined = connection.execute(
+                "SELECT 1 FROM career_communications WHERE action_id = ?", (action_id,),
+            ).fetchone()
+            if pending or joined:
+                raise RecordValidationError("该跟进已有沟通记录或后续安排，请到联系人页面查看。")
         if action.get("kind") == "practice":
             allowed.update(("skillId", "difficulty", "method"))
             recorded = result is not None or action["result"] is not None

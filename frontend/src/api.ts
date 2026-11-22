@@ -10,7 +10,7 @@ export interface Action {
   title: string
   date: string
   completed: boolean
-  kind?: 'temporary' | 'plan' | 'practice'
+  kind?: 'temporary' | 'plan' | 'practice' | 'project' | 'contact'
   monthGoalId?: number | null
   annualYear?: number | null
   skillId?: number
@@ -18,6 +18,8 @@ export interface Action {
   method?: string
   result?: PracticeResult | null
   scheduled?: boolean
+  projectId?: number
+  contactId?: number
 }
 
 export interface DailyActions {

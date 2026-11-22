@@ -17,6 +17,7 @@ const errorMessage = ref('')
 const editInput = ref<HTMLInputElement>()
 const editButton = ref<HTMLButtonElement>()
 const detailLink = computed(() => actionDetailLink(props.action))
+const sourceLabels = { temporary: '临时事项', plan: '年度计划', practice: '刻意练习', project: '事业发展 · 项目', contact: '事业发展 · 人脉' }
 const completionLabel = computed(() => {
   const { title, kind, completed } = props.action
   if (!completed) return `为「${title}」标记完成`
@@ -141,7 +142,7 @@ function toggleCompletion() {
       <div class="action-details">
         <p class="action-title" :class="{ completed: action.completed }">{{ action.title }}</p>
         <p class="action-source">
-          {{ action.kind === 'practice' ? '刻意练习' : action.kind === 'plan' ? '年度计划' : '临时事项' }}
+          {{ sourceLabels[action.kind ?? 'temporary'] }}
           <span v-if="action.result"> · {{ action.result.minutes }} 分钟</span>
         </p>
         <RouterLink v-if="detailLink" class="text-link action-detail-link" :to="detailLink">
@@ -153,7 +154,7 @@ function toggleCompletion() {
           更正练习结果
         </button>
         <button type="button" class="secondary-button" :disabled="pending" @click="startReschedule">改期</button>
-        <button ref="editButton" type="button" class="secondary-button" :disabled="pending" @click="startEdit">更正</button>
+        <button v-if="action.kind !== 'contact'" ref="editButton" type="button" class="secondary-button" :disabled="pending" @click="startEdit">更正</button>
       </div>
     </div>
     <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>

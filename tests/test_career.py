@@ -1,0 +1,88 @@
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from backend.api_validation import ApiError
+from backend.backup import export_backup, replace_records, verified_backup
+from backend.database import RecordValidationError, initialize_database
+from backend.plan_api import read_resource, write_resource
+
+
+class CareerTests(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory()))
+        self.path = initialize_database(self.root / "data")
+        self.today = date(2026, 11, 22)
+
+    def read(self, resource, query=""):
+        return read_resource(self.path, self.today, f"/api/{resource}", query)
+
+    def write(self, resource, payload, record_id=None):
+        endpoint = f"{resource}/{record_id}" if record_id else resource
+        return write_resource(self.path, self.today, f"/api/{endpoint}", "PATCH" if record_id else "POST", payload)
+
+    def test_project_deadline_stays_on_board_and_action_is_shared(self):
+        project = self.write("career-projects", {
+            "name": "发布手册", "delivery": "第一版草稿", "deadline": "2026-11-22", "nextStep": "校对目录",
+        })
+        self.assertEqual(self.read("actions")["actions"], [])
+        project = self.write("career-projects", {
+            "status": "active", "actionDate": "2026-11-22",
+        }, project["id"])
+        action, = self.read("actions")["actions"]
+        self.assertEqual(action["id"], project["actionId"])
+        self.assertEqual(action["projectId"], project["id"])
+        self.write("actions", {"date": "2026-11-23", "title": "校对第三章", "completed": True}, action["id"])
+        by_source, = self.read("career")["projects"]
+        self.assertEqual((by_source["nextStep"], by_source["actionDate"], by_source["actionCompleted"]),
+                         ("校对第三章", "2026-11-23", True))
+        self.assertEqual(by_source["deadline"], "2026-11-22")
+        next_step = self.write("career-projects", {"nextStep": "提交审核", "actionDate": "2026-11-24"}, project["id"])
+        self.assertNotEqual(next_step["actionId"], action["id"])
+        self.assertTrue(self.read(f"actions/{action['id']}")["completed"])
+        unscheduled = self.write("career-projects", {"actionDate": None}, project["id"])
+        self.assertIsNone(unscheduled["actionId"])
+        self.assertEqual(unscheduled["nextStep"], "提交审核")
+        self.assertEqual(self.read("actions", "date=2026-11-24")["actions"], [])
+
+    def test_followup_uses_one_action_and_preserves_communication_on_correction(self):
+        contact = self.write("career-contacts", {
+            "name": "周宁", "background": "读书会认识", "frequency": 14, "nextDate": "2026-11-22",
+        })
+        self.write("career-communications", {"contactId": contact["id"], "date": "2026-11-18", "notes": "约好看初稿"})
+        action, = self.read("actions")["actions"]
+        self.assertEqual((action["title"], action["contactId"]), ("联系周宁", contact["id"]))
+        communication = {
+            "contactId": contact["id"], "date": "2026-11-22", "notes": "对方已收到",
+            "actionId": action["id"], "nextDate": "2026-12-06",
+        }
+        record = self.write("career-communications", communication)
+        self.assertTrue(self.read(f"actions/{action['id']}")["completed"])
+        with self.assertRaises(ApiError):
+            self.write("career-communications", communication)
+        with self.assertRaises(RecordValidationError):
+            self.write("actions", {"completed": False}, action["id"])
+        self.write("career-communications", {"notes": "对方已读完"}, record["id"])
+        later, = self.read("actions", "date=2026-12-06")["actions"]
+        self.assertFalse(later["completed"])
+        self.assertEqual(later["contactId"], contact["id"])
+        self.assertEqual([item["notes"] for item in self.read("career")["communications"]], ["对方已读完", "约好看初稿"])
+
+    def test_backup_roundtrip_and_invalid_scheduled_step(self):
+        with self.assertRaises(ApiError):
+            self.write("career-projects", {"name": "半成品", "actionDate": "2026-11-22"})
+        self.assertEqual(self.read("career")["projects"], [])
+        self.write("career-projects", {"name": "手册", "nextStep": "排版", "actionDate": "2026-11-22"})
+        contact = self.write("career-contacts", {"name": "编辑", "nextDate": "2026-11-22"})
+        self.write("career-communications", {
+            "contactId": contact["id"], "actionId": contact["actionId"],
+            "notes": "核对目录", "date": "2026-11-22",
+        })
+        expected = self.read("career"), self.read("actions")
+        archive = self.root / "career.lifeos"
+        export_backup(self.path, archive)
+        self.path = initialize_database(self.root / "restored")
+        with verified_backup(archive) as (source, _):
+            replace_records(self.path, source)
+        self.assertEqual((self.read("career"), self.read("actions")), expected)

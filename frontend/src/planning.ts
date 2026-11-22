@@ -69,7 +69,7 @@ export interface PlannedActionInput {
 
 export type PlannedActionUpdate = Partial<Omit<PlannedActionInput, 'kind'>> & { completed?: boolean }
 
-function saveRecord<T>(path: string, draft: object, id?: number) {
+export function saveRecord<T>(path: string, draft: object, id?: number) {
   return request<T>(id === undefined ? path : `${path}/${id}`, '保存失败，请重试。', {
     method: id === undefined ? 'POST' : 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -116,5 +116,7 @@ export function monthGoalLink(monthGoalId: number, annualYear?: number | null, a
 
 export function actionDetailLink(action: Action): RouteLocationRaw | undefined {
   if (action.kind === 'practice') return { name: 'practice', query: { action: action.id } }
+  if (action.kind === 'project') return { name: 'career', query: { project: action.projectId } }
+  if (action.kind === 'contact') return { name: 'career', query: { contact: action.contactId, action: action.id } }
   if (action.monthGoalId) return monthGoalLink(action.monthGoalId, action.annualYear, action.id)
 }

@@ -1,0 +1,312 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { updateAction } from '../api'
+import { projectStages, readCareer, saveCommunication, saveContact, saveProject } from '../career'
+import type { Communication, Contact, Project } from '../career'
+
+const route = useRoute()
+const router = useRouter()
+const data = ref<Awaited<ReturnType<typeof readCareer>>>()
+const loadError = ref('')
+const saving = ref(false)
+const error = ref('')
+
+const projects = computed(() => projectStages.map((stage) => ({
+  ...stage, projects: data.value?.projects.filter((project) => project.status === stage.id) ?? [],
+})))
+const selectedProject = computed(() => data.value?.projects.find((item) => String(item.id) === route.query.project))
+const selectedContact = computed(() => data.value?.contacts.find((item) => String(item.id) === route.query.contact))
+const communications = computed(() => data.value?.communications.filter(
+  (item) => item.contactId === selectedContact.value?.id,
+) ?? [])
+
+const projectForm = ref<Pick<Project, 'name' | 'status' | 'delivery' | 'deadline' | 'nextStep' | 'actionDate'>>()
+const contactForm = ref<Omit<Contact, 'id' | 'actionId'>>()
+const communicationForm = ref<{ id?: number; date: string; notes: string; nextDate: string; actionId?: number }>()
+
+function editProject(project?: Project) {
+  projectForm.value = {
+    name: project?.name ?? '', status: project?.status ?? 'planned', delivery: project?.delivery ?? '',
+    deadline: project?.deadline ?? '', nextStep: project?.nextStep ?? '', actionDate: project?.actionDate ?? '',
+  }
+  error.value = ''
+}
+
+function editContact(contact?: Contact) {
+  contactForm.value = {
+    name: contact?.name ?? '', background: contact?.background ?? '',
+    frequency: contact?.frequency ?? null, nextDate: contact?.nextDate ?? '',
+  }
+  error.value = ''
+}
+
+function editCommunication(record?: Communication) {
+  const today = data.value?.today ?? ''
+  const contact = selectedContact.value
+  let actionId: number | undefined
+  if (typeof route.query.action === 'string' && /^[1-9][0-9]*$/.test(route.query.action)) {
+    actionId = Number(route.query.action)
+  } else if (contact?.actionId && contact.nextDate && contact.nextDate <= today) {
+    actionId = contact.actionId
+  }
+  communicationForm.value = {
+    id: record?.id, date: record?.date ?? today, notes: record?.notes ?? '',
+    nextDate: '', actionId: record ? undefined : actionId,
+  }
+  error.value = ''
+}
+
+function useFrequency() {
+  const frequency = selectedContact.value?.frequency
+  const form = communicationForm.value
+  if (!frequency || !form?.date) return
+  const date = new Date(`${form.date}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + frequency)
+  form.nextDate = date.toISOString().split('T')[0] ?? ''
+}
+
+async function load() {
+  loadError.value = ''
+  try {
+    data.value = await readCareer()
+  } catch (cause) {
+    loadError.value = (cause as Error).message
+  }
+}
+
+async function submit(operation: () => Promise<void>) {
+  if (saving.value) return
+  saving.value = true
+  error.value = ''
+  try {
+    await operation()
+    await load()
+  } catch (cause) {
+    error.value = (cause as Error).message
+  } finally {
+    saving.value = false
+  }
+}
+
+function submitProject() {
+  const form = projectForm.value
+  if (!form) return
+  void submit(async () => {
+    const project = await saveProject({
+      ...form, deadline: form.deadline || null, actionDate: form.actionDate || null,
+    }, selectedProject.value?.id)
+    await router.replace({ name: 'career', query: { project: project.id } })
+    projectForm.value = undefined
+  })
+}
+
+function submitContact() {
+  const form = contactForm.value
+  if (!form) return
+  void submit(async () => {
+    const contact = await saveContact({
+      ...form, frequency: Number(form.frequency) || null, nextDate: form.nextDate || null,
+    }, selectedContact.value?.id)
+    await router.replace({ name: 'career', query: { contact: contact.id } })
+    contactForm.value = undefined
+  })
+}
+
+function submitCommunication() {
+  const form = communicationForm.value
+  const contact = selectedContact.value
+  if (!form || !contact) return
+  void submit(async () => {
+    const values = { date: form.date, notes: form.notes }
+    if (form.id) await saveCommunication(values, form.id)
+    else {
+      await saveCommunication({
+        ...values, contactId: contact.id, actionId: form.actionId, nextDate: form.nextDate || undefined,
+      })
+      await router.replace({ name: 'career', query: { contact: contact.id } })
+    }
+    communicationForm.value = undefined
+  })
+}
+
+function toggleProjectAction(project: Project) {
+  const actionId = project.actionId
+  if (actionId) void submit(async () => { await updateAction(actionId, { completed: !project.actionCompleted }) })
+}
+
+function startProject() {
+  if (route.query.new === 'project') editProject()
+  else void router.push({ name: 'career', query: { new: 'project' } })
+}
+
+function startContact() {
+  if (route.query.new === 'contact') editContact()
+  else void router.push({ name: 'career', query: { new: 'contact' } })
+}
+
+watch(() => route.query, (query) => {
+  projectForm.value = undefined
+  contactForm.value = undefined
+  communicationForm.value = undefined
+  error.value = ''
+  if (query.new === 'project') editProject()
+  if (query.new === 'contact') editContact()
+})
+onMounted(() => {
+  void load()
+  if (route.query.new === 'project') editProject()
+  if (route.query.new === 'contact') editContact()
+})
+</script>
+
+<template>
+  <header class="page-header"><h1>事业发展</h1></header>
+  <div v-if="loadError" class="load-error">
+    <p class="error-message" role="alert">{{ loadError }}</p>
+    <button class="secondary-button" type="button" @click="load">重新加载</button>
+  </div>
+  <p v-else-if="!data" class="loading" role="status">正在读取事业记录…</p>
+  <div v-if="data" class="planning-view">
+    <section class="panel planning-panel" aria-labelledby="project-board">
+      <div class="planning-header">
+        <h2 id="project-board">项目看板</h2>
+        <button class="primary-button" type="button" @click="startProject">新建项目</button>
+      </div>
+      <div class="career-board">
+        <section v-for="stage in projects" :key="stage.id" class="career-column" :aria-label="stage.label">
+          <h3>{{ stage.label }}</h3>
+          <ul v-if="stage.projects.length">
+            <li v-for="project in stage.projects" :key="project.id">
+              <RouterLink :to="{ name: 'career', query: { project: project.id } }" class="career-card">
+                <strong>{{ project.name }}</strong>
+                <span v-if="project.delivery">{{ project.delivery }}</span>
+                <time v-if="project.deadline" :datetime="project.deadline">截止 {{ project.deadline }}</time>
+              </RouterLink>
+            </li>
+          </ul>
+          <p v-else class="planning-empty">暂无项目</p>
+        </section>
+      </div>
+
+      <section v-if="selectedProject && !projectForm" class="planning-subsection" aria-labelledby="selected-project">
+        <div class="planning-header">
+          <h3 id="selected-project">{{ selectedProject.name }}</h3>
+          <button class="secondary-button" type="button" @click="editProject(selectedProject)">编辑项目</button>
+        </div>
+        <dl class="planning-facts">
+          <dt>交付成果</dt><dd>{{ selectedProject.delivery || '待填写' }}</dd>
+          <dt>截止日期</dt><dd>{{ selectedProject.deadline || '待定' }}</dd>
+          <dt>下一步</dt><dd>{{ selectedProject.nextStep || '待填写' }}</dd>
+          <template v-if="selectedProject.actionDate">
+            <dt>执行日期</dt><dd>{{ selectedProject.actionDate }} · {{ selectedProject.actionCompleted ? '已完成' : '待完成' }}</dd>
+          </template>
+        </dl>
+        <div v-if="selectedProject.actionId" class="planning-controls">
+          <button class="secondary-button" type="button" :disabled="saving" @click="toggleProjectAction(selectedProject)">
+            {{ selectedProject.actionCompleted ? '恢复为待完成' : '完成这一步' }}
+          </button>
+        </div>
+      </section>
+
+      <form v-if="projectForm" class="planning-form planning-subsection" aria-label="项目资料" @submit.prevent="submitProject">
+        <label>项目名称<input v-model="projectForm.name" maxlength="200" required /></label>
+        <label>项目阶段
+          <select v-model="projectForm.status">
+            <option v-for="stage in projectStages" :key="stage.id" :value="stage.id">{{ stage.label }}</option>
+          </select>
+        </label>
+        <label class="planning-wide">交付成果<textarea v-model="projectForm.delivery" rows="2" maxlength="2000" /></label>
+        <label>截止日期<input v-model="projectForm.deadline" type="date" /></label>
+        <label>下一步执行日期<input v-model="projectForm.actionDate" type="date" /></label>
+        <label class="planning-wide">下一步<input v-model="projectForm.nextStep" maxlength="200" :required="Boolean(projectForm.actionDate)" /></label>
+        <div class="planning-actions planning-wide">
+          <button class="primary-button" type="submit" :disabled="saving">保存项目</button>
+          <button class="secondary-button" type="button" @click="projectForm = undefined">取消</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel planning-panel" aria-labelledby="contacts">
+      <div class="planning-header">
+        <h2 id="contacts">人脉管理</h2>
+        <button class="primary-button" type="button" @click="startContact">新建联系人</button>
+      </div>
+      <ul v-if="data.contacts.length" class="planning-menu">
+        <li v-for="contact in data.contacts" :key="contact.id">
+          <RouterLink :to="{ name: 'career', query: { contact: contact.id } }" :aria-current="contact.id === selectedContact?.id ? 'true' : undefined">
+            {{ contact.name }}
+            <span v-if="contact.nextDate" class="planning-meta">下次跟进 {{ contact.nextDate }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+      <p v-else class="planning-empty">暂无联系人</p>
+
+      <form v-if="contactForm" class="planning-form planning-subsection" aria-label="联系人资料" @submit.prevent="submitContact">
+        <label>联系人姓名<input v-model="contactForm.name" maxlength="190" required /></label>
+        <label>联系频率（天）<input v-model.number="contactForm.frequency" type="number" min="1" max="3650" /></label>
+        <label class="planning-wide">认识背景<textarea v-model="contactForm.background" rows="2" maxlength="2000" /></label>
+        <label>下次跟进日期<input v-model="contactForm.nextDate" type="date" /></label>
+        <div class="planning-actions planning-wide">
+          <button class="primary-button" type="submit" :disabled="saving">保存联系人</button>
+          <button class="secondary-button" type="button" @click="contactForm = undefined">取消</button>
+        </div>
+      </form>
+
+      <section v-if="selectedContact" class="planning-subsection" aria-labelledby="selected-contact">
+        <div class="planning-header">
+          <h3 id="selected-contact">{{ selectedContact.name }}</h3>
+          <div class="planning-actions">
+            <button class="secondary-button" type="button" @click="editContact(selectedContact)">编辑联系人</button>
+            <button class="primary-button" type="button" @click="editCommunication()">记录沟通</button>
+          </div>
+        </div>
+        <dl class="planning-facts">
+          <template v-if="selectedContact.background"><dt>认识背景</dt><dd>{{ selectedContact.background }}</dd></template>
+          <template v-if="selectedContact.frequency"><dt>联系频率</dt><dd>每 {{ selectedContact.frequency }} 天</dd></template>
+          <template v-if="selectedContact.nextDate"><dt>下次跟进</dt><dd>{{ selectedContact.nextDate }}</dd></template>
+        </dl>
+        <form v-if="communicationForm" class="planning-form" aria-label="沟通记录" @submit.prevent="submitCommunication">
+          <label>沟通日期<input v-model="communicationForm.date" type="date" required /></label>
+          <label v-if="!communicationForm.id">安排下次跟进<input v-model="communicationForm.nextDate" type="date" /></label>
+          <label class="planning-wide">沟通要点<textarea v-model="communicationForm.notes" rows="3" maxlength="2000" required /></label>
+          <p v-if="communicationForm.actionId" class="planning-meta planning-wide">保存时将完成所关联的跟进事项。</p>
+          <div class="planning-actions planning-wide">
+            <button class="primary-button" type="submit" :disabled="saving">保存沟通</button>
+            <button v-if="selectedContact.frequency && !communicationForm.id" class="secondary-button" type="button" @click="useFrequency">
+              按频率填写下次日期
+            </button>
+            <button class="secondary-button" type="button" @click="communicationForm = undefined">取消</button>
+          </div>
+        </form>
+        <div class="planning-subsection">
+          <h4>沟通历史</h4>
+          <ul v-if="communications.length" class="planning-action-list">
+            <li v-for="record in communications" :key="record.id" class="communication-note">
+              <div class="planning-header">
+                <time :datetime="record.date">{{ record.date }}</time>
+                <button class="secondary-button" type="button" @click="editCommunication(record)">更正沟通</button>
+              </div>
+              <p>{{ record.notes }}</p>
+            </li>
+          </ul>
+          <p v-else class="planning-empty">暂无沟通记录</p>
+        </div>
+      </section>
+    </section>
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+  </div>
+</template>
+
+<style scoped>
+.career-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
+.career-column { border: 1px solid var(--line); border-radius: 10px; background: #f8faf7; padding: 12px; }
+.career-column ul { padding: 0; list-style: none; margin-top: 10px; display: grid; gap: 8px; }
+.career-card { display: grid; gap: 6px; padding: 9px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; overflow-wrap: anywhere; }
+.career-card:hover { background: #edf3ec; }
+.career-card :is(span, time) { color: var(--muted); font-size: 13px; }
+.communication-note p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 540px) {
+  .career-board { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

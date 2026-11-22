@@ -97,22 +97,41 @@ def validate_database(connection: sqlite3.Connection, version: int):
     if [row[0] for row in checks] != ["ok"] or connection.execute("PRAGMA foreign_key_check").fetchone():
         raise BackupError("备份中的数据或记录关联有损坏。")
     if version >= 2:
-        invalid_relation = connection.execute("""
+        kinds = ("temporary", "plan", "practice")
+        if version >= 5:
+            kinds += ("project", "contact")
+        allowed_kinds = ", ".join("?" for _ in kinds)
+        invalid_relation = connection.execute(f"""
             SELECT 1 FROM month_goals AS month JOIN annual_goals AS annual ON month.annual_goal_id = annual.id
             WHERE substr(month.month, 1, 4) <> printf('%04d', annual.year)
             UNION ALL
             SELECT 1 FROM actions AS action LEFT JOIN practice_results AS result ON result.action_id = action.id
-            WHERE action.kind NOT IN ('temporary', 'plan', 'practice')
-                OR (action.kind = 'temporary' AND action.month_goal_id IS NOT NULL)
+            WHERE action.kind NOT IN ({allowed_kinds})
+                OR (action.kind NOT IN ('plan', 'practice') AND action.month_goal_id IS NOT NULL)
                 OR (action.kind = 'practice' AND (action.skill_id IS NULL OR action.completed <> (result.action_id IS NOT NULL)))
                 OR (action.kind <> 'practice' AND (action.skill_id IS NOT NULL OR result.action_id IS NOT NULL OR action.is_scheduled <> 1))
                 OR (action.is_scheduled = 0 AND result.action_id IS NULL)
             LIMIT 1
-        """).fetchone()
+        """, kinds).fetchone()
         if invalid_relation:
             raise BackupError("备份中的目标、行动或练习关联无效。")
     if version >= 3:
         validate_settings_and_attachments(connection)
+    if version >= 5:
+        invalid_career = connection.execute("""
+            SELECT 1 FROM actions
+            WHERE (kind = 'project') <> (project_id IS NOT NULL)
+               OR (kind = 'contact') <> (contact_id IS NOT NULL)
+            UNION ALL
+            SELECT 1 FROM career_projects AS p JOIN actions AS a ON a.id = p.next_action_id
+            WHERE a.project_id IS NOT p.id
+            UNION ALL
+            SELECT 1 FROM career_communications AS c JOIN actions AS a ON a.id = c.action_id
+            WHERE a.contact_id IS NOT c.contact_id OR a.completed <> 1
+            LIMIT 1
+        """).fetchone()
+        if invalid_career:
+            raise BackupError("备份中的项目行动或联系人跟进关联无效。")
 
 
 def validate_settings_and_attachments(connection: sqlite3.Connection):
