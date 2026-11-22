@@ -247,6 +247,25 @@ class WindowsReleaseTest(unittest.TestCase):
                 with isolated_browser() as browser:
                     page, external_requests = local_page(browser, origin)
                     self.assertEqual(page.goto(origin).status, 200)
+                    expect(page.locator("body")).to_have_css(
+                        "font-family", '"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif',
+                    )
+                    expect(page.locator(".brand-mark")).to_be_visible()
+                    for label, control in (
+                        ("人生理想", "新建理想"),
+                        ("年度计划", "新建年度目标"),
+                        ("事业发展", "新建项目"),
+                        ("健康管理", "安排运动"),
+                        ("财富管理", "保存收支"),
+                        ("刻意练习", "新增技能"),
+                        ("终身学习", "新建学习方向"),
+                        ("兴趣爱好", "新建爱好"),
+                        ("重要时刻", "记录重要时刻"),
+                        ("数据与设置", "导出完整备份"),
+                    ):
+                        navigate(page, label)
+                        expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
+                    navigate(page, "首页总览")
                     page.get_by_role("textbox", name="事项名称", exact=True).fill("取快递")
                     page.get_by_role("button", name="添加事项", exact=True).click()
                     page.get_by_role("checkbox", name="为「取快递」标记完成").click()
@@ -267,17 +286,6 @@ class WindowsReleaseTest(unittest.TestCase):
                 page.reload()
                 expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
                 nav = page.get_by_role("navigation")
-                for label, control in (
-                    ("人生理想", "新建理想"),
-                    ("年度计划", "新建年度目标"),
-                    ("事业发展", "新建项目"),
-                    ("刻意练习", "新增技能"),
-                    ("终身学习", "新建学习方向"),
-                    ("兴趣爱好", "新建爱好"),
-                    ("重要时刻", "记录重要时刻"),
-                ):
-                    nav.get_by_role("link", name=label, exact=True).click()
-                    expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
                 nav.get_by_role("link", name="财富管理", exact=True).click()
                 page.get_by_label("本月收入（元）").fill("8000")
                 page.get_by_label("本月支出（元）").fill("5000")
