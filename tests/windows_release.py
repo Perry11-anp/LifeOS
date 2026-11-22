@@ -5,6 +5,7 @@ import time
 import sys
 import unittest
 from contextlib import ExitStack, contextmanager
+from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.error import URLError
@@ -53,7 +54,182 @@ def wait_for_release(origin, processes):
     raise AssertionError("Packaged application did not respond on its test port")
 
 
+@contextmanager
+def release_page(data_dir, port):
+    origin = f"http://127.0.0.1:{port}"
+    with launch_release(data_dir, port) as process, isolated_browser() as browser:
+        wait_for_release(origin, [process])
+        page, external_requests = local_page(browser, origin)
+        if page.goto(origin).status != 200:
+            raise AssertionError("Packaged LifeOS did not open its home page")
+        yield page, origin
+        if external_requests:
+            raise AssertionError(f"Unexpected non-local requests: {external_requests}")
+
+
+def navigate(page, label):
+    page.get_by_role("navigation").get_by_role("link", name=label, exact=True).click()
+
+
+def save_api(page, path, values, method="POST"):
+    response = page.request.fetch(f"{page.url.split('#')[0]}api/{path}", method=method, data=values)
+    if not response.ok:
+        raise AssertionError(f"{method} {path} failed ({response.status}): {response.text()}")
+    return response.json()
+
+
+def add_home_action(page, title):
+    page.get_by_role("textbox", name="事项名称", exact=True).fill(title)
+    page.get_by_role("button", name="添加事项", exact=True).click()
+    expect(page.get_by_role("checkbox", name=f"为「{title}」标记完成")).to_be_visible()
+
+
+def seed_acceptance_profile(page):
+    today = date.today()
+    scheduled = today.isoformat()
+    month = scheduled[:7]
+    dream = save_api(page, "dreams", {"title": "弹奏音乐"})
+    annual = save_api(page, "annual-goals", {"title": "弹熟三首乐曲", "year": today.year, "dreamId": dream["id"]})
+    goal = save_api(page, "month-goals", {"title": "练习第一首", "annualGoalId": annual["id"], "month": month})
+    skill = save_api(page, "skills", {"name": "钢琴"})
+    practice = save_api(page, "actions", {
+        "kind": "practice", "title": "慢练指法", "skillId": skill["id"], "monthGoalId": goal["id"], "date": scheduled,
+    })
+    save_api(page, f"actions/{practice['id']}", {
+        "result": {"minutes": 25, "practicedOn": scheduled, "feedback": "小节之间放松手腕"},
+    }, "PATCH")
+    save_api(page, "wealth-cash-flow", {"month": month, "income": 800_000, "expenses": 500_000}, "PATCH")
+    asset = save_api(page, "wealth-items", {"name": "储蓄", "kind": "asset"})
+    save_api(page, "wealth-review", {"month": month, "operation": "confirm", "balances": {str(asset["id"]): 650_000}}, "PATCH")
+    for day, value in ((today - timedelta(days=1), 7100), (today, 7075)):
+        save_api(page, "health-records", {"kind": "weight", "date": day.isoformat(), "value": value})
+    save_api(page, "settings", {"homeSummaries": ["annual-plan", "wealth", "practice"]}, "PATCH")
+    return {"date": scheduled, "year": today.year}
+
+
+def verify_acceptance_profile(page, sample):
+    expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
+    if sample["date"] != date.today().isoformat():
+        page.get_by_label("查看日期").fill(sample["date"])
+    practice = page.get_by_role("listitem").filter(has_text="慢练指法")
+    expect(practice).to_have_count(1)
+    expect(practice.get_by_role("checkbox")).to_be_checked()
+    practice.get_by_role("link", name="查看来源").click()
+    expect(page.get_by_text("小节之间放松手腕", exact=True).first).to_be_visible()
+    page.get_by_role("link", name="查看月目标").click()
+    expect(page.get_by_role("heading", name="练习第一首", exact=True)).to_be_visible()
+    navigate(page, "财富管理")
+    page.get_by_label("查看年份").fill(str(sample["year"]))
+    page.get_by_role("button", name="切换年份").click()
+    page.get_by_label("录入月份").select_option(sample["date"][:7])
+    expect(page.get_by_text("本月结余 ¥3,000.00")).to_be_visible()
+    expect(page.get_by_text("已确认净资产 ¥6,500.00")).to_be_visible()
+    navigate(page, "首页总览")
+    expect(page.get_by_role("region", name="模块摘要").get_by_role("heading", level=3)).to_have_text(
+        ["年度计划", "财富管理", "刻意练习"],
+    )
+    navigate(page, "健康管理")
+    expect(page.get_by_role("img", name="体重趋势")).to_be_visible()
+    navigate(page, "首页总览")
+
+
+def state_across_reboot(state_dir, boot_time, *, verification):
+    marker = state_dir / "verification.json"
+    if verification:
+        state = json.loads(marker.read_text(encoding="utf-8"))
+        if boot_time == state["boot"]:
+            raise SystemExit("Windows has not restarted since the test profile was prepared.")
+        with release_page(state_dir / "profile", state["port"]) as (page, _):
+            verify_acceptance_profile(page, state["sample"])
+            add_home_action(page, "实际重启后保存")
+            page.reload()
+            expect(page.get_by_text("实际重启后保存", exact=True)).to_be_visible()
+        print(f"Verified Windows reboot: {state['boot']} -> {boot_time}")
+        return
+    state_dir.mkdir(parents=True, exist_ok=False)
+    port = available_port()
+    with release_page(state_dir / "profile", port) as (page, _):
+        sample = seed_acceptance_profile(page)
+        page.reload()
+        verify_acceptance_profile(page, sample)
+    marker.write_text(json.dumps({"boot": boot_time, "port": port, "sample": sample}), encoding="utf-8")
+    print(f"Prepared isolated reboot profile: {state_dir}")
+
+
 class WindowsReleaseTest(unittest.TestCase):
+    def test_complete_backup_restored_into_blank_profile(self):
+        guide = RELEASE.with_name("USER_GUIDE.txt").read_text(encoding="utf-8")
+        self.assertIn("导出完整备份", guide)
+        self.assertIn("确认替换", guide)
+        port = available_port()
+        with TemporaryDirectory(prefix="lifeos-full-") as directory:
+            root = Path(directory)
+            archive = root / "complete.lifeos"
+            image = root / "artwork.png"
+            with release_page(root / "source", port) as (page, origin):
+                sample = seed_acceptance_profile(page)
+                page.get_by_role("heading", name="今日计划").screenshot(path=image)
+                hobby = save_api(page, "hobbies", {"name": "水彩"})
+                direction = save_api(page, "learning-directions", {"name": "配色"})
+                save_api(page, "learning-resources", {
+                    "directionId": direction["id"], "name": "色彩基础", "kind": "book", "status": "active",
+                    "notes": "用灰纸对比颜色",
+                })
+                save_api(page, "moments", {"title": "第一次写生", "year": sample["year"]})
+                save_api(page, "career-projects", {"name": "整理画册", "status": "active", "delivery": "初稿"})
+                save_api(page, "career-contacts", {"name": "同学", "background": "美术课认识"})
+                navigate(page, "兴趣爱好")
+                page.get_by_role("link", name="水彩", exact=True).click()
+                page.get_by_role("button", name="添加活动或作品").click()
+                page.get_by_label("活动或作品名称").fill("练习作品")
+                page.get_by_label("记录类型").select_option("work")
+                page.get_by_label("作品图片").set_input_files(image)
+                page.get_by_role("button", name="保存活动或作品").click()
+                expect(page.get_by_role("img", name="练习作品")).to_be_visible()
+                image_url = page.get_by_role("img", name="练习作品").get_attribute("src")
+                self.assertEqual(page.request.get(f"{origin}{image_url}").body(), image.read_bytes())
+                endpoints = (
+                    f"actions?date={sample['date']}", "settings", "planning", "practice",
+                    "career", "health-records", "wealth", "learning", "hobbies", "moments",
+                )
+                expected = {path: page.request.get(f"{origin}/api/{path}").json() for path in endpoints}
+                self.assertEqual(expected["hobbies"]["entries"][0]["hobbyId"], hobby["id"])
+                navigate(page, "数据与设置")
+                with page.expect_download() as download:
+                    page.get_by_role("button", name="导出完整备份").click()
+                download.value.save_as(archive)
+
+            restored = root / "empty"
+            with release_page(restored, port) as (page, origin):
+                self.assertEqual(page.request.get(f"{origin}/api/actions").json()["actions"], [])
+                navigate(page, "数据与设置")
+                picker = page.get_by_label("选择本地备份")
+                picker.set_input_files({"name": "bad.lifeos", "mimeType": "application/octet-stream", "buffer": b"bad"})
+                expect(page.get_by_role("alert")).to_be_visible()
+                picker.set_input_files(archive)
+                page.get_by_role("button", name="取消恢复").click()
+                self.assertEqual(page.request.get(f"{origin}/api/hobbies").json()["entries"], [])
+                picker.set_input_files(archive)
+                page.get_by_role("button", name="确认替换").click()
+                expect(page.get_by_text("备份已恢复。")).to_be_visible()
+
+            with release_page(restored, port) as (page, origin):
+                for path, records in expected.items():
+                    self.assertEqual(page.request.get(f"{origin}/api/{path}").json(), records, path)
+                navigate(page, "健康管理")
+                expect(page.get_by_role("region", name="活动安排")).to_have_css("padding-top", "21px")
+                navigate(page, "首页总览")
+                verify_acceptance_profile(page, sample)
+                navigate(page, "兴趣爱好")
+                page.get_by_role("link", name="水彩", exact=True).click()
+                restored_image = page.get_by_role("img", name="练习作品")
+                expect(restored_image).to_be_visible()
+                expect(restored_image).to_have_js_property("complete", True)
+                self.assertGreater(restored_image.evaluate("(image) => image.naturalWidth"), 0)
+                self.assertEqual(page.request.get(f"{origin}{restored_image.get_attribute('src')}").body(), image.read_bytes())
+                navigate(page, "首页总览")
+                add_home_action(page, "恢复后能继续记录")
+
     def test_packaged_start_reuse_and_persistence_with_external_requests_blocked(self):
         self.assertTrue(RELEASE.is_file(), f"Missing release: {RELEASE}")
         port = available_port()
@@ -143,6 +319,11 @@ class WindowsReleaseTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 5 and sys.argv[1] in ("prepare-reboot", "verify-reboot"):
+        action, release_path, state_path, boot = sys.argv[1:]
+        RELEASE = Path(release_path)
+        state_across_reboot(Path(state_path), boot, verification=action == "verify-reboot")
+        sys.exit(0)
     if len(sys.argv) == 2:
         RELEASE = Path(sys.argv.pop(1))
     unittest.main(verbosity=2)

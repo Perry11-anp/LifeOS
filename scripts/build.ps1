@@ -25,6 +25,8 @@ try {
         (Join-Path $root 'launcher.py')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+    Copy-Item -LiteralPath (Join-Path $root 'USER_GUIDE.txt') -Destination (Join-Path $dist 'LifeOS/USER_GUIDE.txt')
+
     & $venvPython tests/windows_release.py $release
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

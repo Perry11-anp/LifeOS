@@ -3,7 +3,6 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { readPlanning, saveDream } from '../planning'
 import type { Dream, PlanningData } from '../planning'
-import '../planning.css'
 
 const route = useRoute()
 const router = useRouter()

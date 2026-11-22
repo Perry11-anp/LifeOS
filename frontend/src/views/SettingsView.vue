@@ -4,7 +4,6 @@ import {
   previewBackup, readSettings, restoreBackup, restoreEventKey, saveSettings, summaryModules,
 } from '../settings'
 import type { SummaryModule } from '../settings'
-import '../planning.css'
 
 const summaries = ref<SummaryModule[]>()
 const loading = ref(true)

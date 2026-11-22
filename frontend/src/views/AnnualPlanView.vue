@@ -7,7 +7,6 @@ import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
 import AnnualGoalForm from '../components/planning/AnnualGoalForm.vue'
 import MonthGoalForm from '../components/planning/MonthGoalForm.vue'
 import PlanActionForm from '../components/planning/PlanActionForm.vue'
-import '../planning.css'
 
 const route = useRoute()
 const router = useRouter()
