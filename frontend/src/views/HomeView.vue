@@ -4,6 +4,8 @@ import { addAction, readTodayActions } from '../api'
 import type { Action, DailyActions } from '../api'
 import ActionRow from '../components/ActionRow.vue'
 import HomeSummaries from '../components/HomeSummaries.vue'
+import HealthActivityRow from '../components/HealthActivityRow.vue'
+import type { HealthActivity } from '../health'
 import { monthNumber, wealthMonthLink } from '../wealth'
 
 const day = ref<DailyActions>()
@@ -26,9 +28,12 @@ const formattedDate = computed(() =>
   day.value ? dateFormatter.format(new Date(`${day.value.date}T00:00:00Z`)) : '',
 )
 const completedCount = computed(
-  () => (day.value?.actions.filter((action) => action.completed).length ?? 0) + Number(day.value?.wealthReview?.completed ?? false),
+  () => (day.value?.actions.filter((action) => action.completed).length ?? 0)
+    + Number(day.value?.wealthReview?.completed ?? false)
+    + (day.value?.healthActivities?.filter((activity) => activity.minutes !== null).length ?? 0),
 )
-const totalCount = computed(() => (day.value?.actions.length ?? 0) + Number(Boolean(day.value?.wealthReview)))
+const totalCount = computed(() => (day.value?.actions.length ?? 0) + Number(Boolean(day.value?.wealthReview))
+  + (day.value?.healthActivities?.length ?? 0))
 
 async function loadDay() {
   const read = ++readSequence
@@ -88,6 +93,17 @@ function replaceAction(updated: Action) {
   else day.value.actions.splice(index, 1)
 }
 
+function replaceHealthActivity(updated: HealthActivity) {
+  const activities = day.value?.healthActivities
+  if (!activities || !day.value) return
+  const index = activities.findIndex((activity) =>
+    activity.scheduleId === updated.scheduleId && activity.originalDate === updated.originalDate,
+  )
+  if (index === -1) return
+  if (updated.date === day.value.date) activities[index] = updated
+  else activities.splice(index, 1)
+}
+
 function refreshAfterDayChange() {
   const localDay = new Date().toDateString()
   if (document.visibilityState === 'visible' && localDay !== lastVisibleDay) {
@@ -96,11 +112,14 @@ function refreshAfterDayChange() {
   }
 }
 
+let dateCheck: number
 onMounted(() => {
   void loadDay()
+  dateCheck = window.setInterval(refreshAfterDayChange, 30_000)
   document.addEventListener('visibilitychange', refreshAfterDayChange)
 })
 onUnmounted(() => {
+  window.clearInterval(dateCheck)
   document.removeEventListener('visibilitychange', refreshAfterDayChange)
 })
 </script>
@@ -171,6 +190,10 @@ onUnmounted(() => {
           :key="action.id"
           :action="action"
           @updated="replaceAction"
+        />
+        <HealthActivityRow
+          v-for="activity in day.healthActivities" :key="`${activity.scheduleId}-${activity.originalDate}`"
+          :activity="activity" show-link @updated="replaceHealthActivity"
         />
       </ul>
     </div>

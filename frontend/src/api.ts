@@ -1,3 +1,5 @@
+import type { HealthActivity } from './health'
+
 export interface PracticeResult {
   minutes: number
   feedback: string
@@ -26,6 +28,7 @@ export interface DailyActions {
   date: string
   actions: Action[]
   wealthReview?: { month: string; completed: boolean }
+  healthActivities?: HealthActivity[]
 }
 
 type ActionUpdate = Partial<Pick<Action, 'title' | 'completed' | 'date' | 'result'>>

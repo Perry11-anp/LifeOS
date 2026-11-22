@@ -1,0 +1,250 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import HealthActivityRow from '../components/HealthActivityRow.vue'
+import HealthTrend from '../components/HealthTrend.vue'
+import { healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
+import type { HealthRecord } from '../health'
+
+const route = useRoute()
+const router = useRouter()
+const data = ref<Awaited<ReturnType<typeof readHealth>>>()
+const busy = ref(false)
+const loadError = ref('')
+const error = ref('')
+const filter = ref<'all' | HealthRecord['kind']>('all')
+const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; date: string; name: string; value: number | string }>()
+const scheduleForm = ref<{ name: string; startsOn: string; intervalDays: number; endsOn: string }>()
+const endForm = ref<{ id: number; endsOn: string; startsOn: string }>()
+let sequence = 0
+
+const selectedDate = computed(() => {
+  const value = route.query.date
+  return typeof value === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) ? value : undefined
+})
+const history = computed(() => data.value?.records.filter((record) => filter.value === 'all' || filter.value === record.kind))
+
+async function load() {
+  const request = ++sequence
+  loadError.value = ''
+  try {
+    const latest = await readHealth(selectedDate.value)
+    if (request === sequence) data.value = latest
+  } catch (cause) {
+    if (request === sequence) loadError.value = (cause as Error).message
+  }
+}
+
+async function submit(operation: () => Promise<void>) {
+  if (busy.value) return
+  busy.value = true
+  error.value = ''
+  try {
+    await operation()
+    await load()
+  } catch (cause) {
+    error.value = (cause as Error).message
+  } finally {
+    busy.value = false
+  }
+}
+
+function openRecord(record?: HealthRecord) {
+  recordForm.value = {
+    original: record, kind: record?.kind ?? 'weight', date: record?.date ?? data.value?.today ?? '',
+    name: record?.name ?? '', value: record ? record.value / (record.kind === 'weight' ? 100 : 1) : '',
+  }
+  error.value = ''
+}
+
+function submitRecord() {
+  const form = recordForm.value
+  if (!form) return
+  void submit(async () => {
+    const original = form.original
+    const value = Math.round(Number(form.value) * (form.kind === 'weight' ? 100 : 1))
+    if (original?.scheduleId && original.originalDate) {
+      await saveOccurrence({ scheduleId: original.scheduleId, originalDate: original.originalDate }, {
+        performedOn: form.date, minutes: value,
+      })
+    } else {
+      await saveHealthRecord({
+        date: form.date, kind: original ? undefined : form.kind, value,
+        name: form.kind === 'exercise' ? form.name : undefined,
+      }, original?.id ?? undefined)
+    }
+    recordForm.value = undefined
+  })
+}
+
+function openSchedule() {
+  scheduleForm.value = { name: '', startsOn: data.value?.date ?? '', intervalDays: 0, endsOn: '' }
+  error.value = ''
+}
+
+function submitSchedule() {
+  const form = scheduleForm.value
+  if (!form) return
+  void submit(async () => {
+    await saveSchedule({ ...form, endsOn: form.intervalDays ? form.endsOn || null : null })
+    scheduleForm.value = undefined
+  })
+}
+
+function submitEndDate() {
+  const form = endForm.value
+  if (!form) return
+  void submit(async () => {
+    await saveSchedule({ endsOn: form.endsOn || null }, form.id)
+    endForm.value = undefined
+  })
+}
+
+function changeDate(event: Event) {
+  const date = (event.target as HTMLInputElement).value
+  void router.push({ name: 'health', query: date ? { date } : {} })
+}
+
+watch(selectedDate, load, { immediate: true })
+watch([data, () => route.query.record], ([loaded, query]) => {
+  if (loaded && query === 'new' && !recordForm.value) {
+    openRecord()
+    void router.replace({ name: 'health', query: { date: selectedDate.value } })
+  }
+})
+</script>
+
+<template>
+  <header class="page-header"><h1>健康管理</h1></header>
+  <div v-if="loadError" class="load-error">
+    <p class="error-message" role="alert">{{ loadError }}</p>
+    <button class="secondary-button" type="button" @click="load">重新加载</button>
+  </div>
+  <p v-else-if="!data" class="loading" role="status">正在读取健康记录…</p>
+  <div v-if="data" class="planning-view">
+    <section class="panel planning-panel" aria-labelledby="activities">
+      <div class="planning-header">
+        <h2 id="activities">活动安排</h2>
+        <button class="primary-button" type="button" @click="openSchedule">安排运动</button>
+      </div>
+      <form v-if="scheduleForm" class="planning-form planning-subsection" aria-label="运动安排" @submit.prevent="submitSchedule">
+        <label>安排的运动项目<input v-model="scheduleForm.name" maxlength="200" required /></label>
+        <label>开始日期<input v-model="scheduleForm.startsOn" type="date" required /></label>
+        <label>重复频率
+          <select v-model.number="scheduleForm.intervalDays">
+            <option :value="0">单次</option><option :value="1">每天</option><option :value="7">每周</option>
+          </select>
+        </label>
+        <label v-if="scheduleForm.intervalDays">
+          重复结束日期<input v-model="scheduleForm.endsOn" type="date" :min="scheduleForm.startsOn" />
+        </label>
+        <div class="planning-actions planning-wide">
+          <button class="primary-button" type="submit" :disabled="busy">保存运动安排</button>
+          <button class="secondary-button" type="button" @click="scheduleForm = undefined">取消</button>
+        </div>
+      </form>
+      <div class="planning-controls planning-year">
+        <label for="health-date">查看安排日期</label>
+        <input id="health-date" type="date" :value="data.date" @change="changeDate" />
+      </div>
+      <ul v-if="data.activities.length" class="planning-action-list" aria-label="当日运动">
+        <HealthActivityRow
+          v-for="activity in data.activities" :key="`${activity.scheduleId}-${activity.originalDate}`"
+          :activity="activity" :selected="String(activity.scheduleId) === route.query.activity && activity.originalDate === route.query.occurrence"
+          @updated="load"
+        />
+      </ul>
+      <p v-else class="planning-empty">所选日期没有运动安排。</p>
+      <details v-if="data.schedules.length" class="planning-subsection">
+        <summary>全部运动安排</summary>
+        <ul class="planning-action-list">
+          <li v-for="schedule in data.schedules" :key="schedule.id">
+            <div class="planning-header">
+              <div>
+                <strong>{{ schedule.name }}</strong>
+                <p class="planning-meta">
+                  {{ schedule.startsOn }} · {{ intervals[schedule.intervalDays] }}
+                  <span v-if="schedule.endsOn"> · 至 {{ schedule.endsOn }}</span>
+                </p>
+              </div>
+              <button
+                v-if="schedule.intervalDays" class="secondary-button" type="button"
+                @click="endForm = { id: schedule.id, startsOn: schedule.startsOn, endsOn: schedule.endsOn ?? '' }"
+              >设置结束日期</button>
+            </div>
+            <form v-if="endForm?.id === schedule.id" class="planning-form" @submit.prevent="submitEndDate">
+              <label>结束日期<input v-model="endForm.endsOn" type="date" :min="endForm.startsOn" /></label>
+              <div class="planning-actions planning-wide">
+                <button class="primary-button" type="submit" :disabled="busy">保存结束日期</button>
+                <button class="secondary-button" type="button" @click="endForm = undefined">取消</button>
+              </div>
+            </form>
+          </li>
+        </ul>
+      </details>
+    </section>
+
+    <section class="panel planning-panel" aria-labelledby="records">
+      <div class="planning-header">
+        <h2 id="records">健康记录</h2>
+        <button class="primary-button" type="button" @click="openRecord()">记录健康数据</button>
+      </div>
+      <form v-if="recordForm" class="planning-form planning-subsection" aria-label="健康数据" @submit.prevent="submitRecord">
+        <label>记录类型
+          <select v-model="recordForm.kind" :disabled="Boolean(recordForm.original)" @change="recordForm.value = ''">
+            <option v-for="(kind, key) in healthKinds" :key="key" :value="key">{{ kind }}</option>
+          </select>
+        </label>
+        <label>记录日期<input v-model="recordForm.date" type="date" required /></label>
+        <label v-if="recordForm.kind === 'exercise'">运动项目
+          <input v-model="recordForm.name" maxlength="200" :readonly="Boolean(recordForm.original?.scheduleId)" required />
+        </label>
+        <label>
+          {{ { weight: '体重（公斤）', sleep: '睡眠时长（分钟）', exercise: '运动时长（分钟）' }[recordForm.kind] }}
+          <input
+            v-model.number="recordForm.value" type="number" :min="recordForm.kind === 'weight' ? 0.01 : 1"
+            :max="recordForm.kind === 'weight' ? 1000 : 1440" :step="recordForm.kind === 'weight' ? 0.01 : 1" required
+          />
+        </label>
+        <div class="planning-actions planning-wide">
+          <button class="primary-button" type="submit" :disabled="busy">保存健康记录</button>
+          <button class="secondary-button" type="button" @click="recordForm = undefined">取消</button>
+        </div>
+      </form>
+      <HealthTrend :records="data.records" kind="weight" />
+      <HealthTrend :records="data.records" kind="sleep" />
+      <label class="planning-controls health-filter">筛选记录
+        <select v-model="filter"><option value="all">全部</option>
+          <option v-for="(kind, key) in healthKinds" :key="key" :value="key">{{ kind }}</option>
+        </select>
+      </label>
+      <ul v-if="history?.length" class="planning-action-list" aria-label="健康记录历史">
+        <li
+          v-for="record in history" :key="record.id ?? `${record.scheduleId}-${record.originalDate}`"
+          class="planning-header"
+        >
+          <div>
+            <strong>{{ record.name || healthKinds[record.kind] }}</strong>
+            <p class="planning-meta"><time :datetime="record.date">{{ record.date }}</time> · {{ healthValue(record) }}</p>
+          </div>
+          <button class="secondary-button" type="button" @click="openRecord(record)">更正记录</button>
+        </li>
+      </ul>
+      <p v-else class="planning-empty">暂无符合筛选条件的记录。</p>
+    </section>
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+  </div>
+</template>
+
+<style scoped>
+.planning-year input { width: 10rem; }
+.health-filter select {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+</style>

@@ -1,0 +1,68 @@
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from playwright.sync_api import expect
+
+from backend.server import create_server
+from e2e_support import isolated_browser, local_page, serving
+
+
+STATIC = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+
+class HealthBrowserTest(unittest.TestCase):
+    def test_a05_two_measurements_one_result_and_later_occurrences(self):
+        directory = self.enterContext(TemporaryDirectory())
+        today = date(2026, 11, 22)
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC, today=lambda: today)
+        with serving(server) as origin, isolated_browser() as browser:
+            page, external = local_page(browser, origin)
+            page.goto(origin)
+            nav = page.get_by_role("navigation")
+            nav.get_by_role("link", name="健康管理").click()
+            for day, value in (("2026-11-20", "70.75"), ("2026-11-22", "70.3")):
+                page.get_by_role("button", name="记录健康数据").click()
+                page.get_by_label("记录日期").fill(day)
+                page.get_by_label("体重（公斤）").fill(value)
+                page.get_by_role("button", name="保存健康记录").click()
+                expect(page.get_by_text(f"{day} · {value} 公斤")).to_be_visible()
+            expect(page.get_by_role("img", name="体重趋势")).to_be_visible()
+            page.get_by_role("button", name="安排运动").click()
+            page.get_by_label("安排的运动项目").fill("慢跑")
+            page.get_by_label("重复频率").select_option("7")
+            page.get_by_role("button", name="保存运动安排").click()
+            expect(page.get_by_role("list", name="当日运动").get_by_text("慢跑")).to_be_visible()
+
+            nav.get_by_role("link", name="首页总览").click()
+            expect(page.get_by_text("70.3 公斤")).to_have_count(0)
+            activity = page.get_by_role("listitem").filter(has_text="慢跑")
+            expect(activity).to_have_count(1)
+            activity.get_by_role("button", name="完成运动").click()
+            activity.get_by_label("实际时长（分钟）").fill("30")
+            activity.get_by_role("button", name="保存运动结果").click()
+            expect(activity).to_contain_text("已完成 · 30 分钟")
+            activity.get_by_role("link", name="查看来源").click()
+            history = page.get_by_role("list", name="健康记录历史")
+            exercise = history.get_by_role("listitem").filter(has_text="慢跑")
+            expect(exercise).to_have_count(1)
+            exercise.get_by_role("button", name="更正记录").click()
+            page.get_by_label("运动时长（分钟）").fill("25")
+            page.get_by_role("button", name="保存健康记录").click()
+            expect(exercise).to_contain_text("25 分钟")
+            page.get_by_label("查看安排日期").fill("2026-11-29")
+            upcoming = page.get_by_role("list", name="当日运动").get_by_role("listitem")
+            expect(upcoming).to_contain_text("待完成")
+            upcoming.get_by_role("button", name="改期").click()
+            upcoming.get_by_label("新的运动日期").fill("2026-11-30")
+            upcoming.get_by_role("button", name="保存运动改期").click()
+            expect(upcoming).to_have_count(0)
+            page.get_by_label("查看安排日期").fill("2026-11-30")
+            expect(upcoming).to_contain_text("原定 2026-11-29")
+            page.get_by_label("查看安排日期").fill("2026-12-06")
+            expect(upcoming).to_contain_text("待完成")
+            today = date(2026, 11, 30)
+            nav.get_by_role("link", name="首页总览").click()
+            expect(page.get_by_role("listitem").filter(has_text="原定 2026-11-29")).to_have_count(1)
+            self.assertEqual(external, [])

@@ -1,0 +1,76 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import { activityLink, saveOccurrence } from '../health'
+import type { HealthActivity } from '../health'
+
+const props = defineProps<{ activity: HealthActivity; showLink?: boolean; selected?: boolean }>()
+const emit = defineEmits<{ updated: [activity: HealthActivity] }>()
+const editing = ref<'result' | 'date'>()
+const date = ref('')
+const minutes = ref<number | string>('')
+const error = ref('')
+const saving = ref(false)
+
+function open(mode: 'result' | 'date') {
+  editing.value = mode
+  date.value = mode === 'result' ? props.activity.performedOn ?? props.activity.date : props.activity.date
+  minutes.value = props.activity.minutes ?? ''
+  error.value = ''
+}
+
+async function submit() {
+  if (saving.value) return
+  saving.value = true
+  error.value = ''
+  try {
+    const updated = await saveOccurrence(props.activity, editing.value === 'date'
+      ? { date: date.value }
+      : { performedOn: date.value, minutes: Number(minutes.value) })
+    editing.value = undefined
+    emit('updated', updated)
+  } catch (cause) {
+    error.value = (cause as Error).message
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <li class="action-row" :aria-current="selected ? 'true' : undefined">
+    <div class="health-action">
+      <div>
+        <p class="action-title" :class="{ completed: activity.minutes !== null }">{{ activity.name }}</p>
+        <p class="action-source">
+          健康管理 · {{ activity.minutes === null ? '待完成' : `已完成 · ${activity.minutes} 分钟` }}
+          <span v-if="activity.originalDate !== activity.date"> · 原定 {{ activity.originalDate }}</span>
+        </p>
+      </div>
+      <div class="action-buttons">
+        <RouterLink v-if="showLink" class="text-link" :to="activityLink(activity)">查看来源</RouterLink>
+        <button class="secondary-button" type="button" :disabled="saving" @click="open('date')">改期</button>
+        <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
+          {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
+        </button>
+      </div>
+    </div>
+    <form v-if="editing" class="planning-form" @submit.prevent="submit">
+      <label>{{ editing === 'result' ? '实际运动日期' : '新的运动日期' }}<input v-model="date" type="date" required /></label>
+      <label v-if="editing === 'result'">实际时长（分钟）
+        <input v-model.number="minutes" type="number" min="1" max="1440" step="1" required />
+      </label>
+      <div class="planning-wide planning-actions">
+        <button class="primary-button" type="submit" :disabled="saving">{{ editing === 'result' ? '保存运动结果' : '保存运动改期' }}</button>
+        <button class="secondary-button" type="button" :disabled="saving" @click="editing = undefined; error = ''">取消</button>
+      </div>
+    </form>
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+  </li>
+</template>
+
+<style scoped>
+.health-action { display: flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; }
+.health-action .text-link { margin: 0 7px 0 0; }
+[aria-current="true"] { background: #edf4eb; border-radius: 8px; padding-inline: 10px; }
+</style>

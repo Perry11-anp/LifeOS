@@ -94,6 +94,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 for label, control in (
                     ("人生理想", "新建理想"),
                     ("年度计划", "新建年度目标"),
+                    ("事业发展", "新建项目"),
                     ("刻意练习", "新增技能"),
                 ):
                     nav.get_by_role("link", name=label, exact=True).click()
@@ -103,6 +104,17 @@ class WindowsReleaseTest(unittest.TestCase):
                 page.get_by_label("本月支出（元）").fill("5000")
                 page.get_by_role("button", name="保存收支").click()
                 expect(page.get_by_text("本月结余 ¥3,000.00")).to_be_visible()
+                nav.get_by_role("link", name="健康管理", exact=True).click()
+                page.get_by_role("button", name="安排运动").click()
+                page.get_by_label("安排的运动项目").fill("散步")
+                page.get_by_role("button", name="保存运动安排").click()
+                expect(page.get_by_role("list", name="当日运动").get_by_text("散步")).to_be_visible()
+                nav.get_by_role("link", name="首页总览", exact=True).click()
+                exercise = page.get_by_role("listitem").filter(has_text="散步")
+                exercise.get_by_role("button", name="完成运动").click()
+                exercise.get_by_label("实际时长（分钟）").fill("20")
+                exercise.get_by_role("button", name="保存运动结果").click()
+                expect(exercise).to_contain_text("已完成 · 20 分钟")
                 nav.get_by_role("link", name="数据与设置", exact=True).click()
                 with page.expect_download() as download:
                     page.get_by_role("button", name="导出完整备份").click()
@@ -121,6 +133,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 nav.get_by_role("link", name="首页总览", exact=True).click()
                 expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
                 expect(page.get_by_text("备份后添加", exact=True)).to_have_count(0)
+                expect(exercise).to_contain_text("已完成 · 20 分钟")
                 nav.get_by_role("link", name="财富管理", exact=True).click()
                 expect(page.get_by_text("本月结余 ¥3,000.00")).to_be_visible()
                 self.assertEqual(external_requests, [])

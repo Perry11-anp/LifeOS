@@ -1,0 +1,78 @@
+<script setup lang="ts">
+import { computed, ref, watchEffect } from 'vue'
+import type { HealthRecord } from '../health'
+
+const props = defineProps<{ records: HealthRecord[]; kind: 'weight' | 'sleep' }>()
+const chart = ref<HTMLCanvasElement>()
+const samples = computed(() => props.records
+  .filter((record) => record.kind === props.kind)
+  .slice(0, 30)
+  .reverse())
+const label = computed(() => props.kind === 'weight' ? '体重趋势' : '睡眠趋势')
+
+watchEffect(() => {
+  const canvas = chart.value
+  const context = canvas?.getContext('2d')
+  if (!canvas || !context || samples.value.length < 2) return
+  const points = samples.value.map((record) => ({
+    day: Date.parse(record.date),
+    value: record.value / (props.kind === 'weight' ? 100 : 1),
+  }))
+  const first = points[0]!
+  const last = points[points.length - 1]!
+  const low = Math.min(...points.map(({ value }) => value))
+  const high = Math.max(...points.map(({ value }) => value))
+  const left = 48
+  const right = canvas.width - 14
+  const top = 17
+  const bottom = canvas.height - 20
+  const coordinates = points.map(({ day, value }, index) => ({
+    x: left + (right - left) * (first.day === last.day ? index / (points.length - 1) : (day - first.day) / (last.day - first.day)),
+    y: low === high ? (top + bottom) / 2 : bottom - (value - low) * (bottom - top) / (high - low),
+  }))
+  context.clearRect(0, 0, canvas.width, canvas.height)
+  context.fillStyle = '#526257'
+  context.font = '13px "Segoe UI", sans-serif'
+  context.fillText(String(high), 3, top + 4)
+  if (high !== low) context.fillText(String(low), 3, bottom + 4)
+  context.strokeStyle = '#dce4d9'
+  context.beginPath()
+  context.moveTo(left, top)
+  context.lineTo(left, bottom)
+  context.lineTo(right, bottom)
+  context.stroke()
+  context.beginPath()
+  coordinates.forEach(({ x, y }, index) => {
+    if (index) context.lineTo(x, y)
+    else context.moveTo(x, y)
+  })
+  context.lineWidth = 2
+  context.strokeStyle = '#264d3a'
+  context.stroke()
+  context.lineWidth = 1
+  context.fillStyle = '#264d3a'
+  for (const { x, y } of coordinates) {
+    context.beginPath()
+    context.arc(x, y, 3, 0, 2 * Math.PI)
+    context.fill()
+  }
+})
+</script>
+
+<template>
+  <figure v-if="samples.length >= 2" class="health-trend">
+    <figcaption>{{ label }}（{{ kind === 'weight' ? '公斤' : '分钟' }}）</figcaption>
+    <canvas ref="chart" :aria-label="label" role="img" width="620" height="140" />
+    <div class="chart-dates planning-meta">
+      <time :datetime="samples[0]?.date">{{ samples[0]?.date }}</time>
+      <time :datetime="samples[samples.length - 1]?.date">{{ samples[samples.length - 1]?.date }}</time>
+    </div>
+  </figure>
+</template>
+
+<style scoped>
+.health-trend { margin: 12px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.health-trend figcaption { font-size: 14px; font-weight: 650; }
+.health-trend canvas { display: block; width: 100%; height: auto; }
+.chart-dates { display: flex; justify-content: space-between; padding-left: 7%; gap: 10px; }
+</style>

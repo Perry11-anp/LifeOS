@@ -22,6 +22,7 @@ from .api_validation import (
 )
 from .database import add_action, get_action, list_actions, update_action
 from .career import career_snapshot, save_communication, save_contact, save_project
+from .health import day_activities, health_snapshot, save_health_record, save_occurrence, save_schedule
 from .planning import planning_snapshot, practice_snapshot, save_record
 from .wealth import month_end_review, save_cash_flow, save_item, save_review, wealth_snapshot, wealth_summary
 
@@ -64,6 +65,7 @@ CAREER_WRITES = {
     "career-contacts": save_contact,
     "career-communications": save_communication,
 }
+HEALTH_WRITES = {"health-records": save_health_record, "health-schedules": save_schedule}
 
 
 def practice_minutes(value: object) -> int:
@@ -165,6 +167,9 @@ def read_resource(database_path: Path, today: date, path: str, query: str) -> di
         review = month_end_review(database_path, today) if selected == today.isoformat() else None
         if review is not None:
             result["wealthReview"] = review
+        activities = day_activities(database_path, date.fromisoformat(selected))
+        if activities:
+            result["healthActivities"] = activities
         return result
     if record_id is None:
         if resource == "planning":
@@ -177,6 +182,10 @@ def read_resource(database_path: Path, today: date, path: str, query: str) -> di
             return wealth_summary(database_path)
         if resource == "career":
             return career_snapshot(database_path, today)
+        if resource == "health-records":
+            requested = query_choice(query, "date")
+            selected = today if requested is None else date.fromisoformat(calendar_date(requested))
+            return health_snapshot(database_path, today, selected)
     raise not_found()
 
 
@@ -187,6 +196,8 @@ def write_resource(database_path: Path, today: date, path: str, method: str, pay
             return save_cash_flow(database_path, payload)
         if resource == "wealth-review":
             return save_review(database_path, payload)
+        if resource == "health-occurrence":
+            return save_occurrence(database_path, payload)
     if (record_id is None) != (method == "POST"):
         raise not_found()
     if resource == "actions":
@@ -198,6 +209,8 @@ def write_resource(database_path: Path, today: date, path: str, method: str, pay
         result = save_item(database_path, payload, record_id)
     elif resource in CAREER_WRITES:
         result = CAREER_WRITES[resource](database_path, payload, record_id)
+    elif resource in HEALTH_WRITES:
+        result = HEALTH_WRITES[resource](database_path, payload, record_id)
     elif resource in RECORDS:
         required = REQUIRED_FIELDS[resource] if record_id is None else ()
         fields = read_fields(payload, RECORDS[resource], required=required)

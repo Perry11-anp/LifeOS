@@ -167,6 +167,43 @@ MIGRATIONS = (
         "CREATE INDEX actions_by_project ON actions (project_id) WHERE project_id IS NOT NULL",
         "CREATE UNIQUE INDEX pending_action_by_contact ON actions (contact_id) WHERE contact_id IS NOT NULL AND completed = 0",
     ),
+    (
+        """
+        CREATE TABLE health_records (
+            id INTEGER PRIMARY KEY,
+            recorded_on TEXT NOT NULL,
+            kind TEXT NOT NULL CHECK (kind IN ('weight', 'sleep', 'exercise')),
+            name TEXT NOT NULL DEFAULT '',
+            value INTEGER NOT NULL CHECK (
+                typeof(value) = 'integer' AND value BETWEEN 1 AND CASE kind WHEN 'weight' THEN 100000 ELSE 1440 END
+            ),
+            CHECK ((kind = 'exercise' AND name <> '') OR (kind <> 'exercise' AND name = ''))
+        )
+        """,
+        "CREATE INDEX health_records_by_date ON health_records (recorded_on DESC, id DESC)",
+        """
+        CREATE TABLE health_schedules (
+            id INTEGER PRIMARY KEY,
+            name TEXT NOT NULL,
+            starts_on TEXT NOT NULL,
+            interval_days INTEGER NOT NULL CHECK (interval_days IN (0, 1, 7)),
+            ends_on TEXT,
+            CHECK (ends_on IS NULL OR ends_on >= starts_on)
+        )
+        """,
+        """
+        CREATE TABLE health_occurrences (
+            schedule_id INTEGER NOT NULL REFERENCES health_schedules(id),
+            original_date TEXT NOT NULL,
+            scheduled_date TEXT NOT NULL,
+            performed_on TEXT,
+            minutes INTEGER CHECK (typeof(minutes) = 'integer' AND minutes BETWEEN 1 AND 1440 OR minutes IS NULL),
+            CHECK ((minutes IS NULL) = (performed_on IS NULL)),
+            PRIMARY KEY (schedule_id, original_date)
+        )
+        """,
+        "CREATE INDEX health_occurrences_by_date ON health_occurrences (scheduled_date)",
+    ),
 )
 
 ACTION_SELECT = """
