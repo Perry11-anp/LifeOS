@@ -165,3 +165,138 @@ class LocalServerTests(unittest.TestCase):
             local_origin = {"Content-Type": "application/json", "Origin": f"http://{self.server.authority}"}
             self.assertEqual(self.request("POST", "/api/actions", payload, local_origin)[0], 201)
             self.assertEqual(len(self.request_json("GET", "/api/actions")[1]["actions"]), 1)
+
+    def create_record(self, resource, data):
+        status, result = self.request_json("POST", f"/api/{resource}", data)
+        self.assertEqual(status, 201, result)
+        return result
+
+    def test_linked_practice_and_annual_outcome_share_records_across_views(self):
+        with self.run_server():
+            dream = self.create_record("dreams", {"title": "演奏喜欢的音乐", "reason": "记录每天的进步"})
+            annual = self.create_record("annual-goals", {
+                "year": 2026, "title": "弹熟 3 首曲子", "dreamId": dream["id"], "unit": "首", "target": 3,
+            })
+            next_year = self.create_record("annual-goals", {"year": 2027, "title": "学即兴伴奏", "dreamId": dream["id"]})
+            month = self.create_record("month-goals", {
+                "annualGoalId": annual["id"], "month": "2026-11", "title": "第一首曲子", "expected": "完整弹奏",
+            })
+            skill = self.create_record("skills", {"name": "钢琴"})
+            practice = self.create_record("actions", {
+                "kind": "practice", "title": "练习第一首曲子", "skillId": skill["id"], "monthGoalId": month["id"],
+                "difficulty": "左手换把", "method": "慢速分手练习",
+            })
+            action = self.create_record("actions", {"kind": "plan", "title": "核对谱子", "monthGoalId": month["id"]})
+            errand = self.create_record("actions", {"title": "取快递"})
+            self.assertEqual(self.request_json("GET", "/api/actions")[1]["actions"], [practice, action, errand])
+            initial = self.request_json("GET", "/api/planning")[1]
+            self.assertEqual((initial["today"], initial["year"], initial["years"]), ("2026-11-22", 2026, [2027, 2026]))
+            self.assertEqual(initial["dreams"], [dream])
+            self.assertEqual(initial["dreamLinks"], [
+                {"id": next_year["id"], "dreamId": dream["id"], "year": 2027, "title": next_year["title"]},
+                {"id": annual["id"], "dreamId": dream["id"], "year": 2026, "title": annual["title"]},
+            ])
+            self.assertEqual(initial["actions"], [practice, action])
+            self.assertEqual(self.request_json("GET", "/api/planning?year=2027")[1]["annualGoals"], [next_year])
+            self.assertEqual((practice["monthGoalId"], practice["annualYear"], practice["scheduled"]), (month["id"], 2026, True))
+
+            practice_url = f"/api/actions/{practice['id']}"
+            result = {"minutes": 30, "practicedOn": "2026-11-22", "feedback": "左手顺了", "nextStep": "合手慢弹"}
+            self.assertEqual(self.request_json("PATCH", practice_url, {"completed": True})[0], 400)
+            for _ in range(2):
+                status, completed = self.request_json("PATCH", practice_url, {"result": result})
+                self.assertEqual((status, completed["completed"], completed["result"]), (200, True, result))
+            corrected = dict(result, minutes=25)
+            status, completed = self.request_json("PATCH", practice_url, {"result": corrected})
+            self.assertEqual((status, completed["result"]), (200, corrected))
+            self.assertEqual(self.request_json("GET", "/api/practice")[1]["actions"], [completed])
+            self.assertEqual(self.request_json("GET", practice_url), (200, completed))
+            self.assertEqual(self.request_json("PATCH", practice_url, {"completed": False})[0], 400)
+            with closing(connect(self.server.database_path)) as connection:
+                self.assertEqual(tuple(connection.execute("SELECT COUNT(*), SUM(minutes) FROM practice_results").fetchone()), (1, 25))
+
+            updated_plan = self.request_json("GET", "/api/planning")[1]
+            self.assertEqual(updated_plan["actions"], [completed, action])
+            self.assertEqual((updated_plan["annualGoals"][0]["achieved"], updated_plan["annualGoals"][0]["completed"]), (0, False))
+            target_path = f"/api/annual-goals/{annual['id']}"
+            self.assertEqual(self.request_json("PATCH", target_path, {"achieved": 1})[1]["achieved"], 1)
+            self.assertTrue(self.request_json("PATCH", target_path, {"achieved": 3})[1]["completed"])
+            month_path = f"/api/month-goals/{month['id']}"
+            self.assertEqual(self.request_json("PATCH", month_path, {"review": "下月录音"})[1]["review"], "下月录音")
+
+            action_url = f"/api/actions/{action['id']}"
+            status, moved = self.request_json("PATCH", action_url, {"date": "2026-11-23"})
+            self.assertEqual((status, moved["date"], moved["annualYear"]), (200, "2026-11-23", 2026))
+            self.assertEqual(self.request_json("GET", "/api/actions")[1]["actions"], [completed, errand])
+            self.assertEqual(self.request_json("GET", "/api/actions?date=2026-11-23")[1]["actions"], [moved])
+            self.assertEqual(self.request_json("PATCH", f"/api/actions/{errand['id']}", {"completed": True})[1]["completed"], True)
+
+    def test_direct_practice_uses_actual_date_without_creating_home_items(self):
+        with self.run_server():
+            skill = self.create_record("skills", {"name": "速写"})
+            log = {
+                "kind": "practice", "title": "练习人物比例", "skillId": skill["id"],
+                "result": {"minutes": 12, "practicedOn": "2026-11-21", "feedback": "加粗轮廓"},
+            }
+            first = self.create_record("actions", log)
+            second = self.create_record("actions", log)
+            self.assertNotEqual(first["id"], second["id"])
+            self.assertEqual((first["completed"], first["scheduled"], first["date"]), (True, False, "2026-11-21"))
+            self.assertEqual(self.request_json("GET", "/api/actions?date=2026-11-21")[1]["actions"], [])
+            self.assertEqual(self.request_json("GET", "/api/actions")[1]["actions"], [])
+            self.assertEqual(self.request_json("GET", "/api/practice")[1]["actions"], [first, second])
+
+    def test_creates_practice_with_full_length_multibyte_notes(self):
+        with self.run_server():
+            skill = self.create_record("skills", {"name": "钢琴"})
+            note = "练习曲🎹" * 500
+            result = {"minutes": 12, "practicedOn": "2026-11-22", "feedback": note, "nextStep": note}
+            practice = self.create_record("actions", {
+                "kind": "practice", "title": "练习和弦", "skillId": skill["id"], "method": note, "result": result,
+            })
+            self.assertEqual((practice["method"], practice["result"]), (note, result))
+            result["feedback"] += "。"
+            self.assertEqual(self.request_json("PATCH", f"/api/actions/{practice['id']}", {"result": result})[0], 400)
+
+    def test_rejected_practice_commit_rolls_back_both_completion_and_result(self):
+        with self.run_server():
+            skill = self.create_record("skills", {"name": "钢琴"})
+            practice = self.create_record("actions", {"kind": "practice", "title": "弹音阶", "skillId": skill["id"]})
+            practice_path = f"/api/actions/{practice['id']}"
+            with closing(connect(self.server.database_path)) as connection, connection:
+                connection.execute("""
+                    CREATE TABLE practice_test_references (
+                        action_id INTEGER REFERENCES actions(id) DEFERRABLE INITIALLY DEFERRED
+                    )
+                """)
+                connection.execute("""
+                    CREATE TRIGGER rejected_practice_result AFTER INSERT ON practice_results
+                    BEGIN INSERT INTO practice_test_references (action_id) VALUES (-1); END
+                """)
+            result = {"result": {"minutes": 30, "practicedOn": "2026-11-22"}}
+            with self.assertLogs("backend.server", level="ERROR"):
+                self.assertEqual(self.request_json("PATCH", practice_path, result)[0], 500)
+            self.assertEqual(self.request_json("GET", practice_path), (200, practice))
+            with closing(connect(self.server.database_path)) as connection, connection:
+                self.assertEqual(connection.execute("SELECT COUNT(*) FROM practice_results").fetchone()[0], 0)
+                connection.execute("DROP TRIGGER rejected_practice_result")
+            self.assertEqual(self.request_json("PATCH", practice_path, result)[1]["completed"], True)
+
+    def test_planning_rejects_invalid_year_and_references_and_supports_stage_outcomes(self):
+        with self.run_server():
+            goal = self.create_record("annual-goals", {"year": 2026, "title": "公开演奏"})
+            annual_path = f"/api/annual-goals/{goal['id']}"
+            changes = {"progress": "完成首次合奏\n录音已归档", "completed": True}
+            self.assertEqual(self.request_json("PATCH", annual_path, changes), (200, {**goal, **changes}))
+            for changes in ({"achieved": 1}, {"dreamId": 999}, {"unit": "首"}, {"year": True}):
+                self.assertEqual(self.request_json("PATCH", annual_path, changes)[0], 400)
+            for month in ("2026-3", "2026-13", "2027-01"):
+                self.assertEqual(self.request_json("POST", "/api/month-goals", {
+                    "annualGoalId": goal["id"], "month": month, "title": "试演",
+                })[0], 400)
+            self.create_record("month-goals", {"annualGoalId": goal["id"], "month": "2026-12", "title": "试演"})
+            self.assertEqual(self.request_json("PATCH", annual_path, {"year": 2027})[0], 400)
+            self.assertEqual(self.request_json("GET", "/api/planning?year=0")[0], 400)
+            self.assertEqual(self.request_json("POST", "/api/actions", {
+                "title": "尝试练习", "kind": "practice", "skillId": 999,
+            })[0], 400)

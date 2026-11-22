@@ -289,6 +289,10 @@ a {
   cursor: wait;
 }
 
+.action-checkbox:disabled {
+  cursor: default;
+}
+
 .action-title {
   font-weight: 650;
   line-height: 1.5;
@@ -305,6 +309,46 @@ a {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
+}
+
+.home-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+}
+
+.home-date-controls, .action-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.home-date-controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.home-date-controls input {
+  min-height: 38px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: #202b23;
+}
+
+.action-buttons {
+  justify-content: end;
+}
+
+.action-details .action-detail-link {
+  margin-top: 4px;
 }
 
 .error-message {
@@ -380,5 +424,10 @@ a {
 
   .edit-form .form-controls input {
     flex-basis: 100%;
+  }
+
+  .action-buttons {
+    grid-column: 2;
+    justify-content: start;
   }
 }

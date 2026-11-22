@@ -1,0 +1,132 @@
+.planning-view {
+  display: grid;
+  gap: 16px;
+}
+
+.planning-panel {
+  padding: 21px clamp(17px, 3vw, 26px);
+}
+
+.planning-panel h2, .planning-panel h3, .planning-panel h4 {
+  margin: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.planning-panel h2 { font-size: 21px; }
+.planning-panel h3 { font-size: 17px; }
+.planning-panel h4 { font-size: 15px; }
+
+.planning-header, .planning-controls, .planning-actions, .planning-year {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.planning-header { justify-content: space-between; }
+.planning-controls { margin-top: 14px; }
+
+.planning-menu, .planning-action-list {
+  display: grid;
+  padding: 0;
+  list-style: none;
+}
+
+.planning-menu { gap: 6px; margin-top: 14px; }
+
+.planning-menu a {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.planning-menu a:hover { background: #f1f5ef; }
+.planning-menu a[aria-current='true'] { border-color: var(--line); background: #edf4eb; color: var(--green); }
+
+.planning-meta, .planning-empty {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.planning-empty { margin-top: 12px; }
+
+.planning-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 14px;
+}
+
+.planning-form label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.planning-form .planning-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.planning-form .planning-check input { accent-color: var(--green); }
+
+.planning-form :is(input:not([type='checkbox']), textarea, select), .planning-year input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid #bdccbf;
+  border-radius: 8px;
+  background: #fcfdfa;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.planning-form textarea { resize: vertical; }
+.planning-year input { width: 7.5rem; }
+.planning-form .planning-wide { grid-column: 1 / -1; }
+
+.planning-facts { margin: 12px 0 0; }
+.planning-facts dt { margin-top: 10px; color: var(--muted); font-size: 13px; }
+.planning-facts dd { margin: 3px 0 0; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.planning-facts progress { width: min(100%, 260px); height: 10px; display: block; margin-top: 8px; accent-color: var(--green); }
+
+.planning-subsection {
+  margin-top: 19px;
+  padding-top: 17px;
+  border-top: 1px solid var(--line);
+}
+
+.planning-month {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fbfcfa;
+}
+
+.planning-action-list { margin-top: 9px; }
+.planning-action-list li { padding: 10px; border-bottom: 1px solid var(--line); }
+.planning-action-list li:last-child { border-bottom: 0; }
+.planning-action-list li[aria-current='true'] { border-radius: 7px; background: #edf4eb; }
+.planning-action-list .planning-meta { margin-top: 3px; }
+.planning-controls .text-link, .planning-actions .text-link { margin-top: 0; }
+.planning-panel .error-message { margin-top: 7px; }
+
+@media (max-width: 540px) {
+  .planning-form { grid-template-columns: minmax(0, 1fr); }
+}

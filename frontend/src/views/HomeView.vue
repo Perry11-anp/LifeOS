@@ -5,6 +5,7 @@ import type { Action, DailyActions } from '../api'
 import ActionRow from '../components/ActionRow.vue'
 
 const day = ref<DailyActions>()
+const selectedDate = ref<string>()
 const draft = ref('')
 const loading = ref(true)
 const loadError = ref('')
@@ -12,6 +13,7 @@ const saving = ref(false)
 const saveError = ref('')
 const saveNotice = ref('')
 let lastVisibleDay = new Date().toDateString()
+let readSequence = 0
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   dateStyle: 'full',
@@ -25,17 +27,30 @@ const completedCount = computed(
   () => day.value?.actions.filter((action) => action.completed).length ?? 0,
 )
 
-async function loadToday() {
+async function loadDay() {
+  const read = ++readSequence
   loading.value = true
   loadError.value = ''
 
   try {
-    day.value = await readTodayActions()
+    const latest = await readTodayActions(selectedDate.value)
+    if (read === readSequence) day.value = latest
   } catch (error) {
-    loadError.value = (error as Error).message
+    if (read === readSequence) loadError.value = (error as Error).message
   } finally {
-    loading.value = false
+    if (read === readSequence) loading.value = false
   }
+}
+
+function changeDate(event: Event) {
+  const date = (event.target as HTMLInputElement).value
+  selectedDate.value = date || undefined
+  void loadDay()
+}
+
+function returnToToday() {
+  selectedDate.value = undefined
+  void loadDay()
 }
 
 async function submitAction() {
@@ -53,7 +68,7 @@ async function submitAction() {
       day.value.actions.push(action)
     } else {
       day.value = { date: action.date, actions: [action] }
-      await loadToday()
+      await loadDay()
     }
   } catch (error) {
     saveError.value = (error as Error).message
@@ -65,19 +80,21 @@ async function submitAction() {
 function replaceAction(updated: Action) {
   if (!day.value) return
   const index = day.value.actions.findIndex((action) => action.id === updated.id)
-  if (index !== -1) day.value.actions[index] = updated
+  if (index === -1) return
+  if (updated.date === day.value.date) day.value.actions[index] = updated
+  else day.value.actions.splice(index, 1)
 }
 
 function refreshAfterDayChange() {
   const localDay = new Date().toDateString()
   if (document.visibilityState === 'visible' && localDay !== lastVisibleDay) {
     lastVisibleDay = localDay
-    void loadToday()
+    if (!selectedDate.value) void loadDay()
   }
 }
 
 onMounted(() => {
-  void loadToday()
+  void loadDay()
   document.addEventListener('visibilitychange', refreshAfterDayChange)
 })
 onUnmounted(() => {
@@ -86,21 +103,32 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <header class="page-header">
-    <time v-if="day" :datetime="day.date">{{ formattedDate }}</time>
-    <h1>今日计划</h1>
+  <header class="page-header home-header">
+    <div>
+      <time v-if="day" :datetime="day.date">{{ formattedDate }}</time>
+      <h1>{{ selectedDate ? '每日计划' : '今日计划' }}</h1>
+    </div>
+    <div v-if="day" class="home-date-controls">
+      <label>
+        查看日期
+        <input type="date" :value="selectedDate ?? day.date" :disabled="loading || saving" @change="changeDate" />
+      </label>
+      <button v-if="selectedDate" class="secondary-button" type="button" @click="returnToToday">
+        返回今天
+      </button>
+    </div>
   </header>
 
-  <p v-if="loading && !day" class="loading" role="status">正在读取今日计划…</p>
+  <p v-if="loading" class="loading" role="status">正在读取计划…</p>
   <div v-if="loadError" class="load-error">
     <p class="error-message" role="alert">{{ loadError }}</p>
-    <button type="button" class="secondary-button" :disabled="loading" @click="loadToday">
+    <button type="button" class="secondary-button" :disabled="loading" @click="loadDay">
       重新加载
     </button>
   </div>
 
-  <section v-if="day" class="panel day-panel" aria-label="今日事项">
-    <form class="add-form" @submit.prevent="submitAction">
+  <section v-if="day && !loading && !loadError" class="panel day-panel" :aria-label="selectedDate ? '每日事项' : '今日事项'">
+    <form v-if="!selectedDate" class="add-form" @submit.prevent="submitAction">
       <label for="action-title">事项名称</label>
       <div class="form-controls">
         <input
@@ -134,6 +162,6 @@ onUnmounted(() => {
         />
       </ul>
     </div>
-    <p v-else class="empty-message">今天还没有事项。</p>
+    <p v-else class="empty-message">{{ selectedDate ? '这一天还没有事项。' : '今天还没有事项。' }}</p>
   </section>
 </template>

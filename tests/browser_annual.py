@@ -1,0 +1,85 @@
+import re
+import unittest
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from playwright.sync_api import expect
+
+from backend.server import create_server
+from e2e_support import isolated_browser, local_page, serving
+
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+
+class AnnualPlanBrowserTest(unittest.TestCase):
+    def test_year_switch_and_month_review_preserve_qualitative_goal_and_action(self):
+        with TemporaryDirectory() as directory:
+            server = create_server(
+                "127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR,
+                today=lambda: date(2026, 11, 22),
+            )
+            with serving(server) as origin, isolated_browser() as browser:
+                page, external_requests = local_page(browser, origin)
+                page.goto(origin)
+                page.get_by_role("navigation").get_by_role("link", name="人生理想").click()
+                page.get_by_role("button", name="新建理想", exact=True).click()
+                page.get_by_role("textbox", name="理想名称").fill("保持阅读")
+                page.get_by_role("textbox", name="为什么重要").fill("记录自己的思考")
+                page.get_by_role("button", name="保存理想").click()
+                page.get_by_role("button", name="编辑理想").click()
+                page.get_by_role("textbox", name="理想名称").fill("持续阅读和思考")
+                page.get_by_role("button", name="保存理想").click()
+
+                page.get_by_role("link", name="为此理想新建年度目标").click()
+                page.get_by_role("textbox", name="年度目标名称").fill("写出第一篇读书报告")
+                page.get_by_role("textbox", name="达成标准").fill("用自己的话讲清一条论点")
+                page.get_by_role("textbox", name="阶段成果").fill("完成了报告初稿")
+                page.get_by_role("checkbox", name="年度目标已完成").check()
+                page.get_by_role("button", name="保存年度目标").click()
+                annual_goal = page.get_by_role("region", name="年度目标详情")
+                expect(annual_goal.get_by_text("已完成", exact=True)).to_be_visible()
+                expect(annual_goal.get_by_text("完成了报告初稿", exact=True)).to_be_visible()
+
+                page.get_by_role("button", name="新建月目标", exact=True).click()
+                page.get_by_role("textbox", name="月目标名称").fill("交付第一篇初稿")
+                expect(page.get_by_label("计划月份")).to_have_value("2026-11")
+                page.get_by_role("button", name="保存月目标").click()
+                page.get_by_role("button", name="编辑月目标").click()
+                page.get_by_role("textbox", name="月度回顾").fill("月底重新审读了论据")
+                page.get_by_role("button", name="保存月目标").click()
+
+                page.get_by_role("button", name="安排每日行动").click()
+                page.get_by_role("textbox", name="行动名称").fill("检查论据")
+                expect(page.get_by_label("执行日期")).to_have_value("2026-11-22")
+                page.get_by_role("button", name="保存行动").click()
+                page.get_by_role("button", name="更正行动").click()
+                page.get_by_role("checkbox", name="行动已完成").check()
+                page.get_by_role("button", name="保存行动").click()
+                monthly_goal = page.get_by_role("article", name="月计划详情")
+                expect(monthly_goal.get_by_text("已完成 1 / 1 项行动")).to_be_visible()
+
+                year = page.get_by_role("spinbutton", name="计划年份")
+                switch_year = page.get_by_role("button", name="切换年份")
+                year.fill("2027")
+                switch_year.click()
+                expect(page.get_by_role("heading", name="2027 年目标")).to_be_visible()
+                expect(page.get_by_text("本年还没有年度目标。", exact=True)).to_be_visible()
+                page.get_by_role("button", name="新建年度目标", exact=True).click()
+                page.get_by_role("textbox", name="年度目标名称").fill("写下一篇读书报告")
+                page.get_by_role("combobox", name="关联理想").select_option(label="持续阅读和思考")
+                page.get_by_role("button", name="保存年度目标").click()
+                expect(page.get_by_role("heading", name="写下一篇读书报告")).to_be_visible()
+
+                year.fill("2026")
+                switch_year.click()
+                expect(page.get_by_role("heading", name="写出第一篇读书报告")).to_be_visible()
+                page.reload()
+                expect(monthly_goal.get_by_text("月底重新审读了论据", exact=True)).to_be_visible()
+                expect(monthly_goal.get_by_text("已完成 1 / 1 项行动")).to_be_visible()
+                page.get_by_role("link", name="查看关联理想").click()
+                expect(page.get_by_role("heading", name="持续阅读和思考")).to_be_visible()
+                expect(page.get_by_role("link", name=re.compile("写出第一篇读书报告.*2026"))).to_be_visible()
+                expect(page.get_by_role("link", name=re.compile("写下一篇读书报告.*2027"))).to_be_visible()
+                self.assertEqual(external_requests, [])

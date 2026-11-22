@@ -1,6 +1,14 @@
+param(
+    [ValidatePattern('^M[1-8]$')]
+    [string]$Milestone
+)
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $venvPython = Join-Path $root '.venv/Scripts/python.exe'
+$dist = Join-Path $root 'dist'
+if ($Milestone) { $dist = Join-Path $dist $Milestone }
+$release = Join-Path $dist 'LifeOS/LifeOS.exe'
 
 if (-not (Test-Path -LiteralPath $venvPython)) {
     throw 'Run scripts/setup.ps1 first.'
@@ -13,14 +21,14 @@ try {
 
     New-Item -ItemType Directory -Path 'build' -Force | Out-Null
     & $venvPython -m PyInstaller --noconfirm --onedir --windowed --name LifeOS `
-        --specpath build --paths $root --add-data "$(Join-Path $root 'frontend/dist'):frontend/dist" `
+        --distpath $dist --specpath build --paths $root --add-data "$(Join-Path $root 'frontend/dist'):frontend/dist" `
         (Join-Path $root 'launcher.py')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    & $venvPython tests/windows_release.py
+    & $venvPython tests/windows_release.py $release
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    Write-Output "Verified Windows executable: $(Join-Path $root 'dist/LifeOS/LifeOS.exe')"
+    Write-Output "Verified Windows executable: $release"
 } finally {
     Pop-Location
 }

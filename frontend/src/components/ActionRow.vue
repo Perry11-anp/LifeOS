@@ -1,21 +1,31 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import { updateAction } from '../api'
-import type { Action } from '../api'
+import type { Action, PracticeResult } from '../api'
+import { actionDetailLink, patchPlannedAction } from '../planning'
+import PracticeResultForm from './PracticeResultForm.vue'
 
 const props = defineProps<{ action: Action }>()
 const emit = defineEmits<{ updated: [action: Action] }>()
 
-const editing = ref(false)
+const editing = ref<'title' | 'date' | 'result'>()
 const draft = ref('')
+const newDate = ref('')
 const pending = ref(false)
 const errorMessage = ref('')
 const editInput = ref<HTMLInputElement>()
 const editButton = ref<HTMLButtonElement>()
+const detailLink = computed(() => actionDetailLink(props.action))
+const completionLabel = computed(() => {
+  const { title, kind, completed } = props.action
+  if (!completed) return `为「${title}」标记完成`
+  return kind === 'practice' ? `「${title}」已完成` : `将「${title}」恢复为待完成`
+})
 
 async function startEdit() {
   draft.value = props.action.title
-  editing.value = true
+  editing.value = 'title'
   errorMessage.value = ''
   await nextTick()
   editInput.value?.focus()
@@ -23,7 +33,7 @@ async function startEdit() {
 }
 
 async function closeEdit() {
-  editing.value = false
+  editing.value = undefined
   errorMessage.value = ''
   await nextTick()
   editButton.value?.focus()
@@ -50,11 +60,38 @@ async function saveTitle() {
   const title = draft.value.trim()
   if (title && (await save({ title }))) await closeEdit()
 }
+
+function startReschedule() {
+  newDate.value = props.action.date
+  errorMessage.value = ''
+  editing.value = 'date'
+}
+
+async function reschedule() {
+  if (newDate.value && (await save({ date: newDate.value }))) await closeEdit()
+}
+
+function startPracticeResult() {
+  errorMessage.value = ''
+  editing.value = 'result'
+}
+
+async function savePracticeResult(result: PracticeResult) {
+  const updated = await patchPlannedAction(props.action.id, { result })
+  emit('updated', updated)
+  await closeEdit()
+}
+
+function toggleCompletion() {
+  if (pending.value) return
+  if (props.action.kind === 'practice') startPracticeResult()
+  else void save({ completed: !props.action.completed })
+}
 </script>
 
 <template>
   <li class="action-row">
-    <form v-if="editing" class="edit-form" @submit.prevent="saveTitle">
+    <form v-if="editing === 'title'" class="edit-form" @submit.prevent="saveTitle">
       <label :for="`edit-action-${action.id}`">修改事项名称</label>
       <div class="form-controls">
         <input
@@ -74,30 +111,50 @@ async function saveTitle() {
         </button>
       </div>
     </form>
+    <form v-else-if="editing === 'date'" class="edit-form" @submit.prevent="reschedule">
+      <label :for="`reschedule-${action.id}`">新的执行日期</label>
+      <div class="form-controls">
+        <input :id="`reschedule-${action.id}`" v-model="newDate" type="date" required :readonly="pending" />
+        <button class="primary-button" type="submit" :disabled="pending || !newDate || newDate === action.date">
+          保存改期
+        </button>
+        <button class="secondary-button" type="button" :disabled="pending" @click="closeEdit">取消</button>
+      </div>
+    </form>
+    <PracticeResultForm
+      v-else-if="editing === 'result'"
+      :date="action.result?.practicedOn ?? action.date"
+      :result="action.result"
+      :save="savePracticeResult"
+      @cancel="closeEdit"
+    />
     <div v-else class="action-controls">
       <input
         class="action-checkbox"
         type="checkbox"
         :checked="action.completed"
         :aria-disabled="pending"
-        :aria-label="
-          action.completed ? `将「${action.title}」恢复为待完成` : `为「${action.title}」标记完成`
-        "
-        @click.prevent="save({ completed: !action.completed })"
+        :disabled="action.kind === 'practice' && action.completed"
+        :aria-label="completionLabel"
+        @click.prevent="toggleCompletion"
       />
       <div class="action-details">
         <p class="action-title" :class="{ completed: action.completed }">{{ action.title }}</p>
-        <p class="action-source">临时事项</p>
+        <p class="action-source">
+          {{ action.kind === 'practice' ? '刻意练习' : action.kind === 'plan' ? '年度计划' : '临时事项' }}
+          <span v-if="action.result"> · {{ action.result.minutes }} 分钟</span>
+        </p>
+        <RouterLink v-if="detailLink" class="text-link action-detail-link" :to="detailLink">
+          查看来源
+        </RouterLink>
       </div>
-      <button
-        ref="editButton"
-        type="button"
-        class="secondary-button"
-        :disabled="pending"
-        @click="startEdit"
-      >
-        更正
-      </button>
+      <div class="action-buttons">
+        <button v-if="action.kind === 'practice' && action.completed" type="button" class="secondary-button" @click="startPracticeResult">
+          更正练习结果
+        </button>
+        <button type="button" class="secondary-button" :disabled="pending" @click="startReschedule">改期</button>
+        <button ref="editButton" type="button" class="secondary-button" :disabled="pending" @click="startEdit">更正</button>
+      </div>
     </div>
     <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
   </li>

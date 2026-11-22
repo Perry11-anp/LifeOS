@@ -2,6 +2,7 @@ import json
 import socket
 import subprocess
 import time
+import sys
 import unittest
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
@@ -89,8 +90,18 @@ class WindowsReleaseTest(unittest.TestCase):
                 expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
                 page.reload()
                 expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
+                nav = page.get_by_role("navigation")
+                for label, control in (
+                    ("人生理想", "新建理想"),
+                    ("年度计划", "新建年度目标"),
+                    ("刻意练习", "新增技能"),
+                ):
+                    nav.get_by_role("link", name=label, exact=True).click()
+                    expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
                 self.assertEqual(external_requests, [])
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 2:
+        RELEASE = Path(sys.argv.pop(1))
     unittest.main(verbosity=2)

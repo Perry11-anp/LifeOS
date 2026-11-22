@@ -19,6 +19,9 @@ export const navigation = [
 
 const views: Record<string, RouteRecordRaw['component']> = {
   home: HomeView,
+  dreams: () => import('./views/DreamsView.vue'),
+  'annual-plan': () => import('./views/AnnualPlanView.vue'),
+  practice: () => import('./views/PracticeView.vue'),
 }
 
 export const router = createRouter({

@@ -11,26 +11,16 @@ import socket
 from socketserver import TCPServer
 import sqlite3
 from typing import Callable
-from urllib.parse import parse_qs, unquote, urlsplit
+from urllib.parse import unquote, urlsplit
 
-from .database import (
-    ACTION_TITLE_LIMIT,
-    add_action,
-    initialize_database,
-    list_actions,
-    update_action,
-)
+from .api_validation import ApiError, invalid
+from .database import RecordValidationError, initialize_database
+from .plan_api import not_found, read_resource, write_resource
 
 
 LOOPBACK = "127.0.0.1"
-MAX_REQUEST_SIZE = 8192
+MAX_REQUEST_SIZE = 96 * 1024
 LOGGER = logging.getLogger(__name__)
-
-
-class ApiError(Exception):
-    def __init__(self, status: HTTPStatus, message: str):
-        super().__init__(message)
-        self.status = status
 
 
 class LifeOSServer(ThreadingHTTPServer):
@@ -69,19 +59,6 @@ def create_server(
     if host != LOOPBACK:
         raise ValueError("LifeOS 只能监听 127.0.0.1。")
     return LifeOSServer(host, port, Path(data_dir), Path(static_dir), today)
-
-
-def valid_title(value: object) -> str:
-    if not isinstance(value, str):
-        raise ApiError(HTTPStatus.BAD_REQUEST, "请输入事项名称。")
-    title = value.strip()
-    if not 1 <= len(title) <= ACTION_TITLE_LIMIT or any(character in title for character in "\x00\r\n"):
-        raise ApiError(HTTPStatus.BAD_REQUEST, f"事项名称须为单行，长度为 1 至 {ACTION_TITLE_LIMIT} 个字符。")
-    try:
-        title.encode("utf-8")
-    except UnicodeEncodeError:
-        raise ApiError(HTTPStatus.BAD_REQUEST, "事项名称包含无效字符。") from None
-    return title
 
 
 class LifeOSHandler(BaseHTTPRequestHandler):
@@ -131,6 +108,8 @@ class LifeOSHandler(BaseHTTPRequestHandler):
 
         try:
             status, payload = self.api_result(path, query)
+        except RecordValidationError as error:
+            raise invalid(str(error)) from None
         except sqlite3.Error:
             LOGGER.exception("LifeOS database operation failed")
             if self.command in ("POST", "PATCH"):
@@ -141,53 +120,15 @@ class LifeOSHandler(BaseHTTPRequestHandler):
         self.send_json(status, payload)
 
     def api_result(self, path: str, query: str) -> tuple[HTTPStatus, dict]:
-        if self.command in ("GET", "HEAD") and path == "/api/health":
-            return HTTPStatus.OK, {"app": "LifeOS", "dataDirectory": str(self.server.data_dir)}
-
-        if self.command in ("GET", "HEAD") and path == "/api/actions":
-            requested = parse_qs(query, keep_blank_values=True).get("date")
-            if requested is None:
-                selected_date = self.server.today().isoformat()
-            else:
-                if len(requested) != 1:
-                    raise ApiError(HTTPStatus.BAD_REQUEST, "每次只能查询一天的事项。")
-                selected_date = self.parse_date(requested[0])
-            actions = list_actions(self.server.database_path, selected_date)
-            return HTTPStatus.OK, {"date": selected_date, "actions": actions}
-
-        if self.command == "POST" and path == "/api/actions":
-            payload = self.read_json()
-            if payload.keys() != {"title"}:
-                raise ApiError(HTTPStatus.BAD_REQUEST, "请输入事项名称。")
-            title = valid_title(payload["title"])
-            action = add_action(self.server.database_path, title, self.server.today().isoformat())
-            return HTTPStatus.CREATED, action
-
-        match = re.fullmatch(r"/api/actions/([1-9][0-9]{0,18})", path)
-        if self.command == "PATCH" and match and int(match[1]) <= 2**63 - 1:
-            payload = self.read_json()
-            if not payload or payload.keys() - {"title", "completed"}:
-                raise ApiError(HTTPStatus.BAD_REQUEST, "请选择要更正的事项内容。")
-            title = valid_title(payload["title"]) if "title" in payload else None
-            completed = payload.get("completed")
-            if "completed" in payload and not isinstance(completed, bool):
-                raise ApiError(HTTPStatus.BAD_REQUEST, "事项状态无效。")
-            action = update_action(self.server.database_path, int(match[1]), title=title, completed=completed)
-            if action is None:
-                raise ApiError(HTTPStatus.NOT_FOUND, "找不到该事项。")
-            return HTTPStatus.OK, action
-
-        raise ApiError(HTTPStatus.NOT_FOUND, "找不到请求的数据。")
-
-    @staticmethod
-    def parse_date(value: str) -> str:
-        try:
-            parsed = date.fromisoformat(value)
-            if parsed.isoformat() == value:
-                return value
-        except ValueError:
-            pass
-        raise ApiError(HTTPStatus.BAD_REQUEST, "请输入有效的日期。")
+        if self.command in ("GET", "HEAD"):
+            if path == "/api/health":
+                return HTTPStatus.OK, {"app": "LifeOS", "dataDirectory": str(self.server.data_dir)}
+            return HTTPStatus.OK, read_resource(self.server.database_path, self.server.today(), path, query)
+        if self.command in ("POST", "PATCH"):
+            result = write_resource(self.server.database_path, self.server.today(), path, self.command, self.read_json())
+            status = HTTPStatus.CREATED if self.command == "POST" else HTTPStatus.OK
+            return status, result
+        raise not_found()
 
     def read_json(self) -> dict:
         if self.headers.get_content_type() != "application/json":

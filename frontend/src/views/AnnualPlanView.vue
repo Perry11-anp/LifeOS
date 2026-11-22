@@ -1,0 +1,291 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import type { Action } from '../api'
+import { actionDetailLink, readPlanning } from '../planning'
+import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
+import AnnualGoalForm from '../components/planning/AnnualGoalForm.vue'
+import MonthGoalForm from '../components/planning/MonthGoalForm.vue'
+import PlanActionForm from '../components/planning/PlanActionForm.vue'
+import '../planning.css'
+
+const route = useRoute()
+const router = useRouter()
+const data = ref<PlanningData>()
+const loading = ref(true)
+const loadError = ref('')
+const yearInput = ref<number>()
+const annualForm = ref<'new' | 'edit'>()
+const monthForm = ref<'new' | 'edit'>()
+const actionForm = ref<number | 'new'>()
+let loadAttempt = 0
+
+const requestedYear = computed(() => {
+  const year = Number(route.query.year)
+  return Number.isInteger(year) && year >= 1 && year <= 9999 ? year : undefined
+})
+const linkedDream = computed(() => data.value?.dreams.find((dream) => dream.id === Number(route.query.dream)))
+const selectedGoal = computed(() => {
+  const goals = data.value?.annualGoals ?? []
+  const linkedGoalId = data.value?.monthGoals.find((month) => month.id === Number(route.query.month))?.annualGoalId
+  const selectedId = linkedGoalId ?? Number(route.query.goal)
+  return goals.find((goal) => goal.id === selectedId) ?? goals[0]
+})
+const monthGoals = computed(() => (data.value?.monthGoals ?? [])
+  .filter((month) => month.annualGoalId === selectedGoal.value?.id)
+  .sort((first, second) => first.month.localeCompare(second.month) || first.id - second.id))
+const selectedMonth = computed(() => monthGoals.value.find((month) => month.id === Number(route.query.month)) ?? monthGoals.value[0])
+const monthActions = computed(() => (data.value?.actions ?? [])
+  .filter((action) => action.monthGoalId === selectedMonth.value?.id)
+  .sort((first, second) => first.date.localeCompare(second.date) || first.id - second.id))
+const selectedAction = computed(() => monthActions.value.find((action) => action.id === Number(route.query.action)))
+const completedActions = computed(() => monthActions.value.filter((action) => action.completed).length)
+const defaultActionDate = computed(() => {
+  const month = selectedMonth.value?.month
+  const today = data.value?.today ?? ''
+  return month && !today.startsWith(`${month}-`) ? `${month}-01` : today
+})
+
+async function loadPlan() {
+  const attempt = ++loadAttempt
+  data.value = undefined
+  loading.value = true
+  loadError.value = ''
+  annualForm.value = route.query.new === 'goal' ? 'new' : undefined
+  try {
+    const planning = await readPlanning(requestedYear.value)
+    if (attempt === loadAttempt) {
+      data.value = planning
+      yearInput.value = planning.year
+    }
+  } catch (error) {
+    if (attempt === loadAttempt) loadError.value = (error as Error).message
+  } finally {
+    if (attempt === loadAttempt) loading.value = false
+  }
+}
+
+watch(requestedYear, (year) => {
+  if (data.value && data.value.year === (year ?? Number(data.value.today.slice(0, 4)))) return
+  void loadPlan()
+}, { immediate: true })
+watch(() => route.query.new, (value) => {
+  annualForm.value = value === 'goal' ? 'new' : undefined
+})
+watch(() => selectedGoal.value?.id, () => {
+  monthForm.value = undefined
+  actionForm.value = undefined
+  if (annualForm.value === 'edit') annualForm.value = undefined
+})
+watch(() => selectedMonth.value?.id, () => {
+  actionForm.value = undefined
+  if (monthForm.value === 'edit') monthForm.value = undefined
+})
+watch(selectedAction, async (action) => {
+  if (!action) return
+  await nextTick()
+  document.getElementById(`annual-action-${action.id}`)?.scrollIntoView({ block: 'center' })
+}, { flush: 'post' })
+
+async function selectYear() {
+  const year = yearInput.value
+  if (!year || year === data.value?.year) return
+  await router.push({ name: 'annual-plan', query: { year } })
+}
+
+async function cancelAnnualForm() {
+  annualForm.value = undefined
+  if (route.query.new === 'goal') await router.replace({ name: 'annual-plan', query: { year: data.value?.year } })
+}
+
+async function annualSaved(goal: AnnualGoal) {
+  if (!data.value || data.value.year !== goal.year) return
+  const goals = data.value.annualGoals
+  const index = goals.findIndex((existing) => existing.id === goal.id)
+  if (index === -1) goals.push(goal)
+  else goals[index] = goal
+  annualForm.value = undefined
+  const month = selectedGoal.value?.id === goal.id ? selectedMonth.value?.id : undefined
+  await router.replace({ name: 'annual-plan', query: { year: goal.year, goal: goal.id, month } })
+}
+
+async function monthSaved(month: MonthGoal) {
+  if (!data.value || !data.value.annualGoals.some((goal) => goal.id === month.annualGoalId)) return
+  const months = data.value.monthGoals
+  const index = months.findIndex((existing) => existing.id === month.id)
+  if (index === -1) months.push(month)
+  else months[index] = month
+  monthForm.value = undefined
+  await router.replace({ name: 'annual-plan', query: { year: data.value.year, goal: month.annualGoalId, month: month.id } })
+}
+
+function actionSaved(action: Action) {
+  if (!data.value || !data.value.monthGoals.some((month) => month.id === action.monthGoalId)) return
+  const actions = data.value.actions
+  const index = actions.findIndex((existing) => existing.id === action.id)
+  if (index === -1) actions.push(action)
+  else actions[index] = action
+  actionForm.value = undefined
+}
+</script>
+
+<template>
+  <header class="page-header"><h1>年度计划</h1></header>
+  <p v-if="loading" class="loading" role="status">正在读取年度计划…</p>
+  <div v-else-if="loadError" class="load-error">
+    <p class="error-message" role="alert">{{ loadError }}</p>
+    <button type="button" class="secondary-button" @click="loadPlan">重新加载</button>
+  </div>
+
+  <div v-else-if="data" class="planning-view">
+    <section class="panel planning-panel" aria-label="年度目标列表">
+      <div class="planning-header">
+        <h2>{{ data.year }} 年目标</h2>
+        <button type="button" class="primary-button" @click="annualForm = 'new'">新建年度目标</button>
+      </div>
+      <form class="planning-controls planning-year" @submit.prevent="selectYear">
+        <label for="plan-year">计划年份</label>
+        <input id="plan-year" v-model.number="yearInput" type="number" min="1" max="9999" list="plan-years" required />
+        <datalist id="plan-years"><option v-for="year in data.years" :key="year" :value="year"></option></datalist>
+        <button type="submit" class="secondary-button">切换年份</button>
+      </form>
+      <p v-if="data.annualGoals.length === 0 && annualForm !== 'new'" class="planning-empty">本年还没有年度目标。</p>
+      <ul v-if="data.annualGoals.length" class="planning-menu">
+        <li v-for="goal in data.annualGoals" :key="goal.id">
+          <RouterLink
+            :to="{ name: 'annual-plan', query: { year: data.year, goal: goal.id } }"
+            :aria-current="goal.id === selectedGoal?.id ? 'true' : undefined"
+            @click="annualForm = undefined"
+          >
+            {{ goal.title }}<span class="planning-meta">{{ goal.completed ? '已完成' : '进行中' }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </section>
+
+    <section v-if="annualForm === 'new'" class="panel planning-panel" aria-label="新建年度目标">
+      <h2>新建年度目标</h2>
+      <AnnualGoalForm :year="data.year" :dreams="data.dreams" :initial-dream-id="linkedDream?.id" @saved="annualSaved" @cancelled="cancelAnnualForm" />
+    </section>
+
+    <section v-else-if="selectedGoal" class="panel planning-panel" aria-label="年度目标详情">
+      <div class="planning-header">
+        <h2>{{ selectedGoal.title }}</h2>
+        <button v-if="annualForm !== 'edit'" type="button" class="secondary-button" @click="annualForm = 'edit'">编辑年度目标</button>
+      </div>
+      <AnnualGoalForm
+        v-if="annualForm === 'edit'"
+        :key="selectedGoal.id"
+        :year="data.year"
+        :dreams="data.dreams"
+        :goal="selectedGoal"
+        @saved="annualSaved"
+        @cancelled="cancelAnnualForm"
+      />
+      <template v-else>
+        <dl class="planning-facts">
+          <template v-if="selectedGoal.criteria"><dt>达成标准</dt><dd>{{ selectedGoal.criteria }}</dd></template>
+          <dt>年度成果</dt>
+          <dd v-if="selectedGoal.target !== null">
+            {{ selectedGoal.achieved }}/{{ selectedGoal.target }} {{ selectedGoal.unit }}
+            <progress aria-label="年度成果进度" :max="selectedGoal.target" :value="selectedGoal.achieved ?? 0"></progress>
+          </dd>
+          <dd v-else>{{ selectedGoal.completed ? '已完成' : '进行中' }}</dd>
+          <template v-if="selectedGoal.progress"><dt>阶段成果</dt><dd>{{ selectedGoal.progress }}</dd></template>
+        </dl>
+        <RouterLink v-if="selectedGoal.dreamId" class="text-link" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
+          查看关联理想
+        </RouterLink>
+
+        <section class="planning-subsection" aria-label="月目标">
+          <div class="planning-header">
+            <h3>月目标</h3>
+            <button type="button" class="secondary-button" @click="monthForm = 'new'">新建月目标</button>
+          </div>
+          <p v-if="monthGoals.length === 0 && !monthForm" class="planning-empty">还没有月目标。</p>
+          <ul v-if="monthGoals.length" class="planning-menu">
+            <li v-for="month in monthGoals" :key="month.id">
+              <RouterLink
+                :to="{ name: 'annual-plan', query: { year: data.year, goal: selectedGoal.id, month: month.id } }"
+                :aria-current="month.id === selectedMonth?.id ? 'true' : undefined"
+                @click="monthForm = undefined"
+              >
+                {{ month.title }} <time class="planning-meta" :datetime="month.month">{{ month.month }}</time>
+              </RouterLink>
+            </li>
+          </ul>
+
+          <div v-if="monthForm === 'new' || (monthForm === 'edit' && selectedMonth)" class="planning-month">
+            <h4>{{ monthForm === 'edit' ? '编辑月目标' : '新建月目标' }}</h4>
+            <MonthGoalForm
+              :key="monthForm === 'edit' ? selectedMonth?.id : 'new'"
+              :annual-goal-id="selectedGoal.id"
+              :year="data.year"
+              :default-month="data.today.slice(5, 7)"
+              :month-goal="monthForm === 'edit' ? selectedMonth : undefined"
+              @saved="monthSaved"
+              @cancelled="monthForm = undefined"
+            />
+          </div>
+
+          <article v-else-if="selectedMonth" class="planning-month" aria-label="月计划详情">
+            <div class="planning-header">
+              <h4>{{ selectedMonth.title }}</h4>
+              <button type="button" class="secondary-button" @click="monthForm = 'edit'">编辑月目标</button>
+            </div>
+            <dl v-if="selectedMonth.expected || selectedMonth.review" class="planning-facts">
+              <template v-if="selectedMonth.expected"><dt>预期成果</dt><dd>{{ selectedMonth.expected }}</dd></template>
+              <template v-if="selectedMonth.review"><dt>月度回顾</dt><dd>{{ selectedMonth.review }}</dd></template>
+            </dl>
+            <div class="planning-subsection">
+              <div class="planning-header">
+                <h4>每日行动</h4>
+                <p class="planning-meta">已完成 {{ completedActions }} / {{ monthActions.length }} 项行动</p>
+              </div>
+              <div class="planning-controls">
+                <button type="button" class="secondary-button" @click="actionForm = 'new'">安排每日行动</button>
+                <RouterLink class="text-link" :to="{ name: 'practice', query: { month: selectedMonth.id, year: data.year } }">安排练习</RouterLink>
+              </div>
+              <PlanActionForm
+                v-if="actionForm === 'new'"
+                :month-goal-id="selectedMonth.id"
+                :default-date="defaultActionDate"
+                @saved="actionSaved"
+                @cancelled="actionForm = undefined"
+              />
+              <ul v-if="monthActions.length" class="planning-action-list">
+                <li
+                  v-for="action in monthActions"
+                  :id="`annual-action-${action.id}`"
+                  :key="action.id"
+                  :aria-current="action.id === selectedAction?.id ? 'true' : undefined"
+                >
+                  <div class="planning-header">
+                    <div>
+                      <p class="action-title">{{ action.title }}</p>
+                      <p class="planning-meta">
+                        <time :datetime="action.date">{{ action.date }}</time> · {{ action.completed ? '已完成' : '待完成' }}
+                        <template v-if="action.kind === 'practice' && action.result"> · {{ action.result.minutes }} 分钟</template>
+                      </p>
+                    </div>
+                    <RouterLink v-if="action.kind === 'practice'" class="text-link" :to="actionDetailLink(action)!">查看练习</RouterLink>
+                    <button v-else-if="actionForm !== action.id" type="button" class="secondary-button" @click="actionForm = action.id">更正行动</button>
+                  </div>
+                  <PlanActionForm
+                    v-if="actionForm === action.id"
+                    :key="action.id"
+                    :month-goal-id="selectedMonth.id"
+                    :default-date="defaultActionDate"
+                    :action="action"
+                    @saved="actionSaved"
+                    @cancelled="actionForm = undefined"
+                  />
+                </li>
+              </ul>
+            </div>
+          </article>
+        </section>
+      </template>
+    </section>
+  </div>
+</template>

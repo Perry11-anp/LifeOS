@@ -1,8 +1,23 @@
+export interface PracticeResult {
+  minutes: number
+  feedback: string
+  nextStep: string
+  practicedOn: string
+}
+
 export interface Action {
   id: number
   title: string
   date: string
   completed: boolean
+  kind?: 'temporary' | 'plan' | 'practice'
+  monthGoalId?: number | null
+  annualYear?: number | null
+  skillId?: number
+  difficulty?: string
+  method?: string
+  result?: PracticeResult | null
+  scheduled?: boolean
 }
 
 export interface DailyActions {
@@ -10,20 +25,26 @@ export interface DailyActions {
   actions: Action[]
 }
 
-type ActionUpdate = Partial<Pick<Action, 'title' | 'completed'>>
+type ActionUpdate = Partial<Pick<Action, 'title' | 'completed' | 'date' | 'result'>>
 
-async function request<T>(
+export async function request<T>(
   path: string,
   fallbackError: string,
   init?: RequestInit,
+  showServerError = false,
 ): Promise<T> {
+  let message = fallbackError
   try {
     const response = await fetch(path, init)
     if (response.ok) return (await response.json()) as T
+    if (showServerError) {
+      const body = await response.json() as { error?: unknown }
+      if (typeof body.error === 'string' && body.error) message = body.error
+    }
   } catch {
     // Network failures and non-JSON error responses use the same retry message.
   }
-  throw new Error(fallbackError)
+  throw new Error(message)
 }
 
 function writeAction(path: string, method: 'POST' | 'PATCH', update: ActionUpdate) {
@@ -34,8 +55,9 @@ function writeAction(path: string, method: 'POST' | 'PATCH', update: ActionUpdat
   })
 }
 
-export function readTodayActions() {
-  return request<DailyActions>('/api/actions', '今日计划加载失败，请重试。')
+export function readTodayActions(date?: string) {
+  const query = date ? `?date=${encodeURIComponent(date)}` : ''
+  return request<DailyActions>(`/api/actions${query}`, '计划加载失败，请重试。')
 }
 
 export function addAction(title: string) {

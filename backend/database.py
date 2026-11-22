@@ -18,7 +18,88 @@ MIGRATIONS = (
         """,
         "CREATE INDEX actions_by_date ON actions (scheduled_date)",
     ),
+    (
+        """
+        CREATE TABLE dreams (
+            id INTEGER PRIMARY KEY,
+            title TEXT NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            criteria TEXT NOT NULL DEFAULT '',
+            target_date TEXT
+        )
+        """,
+        """
+        CREATE TABLE annual_goals (
+            id INTEGER PRIMARY KEY,
+            year INTEGER NOT NULL CHECK (year BETWEEN 1 AND 9999),
+            dream_id INTEGER REFERENCES dreams(id),
+            title TEXT NOT NULL,
+            criteria TEXT NOT NULL DEFAULT '',
+            unit TEXT,
+            target REAL,
+            achieved REAL,
+            progress TEXT NOT NULL DEFAULT '',
+            completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1)),
+            CHECK (
+                (unit IS NULL AND target IS NULL AND achieved IS NULL)
+                OR (unit IS NOT NULL AND target IS NOT NULL AND target > 0 AND achieved IS NOT NULL AND achieved >= 0)
+            )
+        )
+        """,
+        "CREATE INDEX annual_goals_by_year ON annual_goals (year)",
+        "CREATE INDEX annual_goals_by_dream ON annual_goals (dream_id)",
+        """
+        CREATE TABLE month_goals (
+            id INTEGER PRIMARY KEY,
+            annual_goal_id INTEGER NOT NULL REFERENCES annual_goals(id),
+            month TEXT NOT NULL,
+            title TEXT NOT NULL,
+            expected TEXT NOT NULL DEFAULT '',
+            review TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        "CREATE INDEX month_goals_by_annual_goal ON month_goals (annual_goal_id)",
+        "CREATE TABLE skills (id INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+        "ALTER TABLE actions ADD COLUMN kind TEXT NOT NULL DEFAULT 'temporary'",
+        "ALTER TABLE actions ADD COLUMN month_goal_id INTEGER REFERENCES month_goals(id)",
+        "ALTER TABLE actions ADD COLUMN skill_id INTEGER REFERENCES skills(id)",
+        "ALTER TABLE actions ADD COLUMN difficulty TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE actions ADD COLUMN method TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE actions ADD COLUMN is_scheduled INTEGER NOT NULL DEFAULT 1 CHECK (is_scheduled IN (0, 1))",
+        "CREATE INDEX actions_by_month_goal ON actions (month_goal_id)",
+        "CREATE INDEX actions_by_kind ON actions (kind)",
+        """
+        CREATE TABLE practice_results (
+            action_id INTEGER PRIMARY KEY REFERENCES actions(id) ON DELETE CASCADE,
+            minutes INTEGER NOT NULL CHECK (minutes BETWEEN 1 AND 1440),
+            feedback TEXT NOT NULL DEFAULT '',
+            next_step TEXT NOT NULL DEFAULT '',
+            practiced_on TEXT NOT NULL
+        )
+        """,
+    ),
 )
+
+ACTION_SELECT = """
+    SELECT a.*, annual.year AS goal_year, result.minutes, result.feedback, result.next_step, result.practiced_on
+    FROM actions AS a
+    LEFT JOIN month_goals AS month ON month.id = a.month_goal_id
+    LEFT JOIN annual_goals AS annual ON annual.id = month.annual_goal_id
+    LEFT JOIN practice_results AS result ON result.action_id = a.id
+"""
+ACTION_COLUMNS = {
+    "title": "title",
+    "date": "scheduled_date",
+    "completed": "completed",
+    "monthGoalId": "month_goal_id",
+    "skillId": "skill_id",
+    "difficulty": "difficulty",
+    "method": "method",
+}
+
+
+class RecordValidationError(ValueError):
+    pass
 
 
 def connect(database_path: Path) -> sqlite3.Connection:
@@ -44,48 +125,132 @@ def initialize_database(data_dir: Path) -> Path:
 
 
 def serialize_action(row: sqlite3.Row) -> dict:
-    return {
+    action = {
         "id": row["id"],
         "title": row["title"],
         "date": row["scheduled_date"],
         "completed": bool(row["completed"]),
     }
+    if row["kind"] != "temporary":
+        action.update(kind=row["kind"], monthGoalId=row["month_goal_id"], annualYear=row["goal_year"])
+    if row["kind"] == "practice":
+        result = None if row["minutes"] is None else {
+            "minutes": row["minutes"], "feedback": row["feedback"],
+            "nextStep": row["next_step"], "practicedOn": row["practiced_on"],
+        }
+        action.update(
+            skillId=row["skill_id"], difficulty=row["difficulty"], method=row["method"], result=result,
+            scheduled=bool(row["is_scheduled"]),
+        )
+    return action
 
 
 def list_actions(database_path: Path, scheduled_date: str) -> list[dict]:
     with closing(connect(database_path)) as connection:
-        rows = connection.execute(
-            "SELECT * FROM actions WHERE scheduled_date = ? ORDER BY id",
-            (scheduled_date,),
-        )
-        return [serialize_action(row) for row in rows]
+        return read_actions(connection, "a.scheduled_date = ? AND a.is_scheduled = 1", (scheduled_date,))
 
 
-def add_action(database_path: Path, title: str, scheduled_date: str) -> dict:
+def read_actions(connection: sqlite3.Connection, condition: str, parameters: tuple = ()) -> list[dict]:
+    rows = connection.execute(
+        f"{ACTION_SELECT} WHERE {condition} ORDER BY a.scheduled_date, a.id", parameters
+    )
+    return [serialize_action(row) for row in rows]
+
+
+def find_action(connection: sqlite3.Connection, action_id: int) -> Optional[dict]:
+    row = connection.execute(f"{ACTION_SELECT} WHERE a.id = ?", (action_id,)).fetchone()
+    return serialize_action(row) if row else None
+
+
+def get_action(database_path: Path, action_id: int) -> Optional[dict]:
+    with closing(connect(database_path)) as connection:
+        return find_action(connection, action_id)
+
+
+def require_reference(
+    connection: sqlite3.Connection, table: str, record_id: Optional[int], message: str
+) -> Optional[sqlite3.Row]:
+    if record_id is None:
+        return None
+    row = connection.execute(f"SELECT * FROM {table} WHERE id = ?", (record_id,)).fetchone()
+    if row is None:
+        raise RecordValidationError(message)
+    return row
+
+
+def validate_action_references(connection: sqlite3.Connection, fields: dict):
+    require_reference(connection, "month_goals", fields.get("monthGoalId"), "找不到关联的月目标。")
+    require_reference(connection, "skills", fields.get("skillId"), "找不到选择的技能。")
+
+
+def save_practice_result(connection: sqlite3.Connection, action_id: int, result: dict):
+    connection.execute(
+        """
+        INSERT INTO practice_results (action_id, minutes, feedback, next_step, practiced_on)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(action_id) DO UPDATE SET
+            minutes = excluded.minutes, feedback = excluded.feedback,
+            next_step = excluded.next_step, practiced_on = excluded.practiced_on
+        """,
+        (action_id, result["minutes"], result["feedback"], result["nextStep"], result["practicedOn"]),
+    )
+
+
+def add_action(
+    database_path: Path, title: str, scheduled_date: str, *,
+    kind: str = "temporary", month_goal_id: Optional[int] = None, skill_id: Optional[int] = None,
+    difficulty: str = "", method: str = "", result: Optional[dict] = None,
+) -> dict:
     with closing(connect(database_path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        validate_action_references(connection, {"monthGoalId": month_goal_id, "skillId": skill_id})
         cursor = connection.execute(
-            "INSERT INTO actions (title, scheduled_date) VALUES (?, ?)",
-            (title, scheduled_date),
+            """
+            INSERT INTO actions (title, scheduled_date, kind, month_goal_id, skill_id, difficulty, method, completed, is_scheduled)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                title, scheduled_date, kind, month_goal_id, skill_id,
+                difficulty, method, result is not None, result is None,
+            ),
         )
-        row = connection.execute("SELECT * FROM actions WHERE id = ?", (cursor.lastrowid,)).fetchone()
-        return serialize_action(row)
+        action_id = cursor.lastrowid
+        if result is not None:
+            save_practice_result(connection, action_id, result)
+        return find_action(connection, action_id)
 
 
 def update_action(
     database_path: Path,
     action_id: int,
-    *,
-    title: Optional[str] = None,
-    completed: Optional[bool] = None,
+    changes: dict,
 ) -> Optional[dict]:
     with closing(connect(database_path)) as connection, connection:
-        connection.execute(
-            """
-            UPDATE actions
-            SET title = COALESCE(?, title), completed = COALESCE(?, completed)
-            WHERE id = ?
-            """,
-            (title, completed, action_id),
-        )
-        row = connection.execute("SELECT * FROM actions WHERE id = ?", (action_id,)).fetchone()
-        return serialize_action(row) if row else None
+        connection.execute("BEGIN IMMEDIATE")
+        action = find_action(connection, action_id)
+        if action is None:
+            return None
+
+        fields = changes.copy()
+        result = fields.pop("result", None)
+        allowed = {"title", "date", "completed"}
+        if action.get("kind") in ("plan", "practice"):
+            allowed.add("monthGoalId")
+        if action.get("kind") == "practice":
+            allowed.update(("skillId", "difficulty", "method"))
+            recorded = result is not None or action["result"] is not None
+            if "completed" in fields and fields["completed"] != recorded:
+                raise RecordValidationError("请填写或更正练习结果。")
+            if result is not None:
+                fields["completed"] = True
+        elif result is not None:
+            raise RecordValidationError("该事项无法保存练习结果。")
+        if fields.keys() - allowed:
+            raise RecordValidationError("该事项不支持这些更正。")
+        validate_action_references(connection, fields)
+
+        assignments = ", ".join(f"{ACTION_COLUMNS[field]} = ?" for field in fields)
+        connection.execute(f"UPDATE actions SET {assignments} WHERE id = ?", (*fields.values(), action_id))
+        if result is not None:
+            save_practice_result(connection, action_id, result)
+        return find_action(connection, action_id)
