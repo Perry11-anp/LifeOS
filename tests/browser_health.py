@@ -36,7 +36,7 @@ class HealthBrowserTest(unittest.TestCase):
             expect(page.get_by_role("list", name="当日运动").get_by_text("慢跑")).to_be_visible()
 
             nav.get_by_role("link", name="首页总览").click()
-            expect(page.get_by_text("70.3 公斤")).to_have_count(0)
+            expect(page.get_by_role("region", name="今日事项").get_by_text("70.3 公斤")).to_have_count(0)
             activity = page.get_by_role("listitem").filter(has_text="慢跑")
             expect(activity).to_have_count(1)
             activity.get_by_role("button", name="完成运动").click()

@@ -150,26 +150,6 @@ onUnmounted(() => {
   </div>
 
   <section v-if="day && !loading && !loadError" class="panel day-panel" :aria-label="selectedDate ? '每日事项' : '今日事项'">
-    <form v-if="!selectedDate" class="add-form" @submit.prevent="submitAction">
-      <label for="action-title">事项名称</label>
-      <div class="form-controls">
-        <input
-          id="action-title"
-          v-model="draft"
-          type="text"
-          maxlength="200"
-          autocomplete="off"
-          placeholder="接下来要做什么？"
-          :readonly="saving"
-        />
-        <button type="submit" class="primary-button" :disabled="saving || !draft.trim()">
-          {{ saving ? '正在添加…' : '添加事项' }}
-        </button>
-      </div>
-      <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
-      <p class="sr-only" role="status">{{ saveNotice }}</p>
-    </form>
-
     <div v-if="totalCount" class="action-list">
       <div class="action-list-header">
         <h2>事项</h2>
@@ -185,12 +165,7 @@ onUnmounted(() => {
           </div>
           <RouterLink class="text-link" :to="wealthMonthLink(day.wealthReview.month)">打开月度盘点</RouterLink>
         </li>
-        <ActionRow
-          v-for="action in day.actions"
-          :key="action.id"
-          :action="action"
-          @updated="replaceAction"
-        />
+        <ActionRow v-for="action in day.actions" :key="action.id" :action="action" @updated="replaceAction" />
         <HealthActivityRow
           v-for="activity in day.healthActivities" :key="`${activity.scheduleId}-${activity.originalDate}`"
           :activity="activity" show-link @updated="replaceHealthActivity"
@@ -199,10 +174,40 @@ onUnmounted(() => {
     </div>
     <p v-else class="empty-message">{{ selectedDate ? '这一天还没有事项。' : '今天还没有事项。' }}</p>
   </section>
+
+  <section v-if="day && !selectedDate" class="panel home-shortcuts" aria-labelledby="home-shortcuts">
+    <form class="add-form" @submit.prevent="submitAction">
+      <h2 id="home-shortcuts">快捷操作</h2>
+      <label for="action-title">事项名称</label>
+      <div class="form-controls">
+        <input
+          id="action-title"
+          v-model="draft"
+          type="text"
+          maxlength="200"
+          autocomplete="off"
+          placeholder="接下来要做什么？"
+          :readonly="saving"
+        />
+        <button type="submit" class="primary-button" :disabled="saving || loading || Boolean(loadError) || !draft.trim()">
+          {{ saving ? '正在添加…' : '添加事项' }}
+        </button>
+      </div>
+      <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
+      <p class="sr-only" role="status">{{ saveNotice }}</p>
+      <div class="planning-controls">
+        <RouterLink class="text-link" :to="{ name: 'practice', query: { record: 'new' } }">记一次练习</RouterLink>
+        <RouterLink class="text-link" :to="{ name: 'health', query: { record: 'new' } }">记健康数据</RouterLink>
+      </div>
+    </form>
+  </section>
   <HomeSummaries v-if="!selectedDate" />
 </template>
 
 <style scoped>
+.day-panel > :first-child { border-top: 0; }
+.home-shortcuts { margin-top: 16px; }
+.home-shortcuts h2 { margin-bottom: 13px; font-size: 19px; }
 .wealth-reminder {
   display: flex;
   justify-content: space-between;

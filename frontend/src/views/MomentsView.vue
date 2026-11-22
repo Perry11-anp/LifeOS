@@ -11,6 +11,9 @@ const selectedYear = ref<number | ''>('')
 const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId?: number }>()
 const years = computed(() => [...new Set(data.value?.moments.map(({ year }) => year) ?? [])])
 const timeline = computed(() => years.value.filter((year) => !selectedYear.value || selectedYear.value === year))
+watch([years, () => route.query.year], ([available, query]) => {
+  if (typeof query === 'string' && available.includes(Number(query))) selectedYear.value = Number(query)
+}, { immediate: true })
 
 function openMoment(record?: Moment) {
   const goal = data.value?.goals.find((item) => String(item.id) === route.query.goal && item.completed)

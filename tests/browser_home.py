@@ -44,6 +44,41 @@ class HomeBrowserTest(unittest.TestCase):
                     nav.get_by_role("link", name="首页总览", exact=True).click()
                     expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
 
+    def test_a01_shortcuts_save_in_source_modules_and_summary_setting_survives_reload(self):
+        with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin, isolated_browser() as browser:
+            page = self.visit_home(browser, origin)
+            nav = page.get_by_role("navigation")
+            shortcuts = page.get_by_role("region", name="快捷操作")
+            summaries = page.get_by_role("region", name="模块摘要")
+            expect(summaries.get_by_role("heading", level=3)).to_have_count(9)
+            shortcuts.get_by_role("link", name="记健康数据").click()
+            page.get_by_label("体重（公斤）").fill("71.25")
+            page.get_by_role("button", name="保存健康记录").click()
+            expect(page.get_by_text("71.25 公斤")).to_be_visible()
+            nav.get_by_role("link", name="首页总览").click()
+            expect(summaries.get_by_text("体重 71.25 公斤")).to_be_visible()
+
+            shortcuts.get_by_role("link", name="记一次练习").click()
+            page.get_by_label("技能名称").fill("钢琴")
+            page.get_by_role("button", name="保存技能").click()
+            editor = page.get_by_role("region", name="编辑练习")
+            editor.get_by_label("练习名称").fill("慢练指法")
+            editor.get_by_label("实际时长（分钟）").fill("10")
+            editor.get_by_role("button", name="保存练习").click()
+            expect(page.get_by_role("heading", name="慢练指法")).to_be_visible()
+
+            nav.get_by_role("link", name="数据与设置").click()
+            page.get_by_role("checkbox", name="健康管理", exact=True).uncheck()
+            page.get_by_role("button", name="保存首页摘要设置").click()
+            expect(page.get_by_text("已保存首页摘要设置。")).to_be_visible()
+            nav.get_by_role("link", name="首页总览").click()
+            page.reload()
+            expect(summaries.get_by_role("heading", level=3)).to_have_count(8)
+            expect(summaries.get_by_role("heading", name="健康管理")).to_have_count(0)
+            expect(summaries.get_by_text("慢练指法 · 10 分钟")).to_be_visible()
+            nav.get_by_role("link", name="健康管理").click()
+            expect(page.get_by_text("71.25 公斤")).to_be_visible()
+
     def test_action_is_editable_after_reopening_browser_and_server(self):
         with TemporaryDirectory() as directory:
             data_dir = Path(directory)

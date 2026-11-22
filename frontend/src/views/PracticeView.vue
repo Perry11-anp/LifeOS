@@ -243,6 +243,16 @@ watch([linkedAction, selectedSkill], async ([action]) => {
   document.getElementById(`practice-action-${action.id}`)?.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
 
+watch([data, () => route.query.record, selectedSkill, busy], ([loaded, mode, skill, pending]) => {
+  if (!loaded || mode !== 'new' || pending) return
+  if (skill) {
+    openEditor('record')
+    void router.replace({ name: 'practice', query: { ...route.query, record: undefined } })
+  } else if (!skillEditor.value) {
+    startSkillEditor('add')
+  }
+})
+
 onMounted(loadPractice)
 </script>
 
