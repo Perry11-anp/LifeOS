@@ -1,0 +1,64 @@
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from backend.database import MIGRATIONS, add_action, connect, initialize_database, list_actions
+
+
+class DatabaseTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.database_path = initialize_database(Path(temporary.name) / "profile")
+        self.day = "2026-11-22"
+
+    def test_database_is_empty_when_created_and_retains_data_on_reopen(self):
+        self.assertEqual(list_actions(self.database_path, self.day), [])
+        original = add_action(self.database_path, "取快递", self.day)
+        self.assertEqual(initialize_database(self.database_path.parent), self.database_path)
+        self.assertEqual(list_actions(self.database_path, self.day), [original])
+        with closing(connect(self.database_path)) as connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
+            self.assertEqual(connection.execute("PRAGMA foreign_keys").fetchone()[0], 1)
+
+    def test_upgrade_applies_next_migration_and_keeps_existing_actions(self):
+        action = add_action(self.database_path, "取快递", self.day)
+        next_migration = ("ALTER TABLE actions ADD COLUMN notes TEXT NOT NULL DEFAULT ''",)
+        with patch("backend.database.MIGRATIONS", (*MIGRATIONS, next_migration)):
+            initialize_database(self.database_path.parent)
+
+        with closing(connect(self.database_path)) as connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS) + 1)
+            self.assertEqual(connection.execute("SELECT notes FROM actions").fetchone()[0], "")
+        self.assertEqual(list_actions(self.database_path, self.day), [action])
+
+    def test_failed_upgrade_rolls_back_schema_and_version(self):
+        action = add_action(self.database_path, "取快递", self.day)
+        migrations = (
+            *MIGRATIONS,
+            ("CREATE TABLE extra (id INTEGER)",),
+            ("ALTER TABLE nonexistent ADD COLUMN impossible INTEGER",),
+        )
+        with patch("backend.database.MIGRATIONS", migrations), self.assertRaises(sqlite3.OperationalError):
+            initialize_database(self.database_path.parent)
+
+        with closing(connect(self.database_path)) as connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
+            self.assertIsNone(connection.execute("SELECT name FROM sqlite_master WHERE name = 'extra'").fetchone())
+        self.assertEqual(list_actions(self.database_path, self.day), [action])
+
+    def test_newer_version_is_refused_and_retained(self):
+        action = add_action(self.database_path, "取快递", self.day)
+        version = len(MIGRATIONS) + 1
+        with closing(connect(self.database_path)) as connection:
+            connection.execute(f"PRAGMA user_version = {version}")
+
+        with self.assertRaisesRegex(RuntimeError, str(version)):
+            initialize_database(self.database_path.parent)
+
+        with closing(connect(self.database_path)) as connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], version)
+        self.assertEqual(list_actions(self.database_path, self.day), [action])

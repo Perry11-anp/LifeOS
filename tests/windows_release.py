@@ -1,0 +1,96 @@
+import json
+import socket
+import subprocess
+import time
+import unittest
+from contextlib import ExitStack, contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.error import URLError
+from urllib.request import ProxyHandler, build_opener
+
+from playwright.sync_api import expect
+
+from e2e_support import isolated_browser, local_page
+
+
+RELEASE = Path(__file__).resolve().parents[1] / "dist" / "LifeOS" / "LifeOS.exe"
+HTTP = build_opener(ProxyHandler({}))
+
+
+def available_port():
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return listener.getsockname()[1]
+
+
+@contextmanager
+def launch_release(data_dir, port):
+    process = subprocess.Popen([
+        str(RELEASE), "--no-browser", "--data-dir", str(data_dir), "--port", str(port),
+    ])
+    try:
+        yield process
+    finally:
+        if process.poll() is None:
+            process.terminate()
+        process.wait(timeout=15)
+
+
+def wait_for_release(origin, processes):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline:
+        if all(process.poll() is not None for process in processes):
+            raise AssertionError(f"All packaged launchers stopped: {[p.returncode for p in processes]}")
+        try:
+            with HTTP.open(f"{origin}/api/health", timeout=0.5) as response:
+                if json.load(response).get("app") == "LifeOS":
+                    return
+        except (URLError, TimeoutError):
+            pass
+        time.sleep(0.1)
+    raise AssertionError("Packaged application did not respond on its test port")
+
+
+class WindowsReleaseTest(unittest.TestCase):
+    def test_packaged_start_reuse_and_persistence_with_external_requests_blocked(self):
+        self.assertTrue(RELEASE.is_file(), f"Missing release: {RELEASE}")
+        port = available_port()
+        origin = f"http://127.0.0.1:{port}"
+        with TemporaryDirectory(prefix="lifeos-release-") as directory:
+            data_dir = Path(directory)
+            with ExitStack() as running:
+                processes = [running.enter_context(launch_release(data_dir, port)) for _ in range(2)]
+                wait_for_release(origin, processes)
+                deadline = time.monotonic() + 15
+                while time.monotonic() < deadline and all(p.poll() is None for p in processes):
+                    time.sleep(0.1)
+                self.assertCountEqual([p.poll() for p in processes], [None, 0])
+
+                with isolated_browser() as browser:
+                    page, external_requests = local_page(browser, origin)
+                    self.assertEqual(page.goto(origin).status, 200)
+                    page.get_by_role("textbox", name="事项名称", exact=True).fill("取快递")
+                    page.get_by_role("button", name="添加事项", exact=True).click()
+                    page.get_by_role("checkbox", name="为「取快递」标记完成").click()
+                    expect(page.get_by_role("checkbox", name="将「取快递」恢复为待完成")).to_be_checked()
+                    page.reload()
+                    expect(page.get_by_role("checkbox", name="将「取快递」恢复为待完成")).to_be_checked()
+                    self.assertEqual(external_requests, [])
+
+            with launch_release(data_dir, port) as process, isolated_browser() as browser:
+                wait_for_release(origin, [process])
+                page, external_requests = local_page(browser, origin)
+                self.assertEqual(page.goto(origin).status, 200)
+                expect(page.get_by_role("checkbox", name="将「取快递」恢复为待完成")).to_be_checked()
+                page.get_by_role("button", name="更正", exact=True).click()
+                page.get_by_role("textbox", name="修改事项名称").fill("下楼取快递")
+                page.get_by_role("button", name="保存更正").click()
+                expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
+                page.reload()
+                expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
+                self.assertEqual(external_requests, [])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

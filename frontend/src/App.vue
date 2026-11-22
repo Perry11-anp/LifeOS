@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import { RouterLink, RouterView } from 'vue-router'
+import { navigation } from './router'
+</script>
+
+<template>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <RouterLink class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
+        <span aria-hidden="true" class="brand-mark"></span>
+        LifeOS
+      </RouterLink>
+      <nav aria-label="主导航">
+        <RouterLink
+          v-for="page in navigation"
+          :key="page.name"
+          :to="{ name: page.name }"
+          class="navigation-link"
+        >
+          {{ page.label }}
+        </RouterLink>
+      </nav>
+    </aside>
+    <main class="workspace">
+      <RouterView />
+    </main>
+  </div>
+</template>

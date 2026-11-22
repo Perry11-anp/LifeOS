@@ -1,0 +1,384 @@
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  font-weight: 400;
+  color: #202b23;
+  background: #f6f7f3;
+  color-scheme: light;
+  --surface: #fff;
+  --sidebar: #eef2ea;
+  --muted: #526257;
+  --line: #dce4d9;
+  --green: #264d3a;
+  --green-hover: #183c2a;
+  --active: #dbe8dc;
+  --error: #8e3026;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body, h1, h2, p, ul {
+  margin: 0;
+}
+
+button, input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100vh;
+  overflow: auto;
+  padding: 36px 20px 28px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--line);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  margin: 0 12px 37px;
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--green);
+}
+
+.brand-mark::before {
+  content: "";
+  display: block;
+  width: 13px;
+  height: 8px;
+  margin: 9px auto 0;
+  border-bottom: 2px solid #fff;
+  border-left: 2px solid #fff;
+  transform: rotate(-45deg);
+}
+
+.sidebar nav {
+  display: grid;
+  gap: 4px;
+}
+
+.navigation-link {
+  min-height: 39px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.navigation-link:hover {
+  background: #e3ece2;
+  color: var(--green);
+}
+
+.navigation-link.router-link-exact-active {
+  background: var(--active);
+  color: var(--green);
+  font-weight: 650;
+}
+
+.workspace {
+  width: min(100%, 996px);
+  padding: 64px clamp(26px, 6.2vw, 98px) 56px;
+  margin-inline: auto;
+}
+
+.page-header {
+  margin-bottom: 25px;
+}
+
+.page-header time {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+.page-header h1 {
+  font-size: clamp(32px, 4vw, 42px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.panel {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: 0 5px 16px #253d2a08;
+}
+
+.add-form, .action-list, .empty-message, .module-status {
+  padding: 25px 26px;
+}
+
+.add-form label, .edit-form label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.form-controls {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.form-controls input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #bdccbf;
+  border-radius: 8px;
+  background: #fcfdfa;
+  color: inherit;
+}
+
+.form-controls input::placeholder {
+  color: #6a776c;
+}
+
+.primary-button, .secondary-button {
+  min-height: 38px;
+  padding: 7px 13px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.primary-button {
+  background: var(--green);
+  color: #fff;
+}
+
+.primary-button:hover:not(:disabled) {
+  background: var(--green-hover);
+}
+
+.primary-button:disabled {
+  background: #dfe7df;
+  color: #4f6353;
+}
+
+.secondary-button {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--green);
+}
+
+.secondary-button:hover:not(:disabled) {
+  background: #edf3ec;
+}
+
+.secondary-button:disabled {
+  color: var(--muted);
+}
+
+.action-list, .empty-message {
+  border-top: 1px solid var(--line);
+}
+
+.action-list {
+  padding-bottom: 8px;
+}
+
+.empty-message, .loading, .module-status p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.action-list-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  padding-bottom: 10px;
+}
+
+.action-list-header h2 {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.action-list-header p {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.action-list ul {
+  padding: 0;
+  list-style: none;
+}
+
+.action-row {
+  padding: 13px 0;
+}
+
+.action-row + .action-row {
+  border-top: 1px solid var(--line);
+}
+
+.action-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+}
+
+.action-checkbox {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--green);
+  cursor: pointer;
+}
+
+.action-checkbox[aria-disabled="true"] {
+  cursor: wait;
+}
+
+.action-title {
+  font-weight: 650;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.action-title.completed {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.action-source {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.error-message {
+  color: var(--error);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.add-form .error-message, .action-row .error-message {
+  margin-top: 10px;
+}
+
+.load-error {
+  margin-bottom: 20px;
+}
+
+.load-error .error-message {
+  margin-bottom: 10px;
+}
+
+.text-link {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--green);
+  font-size: 14px;
+  font-weight: 650;
+  text-underline-offset: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .app-shell {
+    display: block;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    padding: 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand {
+    margin: 0 4px 12px;
+  }
+
+  .sidebar nav {
+    display: flex;
+    padding: 4px;
+    overflow-x: auto;
+  }
+
+  .workspace {
+    padding: 34px 18px;
+  }
+
+  .add-form, .action-list, .empty-message, .module-status {
+    padding: 18px;
+  }
+
+  .edit-form .form-controls {
+    flex-wrap: wrap;
+  }
+
+  .edit-form .form-controls input {
+    flex-basis: 100%;
+  }
+}
