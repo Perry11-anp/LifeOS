@@ -98,6 +98,11 @@ class WindowsReleaseTest(unittest.TestCase):
                 ):
                     nav.get_by_role("link", name=label, exact=True).click()
                     expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
+                nav.get_by_role("link", name="财富管理", exact=True).click()
+                page.get_by_label("本月收入（元）").fill("8000")
+                page.get_by_label("本月支出（元）").fill("5000")
+                page.get_by_role("button", name="保存收支").click()
+                expect(page.get_by_text("本月结余 ¥3,000.00")).to_be_visible()
                 nav.get_by_role("link", name="数据与设置", exact=True).click()
                 with page.expect_download() as download:
                     page.get_by_role("button", name="导出完整备份").click()
@@ -116,6 +121,8 @@ class WindowsReleaseTest(unittest.TestCase):
                 nav.get_by_role("link", name="首页总览", exact=True).click()
                 expect(page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成")).to_be_checked()
                 expect(page.get_by_text("备份后添加", exact=True)).to_have_count(0)
+                nav.get_by_role("link", name="财富管理", exact=True).click()
+                expect(page.get_by_text("本月结余 ¥3,000.00")).to_be_visible()
                 self.assertEqual(external_requests, [])
 
 

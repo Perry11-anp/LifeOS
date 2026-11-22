@@ -6,6 +6,8 @@ from typing import Optional
 
 DATABASE_FILENAME = "lifeos.sqlite3"
 ACTION_TITLE_LIMIT = 200
+WEALTH_AMOUNT_LIMIT = 999_999_999_999
+WEALTH_MONTH_CHECK = "month GLOB '[0-9][0-9][0-9][0-9]-[01][0-9]' AND substr(month, 1, 4) <> '0000' AND substr(month, 6) BETWEEN '01' AND '12'"
 MIGRATIONS = (
     (
         f"""
@@ -92,6 +94,41 @@ MIGRATIONS = (
             media_type TEXT NOT NULL,
             content BLOB NOT NULL CHECK (typeof(content) = 'blob' AND length(content) > 0),
             sha256 TEXT NOT NULL CHECK (length(sha256) = 64)
+        )
+        """,
+    ),
+    (
+        f"""
+        CREATE TABLE wealth_cash_flow (
+            month TEXT PRIMARY KEY NOT NULL CHECK ({WEALTH_MONTH_CHECK}),
+            income INTEGER CHECK (typeof(income) = 'integer' AND income BETWEEN 0 AND {WEALTH_AMOUNT_LIMIT} OR income IS NULL),
+            expenses INTEGER CHECK (typeof(expenses) = 'integer' AND expenses BETWEEN 0 AND {WEALTH_AMOUNT_LIMIT} OR expenses IS NULL),
+            CHECK (income IS NOT NULL OR expenses IS NOT NULL)
+        )
+        """,
+        """
+        CREATE TABLE wealth_items (
+            id INTEGER PRIMARY KEY CHECK (id BETWEEN 1 AND 1000),
+            name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
+            kind TEXT NOT NULL CHECK (kind IN ('asset', 'liability')),
+            UNIQUE (kind, name)
+        )
+        """,
+        f"""
+        CREATE TABLE wealth_reviews (
+            month TEXT NOT NULL CHECK ({WEALTH_MONTH_CHECK}),
+            stage TEXT NOT NULL CHECK (stage IN ('draft', 'confirmed')),
+            PRIMARY KEY (month, stage)
+        )
+        """,
+        f"""
+        CREATE TABLE wealth_balances (
+            month TEXT NOT NULL,
+            stage TEXT NOT NULL,
+            item_id INTEGER NOT NULL REFERENCES wealth_items(id),
+            amount INTEGER NOT NULL CHECK (typeof(amount) = 'integer' AND amount BETWEEN 0 AND {WEALTH_AMOUNT_LIMIT}),
+            PRIMARY KEY (month, stage, item_id),
+            FOREIGN KEY (month, stage) REFERENCES wealth_reviews (month, stage) ON DELETE CASCADE
         )
         """,
     ),

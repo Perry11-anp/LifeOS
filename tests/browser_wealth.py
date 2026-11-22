@@ -1,0 +1,140 @@
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from playwright.sync_api import expect
+
+from backend.server import create_server
+from e2e_support import isolated_browser, local_page, serving
+
+
+STATIC = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+
+def navigate(page, label):
+    page.get_by_role("navigation").get_by_role("link", name=label, exact=True).click()
+
+
+def enter_cash_flow(page, income, expenses):
+    page.get_by_label("本月收入（元）").fill(income)
+    page.get_by_label("本月支出（元）").fill(expenses)
+    page.get_by_role("button", name="保存收支").click()
+    expect(page.get_by_text("本月收支已保存。")).to_be_visible()
+
+
+def change_year(page, year):
+    page.get_by_label("查看年份").fill(str(year))
+    page.get_by_role("button", name="切换年份").click()
+    expect(page.get_by_role("heading", name=f"{year} 年汇总")).to_be_visible()
+
+
+def change_month(page, month):
+    page.get_by_label("录入月份").select_option(month)
+    expect(page.get_by_role("heading", name=f"{int(month[:4])} 年 {int(month[5:])} 月 · 月度录入")).to_be_visible()
+
+
+def add_item(page, name, kind):
+    page.get_by_label("项目名称", exact=True).fill(name)
+    page.get_by_label("项目类别").select_option(kind)
+    page.get_by_role("button", name="添加盘点项目").click()
+    expect(page.get_by_label(f"{name}（元）")).to_be_visible()
+
+
+class WealthBrowserTest(unittest.TestCase):
+    def profile(self):
+        return create_server(
+            "127.0.0.1", 0, data_dir=Path(self.enterContext(TemporaryDirectory())),
+            static_dir=STATIC, today=lambda: date(2026, 11, 30),
+        )
+
+    def test_a07_a09_a13_cash_flow_missing_zero_correction_and_complete_year(self):
+        with serving(self.profile()) as origin, isolated_browser() as browser:
+            page, external_requests = local_page(browser, origin)
+            page.goto(origin)
+            navigate(page, "财富管理")
+            change_month(page, "2026-01")
+            enter_cash_flow(page, "10000", "6000")
+            expect(page.get_by_text("本月结余 ¥4,000.00")).to_be_visible()
+            change_month(page, "2026-02")
+            enter_cash_flow(page, "8000", "5000")
+
+            summary = page.get_by_role("region", name="2026 年汇总")
+            expect(summary.get_by_text("已记 2/12 个月")).to_be_visible()
+            for value in ("¥18,000.00", "¥11,000.00", "¥7,000.00"):
+                expect(summary.get_by_text(value, exact=True)).to_be_visible()
+
+            change_month(page, "2026-03")
+            enter_cash_flow(page, "0", "0")
+            expect(summary.get_by_text("已记 3/12 个月")).to_be_visible()
+            expect(summary.get_by_text("待补录月份 4、5、6、7、8、9、10、11、12 月")).to_be_visible()
+            change_month(page, "2026-02")
+            page.get_by_label("本月支出（元）").fill("4500")
+            page.get_by_role("button", name="保存收支").click()
+            expect(page.get_by_text("本月结余 ¥3,500.00")).to_be_visible()
+            expect(summary.get_by_text("¥10,500.00", exact=True)).to_be_visible()
+            expect(summary.get_by_text("¥7,500.00", exact=True)).to_be_visible()
+
+            change_year(page, 2027)
+            for month in range(1, 13):
+                change_month(page, f"2027-{month:02}")
+                enter_cash_flow(page, "8000", "5000")
+            change_year(page, 2028)
+            enter_cash_flow(page, "9000", "6000")
+            change_year(page, 2027)
+            summary = page.get_by_role("region", name="2027 年汇总")
+            expect(summary.get_by_text("已记 12/12 个月")).to_be_visible()
+            for value in ("¥96,000.00", "¥60,000.00", "¥36,000.00"):
+                expect(summary.get_by_text(value, exact=True)).to_be_visible()
+            self.assertEqual(external_requests, [])
+
+    def test_a08_a09_home_enters_same_month_and_confirmation_updates_summary(self):
+        with serving(self.profile()) as origin, isolated_browser() as browser:
+            page, external_requests = local_page(browser, origin)
+            page.goto(origin)
+            navigate(page, "财富管理")
+            add_item(page, "储蓄", "asset")
+            add_item(page, "房贷", "liability")
+            change_year(page, 2025)
+            change_month(page, "2025-12")
+            page.get_by_label("储蓄（元）").fill("80000")
+            page.get_by_label("房贷（元）").fill("20000")
+            page.get_by_role("button", name="确认盘点", exact=True).click()
+            expect(page.get_by_text("月末盘点已确认。")).to_be_visible()
+
+            navigate(page, "首页总览")
+            expect(page.get_by_text("11 月月底盘点")).to_have_count(1)
+            page.get_by_role("link", name="打开月度盘点").click()
+            expect(page.get_by_label("录入月份")).to_have_value("2026-11")
+            page.get_by_label("储蓄（元）").fill("98000")
+            page.get_by_label("房贷（元）").fill("15000")
+            page.get_by_role("button", name="确认盘点", exact=True).click()
+            expect(page.get_by_text("月末盘点已确认。")).to_be_visible()
+            navigate(page, "首页总览")
+            expect(page.get_by_text("财富管理 · 已完成")).to_be_visible()
+            expect(page.get_by_text("2026 年 11 月 · 净资产 ¥83,000.00")).to_be_visible()
+
+            navigate(page, "财富管理")
+            expect(page.get_by_label("储蓄（元）")).to_have_value("98000")
+            change_month(page, "2026-12")
+            page.get_by_label("本月收入（元）").fill("0")
+            page.get_by_role("button", name="保存收支").click()
+            page.get_by_role("button", name="沿用上月已确认余额").click()
+            expect(page.get_by_text("草稿待确认")).to_be_visible()
+            expect(page.get_by_label("房贷（元）")).to_have_value("15000")
+            page.get_by_label("储蓄（元）").fill("100000")
+            page.get_by_role("button", name="保存盘点草稿").click()
+            expect(page.get_by_text("盘点草稿已保存。")).to_be_visible()
+            page.reload()
+            expect(page.get_by_label("储蓄（元）")).to_have_value("100000")
+            summary = page.get_by_role("region", name="2026 年汇总")
+            expect(summary.get_by_text("最近确认的净资产")).to_be_visible()
+            expect(summary.get_by_text("¥83,000.00")).to_be_visible()
+            page.get_by_role("button", name="确认盘点", exact=True).click()
+            expect(summary.get_by_text("¥85,000.00")).to_be_visible()
+            expect(summary.get_by_text("+¥25,000.00")).to_be_visible()
+            expect(page.get_by_label("本月收入（元）")).to_have_value("0")
+            expect(page.get_by_label("本月支出（元）")).to_have_value("")
+            change_month(page, "2026-11")
+            expect(page.get_by_label("储蓄（元）")).to_have_value("98000")
+            self.assertEqual(external_requests, [])

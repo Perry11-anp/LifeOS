@@ -23,6 +23,7 @@ export interface Action {
 export interface DailyActions {
   date: string
   actions: Action[]
+  wealthReview?: { month: string; completed: boolean }
 }
 
 type ActionUpdate = Partial<Pick<Action, 'title' | 'completed' | 'date' | 'result'>>

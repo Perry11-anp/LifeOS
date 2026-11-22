@@ -4,6 +4,7 @@ import { addAction, readTodayActions } from '../api'
 import type { Action, DailyActions } from '../api'
 import ActionRow from '../components/ActionRow.vue'
 import HomeSummaries from '../components/HomeSummaries.vue'
+import { monthNumber, wealthMonthLink } from '../wealth'
 
 const day = ref<DailyActions>()
 const selectedDate = ref<string>()
@@ -25,8 +26,9 @@ const formattedDate = computed(() =>
   day.value ? dateFormatter.format(new Date(`${day.value.date}T00:00:00Z`)) : '',
 )
 const completedCount = computed(
-  () => day.value?.actions.filter((action) => action.completed).length ?? 0,
+  () => (day.value?.actions.filter((action) => action.completed).length ?? 0) + Number(day.value?.wealthReview?.completed ?? false),
 )
+const totalCount = computed(() => (day.value?.actions.length ?? 0) + Number(Boolean(day.value?.wealthReview)))
 
 async function loadDay() {
   const read = ++readSequence
@@ -149,12 +151,21 @@ onUnmounted(() => {
       <p class="sr-only" role="status">{{ saveNotice }}</p>
     </form>
 
-    <div v-if="day.actions.length" class="action-list">
+    <div v-if="totalCount" class="action-list">
       <div class="action-list-header">
         <h2>事项</h2>
-        <p>{{ day.actions.length - completedCount }} 项待完成 · {{ completedCount }} 项已完成</p>
+        <p>{{ totalCount - completedCount }} 项待完成 · {{ completedCount }} 项已完成</p>
       </div>
       <ul>
+        <li v-if="day.wealthReview" class="action-row wealth-reminder">
+          <div>
+            <p class="action-title" :class="{ completed: day.wealthReview.completed }">
+              {{ monthNumber(day.wealthReview.month) }} 月月底盘点
+            </p>
+            <p class="action-source">财富管理 · {{ day.wealthReview.completed ? '已完成' : '待完成' }}</p>
+          </div>
+          <RouterLink class="text-link" :to="wealthMonthLink(day.wealthReview.month)">打开月度盘点</RouterLink>
+        </li>
         <ActionRow
           v-for="action in day.actions"
           :key="action.id"
@@ -167,3 +178,15 @@ onUnmounted(() => {
   </section>
   <HomeSummaries v-if="!selectedDate" />
 </template>
+
+<style scoped>
+.wealth-reminder {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wealth-reminder .text-link { margin: 0; }
+</style>

@@ -22,6 +22,7 @@ from .api_validation import (
 )
 from .database import add_action, get_action, list_actions, update_action
 from .planning import planning_snapshot, practice_snapshot, save_record
+from .wealth import month_end_review, save_cash_flow, save_item, save_review, wealth_snapshot, wealth_summary
 
 
 RECORDS = {
@@ -100,6 +101,15 @@ def not_found(message="找不到请求的数据。") -> ApiError:
     return ApiError(HTTPStatus.NOT_FOUND, message)
 
 
+def query_year(query: str, today: date) -> int:
+    requested = query_choice(query, "year")
+    if requested is None:
+        return today.year
+    if re.fullmatch(r"[0-9]{1,4}", requested):
+        return calendar_year(int(requested))
+    raise invalid("请输入有效的年份。")
+
+
 def create_action(database_path: Path, today: date, payload: dict) -> dict:
     kind = payload.get("kind", "temporary")
     if kind not in ("temporary", "plan", "practice"):
@@ -145,23 +155,30 @@ def read_resource(database_path: Path, today: date, path: str, query: str) -> di
             return action
         requested = query_choice(query, "date")
         selected = today.isoformat() if requested is None else calendar_date(requested)
-        return {"date": selected, "actions": list_actions(database_path, selected)}
-    if record_id is None and resource == "planning":
-        requested = query_choice(query, "year")
-        if requested is None:
-            year = today.year
-        elif re.fullmatch(r"[0-9]{1,4}", requested):
-            year = calendar_year(int(requested))
-        else:
-            raise invalid("请输入有效的年份。")
-        return planning_snapshot(database_path, today, year)
-    if record_id is None and resource == "practice":
-        return practice_snapshot(database_path, today)
+        result = {"date": selected, "actions": list_actions(database_path, selected)}
+        review = month_end_review(database_path, today) if selected == today.isoformat() else None
+        if review is not None:
+            result["wealthReview"] = review
+        return result
+    if record_id is None:
+        if resource == "planning":
+            return planning_snapshot(database_path, today, query_year(query, today))
+        if resource == "practice":
+            return practice_snapshot(database_path, today)
+        if resource == "wealth":
+            return wealth_snapshot(database_path, today, query_year(query, today))
+        if resource == "wealth-summary":
+            return wealth_summary(database_path)
     raise not_found()
 
 
 def write_resource(database_path: Path, today: date, path: str, method: str, payload: dict) -> dict:
     resource, record_id = resource_path(path)
+    if method == "PATCH" and record_id is None:
+        if resource == "wealth-cash-flow":
+            return save_cash_flow(database_path, payload)
+        if resource == "wealth-review":
+            return save_review(database_path, payload)
     if (record_id is None) != (method == "POST"):
         raise not_found()
     if resource == "actions":
@@ -169,6 +186,8 @@ def write_resource(database_path: Path, today: date, path: str, method: str, pay
             return create_action(database_path, today, payload)
         fields = read_fields(payload, ACTION_FIELDS)
         result = update_action(database_path, record_id, fields)
+    elif resource == "wealth-items":
+        result = save_item(database_path, payload, record_id)
     elif resource in RECORDS:
         required = REQUIRED_FIELDS[resource] if record_id is None else ()
         fields = read_fields(payload, RECORDS[resource], required=required)
