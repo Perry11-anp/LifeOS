@@ -3,7 +3,7 @@ from datetime import date
 from functools import partial
 from pathlib import Path
 
-from .api_validation import calendar_date, identifier, invalid, nullable, read_fields, text, title
+from .api_validation import boolean, calendar_date, identifier, invalid, nullable, read_fields, text, title
 from .database import connect, require_reference
 
 
@@ -62,11 +62,41 @@ def career_snapshot(path: Path, today: date) -> dict:
         return {
             "today": today.isoformat(),
             "projects": [project_data(row) for row in connection.execute(f"{PROJECT_SELECT} ORDER BY p.id")],
+            "todos": [todo_data(row) for row in connection.execute(
+                "SELECT id, project_id AS projectId, title, completed FROM career_todos ORDER BY id",
+            )],
             "contacts": [dict(row) for row in connection.execute(f"{CONTACT_SELECT} ORDER BY c.id")],
             "communications": [dict(row) for row in connection.execute(
                 f"{COMMUNICATION_SELECT} ORDER BY occurred_on DESC, id DESC",
             )],
         }
+
+
+def todo_data(row) -> dict:
+    return {**dict(row), "completed": bool(row["completed"])}
+
+
+def save_project_todo(path: Path, payload: dict, record_id: int | None) -> dict | None:
+    creating = record_id is None
+    fields = read_fields(
+        payload,
+        {"projectId": identifier, "title": title} if creating else {"completed": boolean},
+        required=("projectId", "title") if creating else ("completed",),
+    )
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if creating:
+            require_reference(connection, "career_projects", fields["projectId"], "找不到所属项目。")
+            record_id = connection.execute(
+                "INSERT INTO career_todos (project_id, title) VALUES (?, ?)",
+                (fields["projectId"], fields["title"]),
+            ).lastrowid
+        else:
+            connection.execute("UPDATE career_todos SET completed = ? WHERE id = ?", (fields["completed"], record_id))
+        row = connection.execute(
+            "SELECT id, project_id AS projectId, title, completed FROM career_todos WHERE id = ?", (record_id,),
+        ).fetchone()
+        return todo_data(row) if row else None
 
 
 def project_data(row) -> dict:

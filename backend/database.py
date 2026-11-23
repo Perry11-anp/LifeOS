@@ -263,6 +263,17 @@ MIGRATIONS = (
         "CREATE INDEX actions_by_hobby ON actions (hobby_id) WHERE hobby_id IS NOT NULL",
     ),
     ("ALTER TABLE annual_goals ADD COLUMN priority TEXT NOT NULL DEFAULT '' CHECK (length(priority) <= 50)",),
+    (
+        """
+        CREATE TABLE career_todos (
+            id INTEGER PRIMARY KEY,
+            project_id INTEGER NOT NULL REFERENCES career_projects(id),
+            title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+            completed INTEGER NOT NULL DEFAULT 0 CHECK (completed IN (0, 1))
+        )
+        """,
+        "CREATE INDEX career_todos_by_project ON career_todos (project_id, id)",
+    ),
 )
 
 ACTION_SELECT = """

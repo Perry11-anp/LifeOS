@@ -73,7 +73,12 @@ class CareerTests(unittest.TestCase):
         with self.assertRaises(ApiError):
             self.write("career-projects", {"name": "半成品", "actionDate": "2026-11-22"})
         self.assertEqual(self.read("career")["projects"], [])
-        self.write("career-projects", {"name": "手册", "nextStep": "排版", "actionDate": "2026-11-22"})
+        project = self.write("career-projects", {"name": "手册", "nextStep": "排版", "actionDate": "2026-11-22"})
+        todo = self.write("career-todos", {"projectId": project["id"], "title": "准备模板"})
+        self.write("career-todos", {"completed": True}, todo["id"])
+        self.assertEqual(self.read("career")["todos"], [{**todo, "completed": True}])
+        with self.assertRaises(RecordValidationError):
+            self.write("career-todos", {"projectId": project["id"] + 1, "title": "无效项目"})
         contact = self.write("career-contacts", {"name": "编辑", "nextDate": "2026-11-22"})
         self.write("career-communications", {
             "contactId": contact["id"], "actionId": contact["actionId"],

@@ -21,7 +21,7 @@ from .api_validation import (
     title,
 )
 from .database import add_action, get_action, list_actions, update_action
-from .career import career_snapshot, save_communication, save_contact, save_project
+from .career import career_snapshot, save_communication, save_contact, save_project, save_project_todo
 from .health import day_activities, health_snapshot, save_health_record, save_occurrence, save_schedule
 from .library import library_snapshot, save_library_record
 from .planning import planning_snapshot, practice_snapshot, save_record
@@ -64,6 +64,7 @@ REQUIRED_FIELDS = {
 }
 CAREER_WRITES = {
     "career-projects": save_project,
+    "career-todos": save_project_todo,
     "career-contacts": save_contact,
     "career-communications": save_communication,
 }

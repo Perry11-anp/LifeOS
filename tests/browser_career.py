@@ -38,6 +38,23 @@ class CareerBrowserTest(unittest.TestCase):
             expect(active).to_contain_text("可评审初稿")
             expect(active).to_contain_text(f"截止 {TODAY}")
 
+            todos = page.get_by_role("region", name="项目 To Do")
+            for title in ("拟定章节", "邀请评审"):
+                todos.get_by_label("To Do 名称").fill(title)
+                todos.get_by_role("button", name="添加 To Do").click()
+                expect(todos.get_by_role("checkbox", name=title)).to_be_visible()
+            progress = active.get_by_role("progressbar", name="交付研究报告的 To Do 进度")
+            expect(progress).to_have_attribute("max", "2")
+            expect(progress).to_have_attribute("value", "0")
+            todos.get_by_role("checkbox", name="拟定章节").click()
+            expect(progress).to_have_attribute("value", "1")
+            page.reload()
+            expect(todos.get_by_role("checkbox", name="拟定章节")).to_be_checked()
+            expect(todos.get_by_role("checkbox", name="邀请评审")).not_to_be_checked()
+            expect(progress).to_have_attribute("value", "1")
+            todos.get_by_role("checkbox", name="拟定章节").click()
+            expect(progress).to_have_attribute("value", "0")
+
             page.get_by_role("button", name="新建联系人").click()
             page.get_by_label("联系人姓名").fill("周宁")
             page.get_by_label("认识背景").fill("读书会认识")

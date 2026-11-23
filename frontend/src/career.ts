@@ -36,9 +36,25 @@ export interface Communication {
   actionId: number | null
 }
 
+export interface ProjectTodo {
+  id: number
+  projectId: number
+  title: string
+  completed: boolean
+}
+
+export function createProjectTodo(projectId: number, title: string) {
+  return saveRecord<ProjectTodo>('/api/career-todos', { projectId, title })
+}
+
+export function setProjectTodoCompleted(id: number, completed: boolean) {
+  return saveRecord<ProjectTodo>('/api/career-todos', { completed }, id)
+}
+
 interface CareerData {
   today: string
   projects: Project[]
+  todos: ProjectTodo[]
   contacts: Contact[]
   communications: Communication[]
 }

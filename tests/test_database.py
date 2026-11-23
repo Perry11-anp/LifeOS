@@ -26,7 +26,7 @@ class DatabaseTests(unittest.TestCase):
 
     def test_existing_annual_goal_gets_empty_priority_on_upgrade(self):
         data_dir = self.database_path.parent / "previous"
-        with patch("backend.database.MIGRATIONS", MIGRATIONS[:-1]):
+        with patch("backend.database.MIGRATIONS", MIGRATIONS[:7]):
             database = initialize_database(data_dir)
         with closing(connect(database)) as connection, connection:
             connection.execute("INSERT INTO annual_goals (year, title) VALUES (2026, 'Existing')")

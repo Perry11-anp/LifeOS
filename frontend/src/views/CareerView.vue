@@ -2,8 +2,10 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { updateAction } from '../api'
-import { projectStages, readCareer, saveCommunication, saveContact, saveProject } from '../career'
-import type { Communication, Contact, Project } from '../career'
+import {
+  createProjectTodo, projectStages, readCareer, saveCommunication, saveContact, saveProject, setProjectTodoCompleted,
+} from '../career'
+import type { Communication, Contact, Project, ProjectTodo } from '../career'
 
 const route = useRoute()
 const router = useRouter()
@@ -16,6 +18,23 @@ const projects = computed(() => projectStages.map((stage) => ({
   ...stage, projects: data.value?.projects.filter((project) => project.status === stage.id) ?? [],
 })))
 const selectedProject = computed(() => data.value?.projects.find((item) => String(item.id) === route.query.project))
+const todoTitle = ref('')
+const todosByProject = computed(() => {
+  const grouped = new Map<number, ProjectTodo[]>()
+  for (const todo of data.value?.todos ?? []) {
+    const items = grouped.get(todo.projectId) ?? []
+    items.push(todo)
+    grouped.set(todo.projectId, items)
+  }
+  return grouped
+})
+
+function projectProgress(projectId: number) {
+  const todos = todosByProject.value.get(projectId) ?? []
+  return { todos, completed: todos.filter((todo) => todo.completed).length }
+}
+
+const selectedProgress = computed(() => projectProgress(selectedProject.value?.id ?? 0))
 const selectedContact = computed(() => data.value?.contacts.find((item) => String(item.id) === route.query.contact))
 const communications = computed(() => data.value?.communications.filter(
   (item) => item.contactId === selectedContact.value?.id,
@@ -130,6 +149,22 @@ function submitCommunication() {
   })
 }
 
+function addTodo() {
+  const project = selectedProject.value
+  const title = todoTitle.value.trim()
+  if (!project || !title) return
+  void submit(async () => {
+    await createProjectTodo(project.id, title)
+    if (selectedProject.value?.id === project.id) todoTitle.value = ''
+  })
+}
+
+function toggleTodo(todo: ProjectTodo) {
+  void submit(async () => { await setProjectTodoCompleted(todo.id, !todo.completed) })
+}
+
+watch(() => selectedProject.value?.id, () => { todoTitle.value = '' })
+
 function toggleProjectAction(project: Project) {
   const actionId = project.actionId
   if (actionId) void submit(async () => { await updateAction(actionId, { completed: !project.actionCompleted }) })
@@ -183,6 +218,15 @@ onMounted(() => {
                 <span v-if="project.delivery">{{ project.delivery }}</span>
                 <time v-if="project.deadline" :datetime="project.deadline">截止 {{ project.deadline }}</time>
               </RouterLink>
+              <div v-if="projectProgress(project.id).todos.length" class="project-progress">
+                <progress
+                  :aria-label="project.name + '的 To Do 进度'"
+                  :value="projectProgress(project.id).completed"
+                  :max="projectProgress(project.id).todos.length"
+                ></progress>
+                {{ projectProgress(project.id).completed }} / {{ projectProgress(project.id).todos.length }} 项 To Do
+              </div>
+              <p v-else class="planning-meta">暂无 To Do</p>
             </li>
           </ul>
           <p v-else class="planning-empty">暂无项目</p>
@@ -207,6 +251,29 @@ onMounted(() => {
             {{ selectedProject.actionCompleted ? '恢复为待完成' : '完成这一步' }}
           </button>
         </div>
+        <section class="planning-subsection" aria-label="项目 To Do">
+          <h4>项目 To Do</h4>
+          <p>已完成 {{ selectedProgress.completed }} / {{ selectedProgress.todos.length }} 项</p>
+          <ul v-if="selectedProgress.todos.length">
+            <li v-for="todo in selectedProgress.todos" :key="todo.id">
+              <label>
+                <input
+                  type="checkbox"
+                  :checked="todo.completed"
+                  :disabled="saving"
+                  @click.prevent="toggleTodo(todo)"
+                />
+                {{ todo.title }}
+              </label>
+            </li>
+          </ul>
+          <form class="planning-form" @submit.prevent="addTodo">
+            <label>To Do 名称<input v-model="todoTitle" maxlength="200" :readonly="saving" required /></label>
+            <div class="planning-actions">
+              <button class="secondary-button" type="submit" :disabled="saving || !todoTitle.trim()">添加 To Do</button>
+            </div>
+          </form>
+        </section>
       </section>
 
       <form v-if="projectForm" class="planning-form planning-subsection" aria-label="项目资料" @submit.prevent="submitProject">
@@ -299,6 +366,19 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.project-progress {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.project-progress progress {
+  width: 100%;
+  accent-color: var(--green);
+}
+
 .career-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
 .career-column { border: 1px solid var(--line); border-radius: 10px; background: #f8faf7; padding: 12px; }
 .career-column ul { padding: 0; list-style: none; margin-top: 10px; display: grid; gap: 8px; }
