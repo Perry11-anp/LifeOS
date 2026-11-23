@@ -24,6 +24,17 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
             self.assertEqual(connection.execute("PRAGMA foreign_keys").fetchone()[0], 1)
 
+    def test_existing_annual_goal_gets_empty_priority_on_upgrade(self):
+        data_dir = self.database_path.parent / "previous"
+        with patch("backend.database.MIGRATIONS", MIGRATIONS[:-1]):
+            database = initialize_database(data_dir)
+        with closing(connect(database)) as connection, connection:
+            connection.execute("INSERT INTO annual_goals (year, title) VALUES (2026, 'Existing')")
+        initialize_database(data_dir)
+        with closing(connect(database)) as connection:
+            goal = connection.execute("SELECT title, priority FROM annual_goals").fetchone()
+            self.assertEqual(tuple(goal), ("Existing", ""))
+
     def test_upgrade_applies_next_migration_and_keeps_existing_actions(self):
         action = add_action(self.database_path, "取快递", self.day)
         next_migration = ("ALTER TABLE actions ADD COLUMN notes TEXT NOT NULL DEFAULT ''",)

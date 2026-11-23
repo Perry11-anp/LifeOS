@@ -184,6 +184,7 @@ function actionSaved(action: Action) {
       <template v-else>
         <dl class="planning-facts">
           <template v-if="selectedGoal.criteria"><dt>达成标准</dt><dd>{{ selectedGoal.criteria }}</dd></template>
+          <dt>优先级</dt><dd>{{ selectedGoal.priority || '未设置' }}</dd>
           <dt>年度成果</dt>
           <dd v-if="selectedGoal.target !== null">
             {{ selectedGoal.achieved }}/{{ selectedGoal.target }} {{ selectedGoal.unit }}

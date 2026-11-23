@@ -10,6 +10,7 @@ const draft = ref<Omit<AnnualGoal, 'id'>>({
   title: props.goal?.title ?? '',
   dreamId: props.goal?.dreamId ?? props.initialDreamId ?? null,
   criteria: props.goal?.criteria ?? '',
+  priority: props.goal?.priority ?? '',
   unit: props.goal?.unit ?? null,
   target: props.goal?.target ?? null,
   achieved: props.goal?.achieved ?? null,
@@ -56,6 +57,7 @@ async function submit() {
         <option v-for="dream in dreams" :key="dream.id" :value="dream.id">{{ dream.title }}</option>
       </select>
     </label>
+    <label>优先级<input v-model.trim="draft.priority" maxlength="50" :readonly="pending" /></label>
     <label class="planning-check"><input v-model="quantitative" type="checkbox" :disabled="pending" /> 数量型目标</label>
     <label class="planning-wide">达成标准<textarea v-model="draft.criteria" rows="2" maxlength="2000" :readonly="pending"></textarea></label>
     <template v-if="quantitative">

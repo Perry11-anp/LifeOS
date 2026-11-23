@@ -9,7 +9,7 @@ from .database import RecordValidationError, connect, read_actions, require_refe
 RECORD_COLUMNS = {
     "dreams": {"title": "title", "reason": "reason", "criteria": "criteria", "targetDate": "target_date"},
     "annual_goals": {
-        "year": "year", "dreamId": "dream_id", "title": "title", "criteria": "criteria",
+        "year": "year", "dreamId": "dream_id", "title": "title", "criteria": "criteria", "priority": "priority",
         "unit": "unit", "target": "target", "achieved": "achieved", "progress": "progress", "completed": "completed",
     },
     "month_goals": {
@@ -21,7 +21,7 @@ RECORD_COLUMNS = {
 RECORD_DEFAULTS = {
     "dreams": {"reason": "", "criteria": "", "targetDate": None},
     "annual_goals": {
-        "dreamId": None, "criteria": "", "unit": None, "target": None,
+        "dreamId": None, "criteria": "", "priority": "", "unit": None, "target": None,
         "achieved": None, "progress": "", "completed": False,
     },
     "month_goals": {"expected": "", "review": ""},

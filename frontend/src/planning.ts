@@ -16,6 +16,7 @@ export interface AnnualGoal {
   id: number
   year: number
   dreamId: number | null
+  priority: string
   title: string
   criteria: string
   unit: string | null

@@ -262,6 +262,7 @@ MIGRATIONS = (
         "CREATE INDEX actions_by_learning ON actions (learning_resource_id) WHERE learning_resource_id IS NOT NULL",
         "CREATE INDEX actions_by_hobby ON actions (hobby_id) WHERE hobby_id IS NOT NULL",
     ),
+    ("ALTER TABLE annual_goals ADD COLUMN priority TEXT NOT NULL DEFAULT '' CHECK (length(priority) <= 50)",),
 )
 
 ACTION_SELECT = """

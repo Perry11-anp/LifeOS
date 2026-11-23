@@ -40,6 +40,7 @@ RECORDS = {
         "dreamId": nullable(identifier),
         "title": partial(title, name="年度目标名称"),
         "criteria": partial(text, name="达成标准"),
+        "priority": partial(text, name="优先级", maximum=50, single_line=True),
         "unit": nullable(partial(text, name="成果单位", maximum=50, required=True, single_line=True)),
         "target": nullable(partial(quantity, positive=True)),
         "achieved": nullable(quantity),
