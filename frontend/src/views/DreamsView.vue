@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { readPlanning, saveDream } from '../planning'
+import { linkAnnualGoal, readPlanning, saveDream } from '../planning'
 import type { Dream, PlanningData } from '../planning'
 
 const route = useRoute()
@@ -17,7 +17,28 @@ const selected = computed(() => {
   const dreams = data.value?.dreams ?? []
   return dreams.find((dream) => dream.id === Number(route.query.dream)) ?? dreams[0]
 })
+const goalToLink = ref<number | null>(null)
+const availableGoals = computed(() => data.value?.annualChoices.filter((goal) => goal.dreamId === null) ?? [])
 const linkedGoals = computed(() => data.value?.dreamLinks.filter((goal) => goal.dreamId === selected.value?.id) ?? [])
+
+async function attachGoal() {
+  if (!data.value || !selected.value || goalToLink.value === null || saving.value) return
+  saving.value = true
+  saveError.value = ''
+  try {
+    const { id, dreamId, year, title } = await linkAnnualGoal(goalToLink.value, selected.value.id)
+    const choice = data.value.annualChoices.find((goal) => goal.id === id)
+    if (choice && dreamId !== null) {
+      choice.dreamId = dreamId
+      data.value.dreamLinks.push({ id, dreamId, year, title })
+    }
+    goalToLink.value = null
+  } catch (error) {
+    saveError.value = (error as Error).message
+  } finally {
+    saving.value = false
+  }
+}
 
 async function loadDreams() {
   loading.value = true
@@ -83,7 +104,7 @@ onMounted(loadDreams)
           <RouterLink
             :to="{ name: 'dreams', query: { dream: dream.id } }"
             :aria-current="dream.id === selected?.id ? 'true' : undefined"
-            @click="mode = 'view'"
+            @click="mode = 'view'; goalToLink = null; saveError = ''"
           >
             {{ dream.title }}
             <time v-if="dream.targetDate" class="planning-meta" :datetime="dream.targetDate">{{ dream.targetDate }}</time>
@@ -110,7 +131,7 @@ onMounted(loadDreams)
     <section v-else-if="selected" class="panel planning-panel" aria-label="理想详情">
       <div class="planning-header">
         <h2>{{ selected.title }}</h2>
-        <button type="button" class="secondary-button" @click="openForm(selected)">编辑理想</button>
+        <button type="button" class="secondary-button" :disabled="saving" @click="openForm(selected)">编辑理想</button>
       </div>
       <dl v-if="selected.reason || selected.criteria || selected.targetDate" class="planning-facts">
         <template v-if="selected.reason"><dt>为什么重要</dt><dd>{{ selected.reason }}</dd></template>
@@ -127,6 +148,21 @@ onMounted(loadDreams)
             </RouterLink>
           </li>
         </ul>
+        <form v-if="availableGoals.length" class="planning-form" @submit.prevent="attachGoal">
+          <label>
+            已有年度目标
+            <select v-model="goalToLink" :disabled="saving" required>
+              <option :value="null" disabled>选择尚未关联理想的目标</option>
+              <option v-for="goal in availableGoals" :key="goal.id" :value="goal.id">
+                {{ goal.year }} 年 · {{ goal.title }}
+              </option>
+            </select>
+          </label>
+          <div class="planning-actions">
+            <button type="submit" class="secondary-button" :disabled="saving || goalToLink === null">关联已有目标</button>
+          </div>
+        </form>
+        <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
         <RouterLink class="text-link" :to="{ name: 'annual-plan', query: { dream: selected.id, new: 'goal' } }">
           为此理想新建年度目标
         </RouterLink>

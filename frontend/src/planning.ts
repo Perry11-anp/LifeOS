@@ -42,6 +42,7 @@ export interface PlanningData {
   annualGoals: AnnualGoal[]
   monthGoals: MonthGoal[]
   actions: Action[]
+  annualChoices: Array<Pick<AnnualGoal, 'id' | 'year' | 'title' | 'dreamId'>>
   dreamLinks: Array<Pick<AnnualGoal, 'id' | 'year' | 'title'> & { dreamId: number }>
 }
 
@@ -92,6 +93,10 @@ export function saveDream(draft: Omit<Dream, 'id'>, id?: number) {
 
 export function saveAnnualGoal(draft: Omit<AnnualGoal, 'id'>, id?: number) {
   return saveRecord<AnnualGoal>('/api/annual-goals', draft, id)
+}
+
+export function linkAnnualGoal(id: number, dreamId: number) {
+  return saveRecord<AnnualGoal>('/api/annual-goals', { dreamId }, id)
 }
 
 export function saveMonthGoal(draft: Omit<MonthGoal, 'id'>, id?: number) {

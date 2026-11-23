@@ -93,9 +93,9 @@ def planning_snapshot(database_path: Path, today: date, year: int) -> dict:
         connection.execute("BEGIN")
         years = {row[0] for row in connection.execute("SELECT DISTINCT year FROM annual_goals")}
         dreams = connection.execute("SELECT * FROM dreams ORDER BY id").fetchall()
-        dream_links = connection.execute("""
+        annual_choices = connection.execute("""
             SELECT id, dream_id AS dreamId, year, title
-            FROM annual_goals WHERE dream_id IS NOT NULL ORDER BY year DESC, id
+            FROM annual_goals ORDER BY year DESC, id
         """).fetchall()
         annual_goals = connection.execute("SELECT * FROM annual_goals WHERE year = ? ORDER BY id", (year,)).fetchall()
         month_goals = connection.execute("""
@@ -108,7 +108,8 @@ def planning_snapshot(database_path: Path, today: date, year: int) -> dict:
             "year": year,
             "years": sorted(years | {today.year, year}, reverse=True),
             "dreams": [serialize_record("dreams", row) for row in dreams],
-            "dreamLinks": [dict(row) for row in dream_links],
+            "dreamLinks": [dict(row) for row in annual_choices if row["dreamId"] is not None],
+            "annualChoices": [dict(row) for row in annual_choices],
             "annualGoals": [serialize_record("annual_goals", row) for row in annual_goals],
             "monthGoals": [serialize_record("month_goals", row) for row in month_goals],
             "actions": read_actions(connection, "annual.year = ? AND a.is_scheduled = 1", (year,)),

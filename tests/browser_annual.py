@@ -14,6 +14,35 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 
 
 class AnnualPlanBrowserTest(unittest.TestCase):
+    def test_link_existing_goal_from_another_year_to_new_dream(self):
+        with TemporaryDirectory() as directory:
+            server = create_server(
+                "127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR,
+                today=lambda: date(2026, 11, 22),
+            )
+            with serving(server) as origin, isolated_browser() as browser:
+                page, _ = local_page(browser, origin)
+                page.goto(f"{origin}/#/annual-plan?year=2025")
+                page.get_by_role("button", name="新建年度目标", exact=True).click()
+                page.get_by_label("年度目标名称").fill("整理相册")
+                page.get_by_label("阶段成果").fill("已完成初选")
+                page.get_by_role("button", name="保存年度目标").click()
+                expect(page.get_by_role("heading", name="整理相册")).to_be_visible()
+                page.get_by_role("link", name="人生理想", exact=True).click()
+                page.get_by_role("button", name="新建理想", exact=True).click()
+                page.get_by_label("理想名称").fill("保留家庭记忆")
+                page.get_by_role("button", name="保存理想").click()
+                page.get_by_label("已有年度目标").select_option(label="2025 年 · 整理相册")
+                page.get_by_role("button", name="关联已有目标").click()
+                linked = page.get_by_role("region", name="理想详情").get_by_role("link", name="整理相册")
+                expect(linked).to_be_visible()
+                page.reload()
+                linked.click()
+                expect(page.get_by_role("heading", name="2025 年目标")).to_be_visible()
+                expect(page.get_by_text("已完成初选")).to_be_visible()
+                page.get_by_role("link", name="查看关联理想").click()
+                expect(page.get_by_role("heading", name="保留家庭记忆")).to_be_visible()
+
     def test_year_switch_and_month_review_preserve_qualitative_goal_and_action(self):
         with TemporaryDirectory() as directory:
             server = create_server(
