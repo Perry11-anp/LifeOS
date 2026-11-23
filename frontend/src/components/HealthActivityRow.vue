@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { activityLink, saveOccurrence } from '../health'
+import { activityLink, deleteOccurrence, saveOccurrence } from '../health'
 import type { HealthActivity } from '../health'
+import DeleteRecordButton from './DeleteRecordButton.vue'
 
 const props = defineProps<{ activity: HealthActivity; showLink?: boolean; selected?: boolean }>()
 const emit = defineEmits<{ updated: [activity: HealthActivity] }>()
@@ -35,6 +36,12 @@ async function submit() {
     saving.value = false
   }
 }
+
+async function removeActivity() {
+  const updated = await deleteOccurrence(props.activity, props.activity.minutes === null ? 'delete-occurrence' : 'delete-result')
+  editing.value = undefined
+  emit('updated', updated)
+}
 </script>
 
 <template>
@@ -53,6 +60,11 @@ async function submit() {
         <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
           {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
         </button>
+        <DeleteRecordButton
+          :label="activity.minutes === null ? '删除本次运动' : '删除运动结果'"
+          :details="activity.minutes === null ? '只移除这一天的安排。' : '本次运动会恢复为待完成。'"
+          :disabled="saving" :remove="removeActivity"
+        />
       </div>
     </div>
     <form v-if="editing" class="planning-form" @submit.prevent="submit">

@@ -38,6 +38,22 @@ a {
   color: inherit;
 }
 
+.danger-button {
+  padding: 8px 12px;
+  border: 1px solid #d9aaa1;
+  border-radius: 8px;
+  color: var(--error);
+  background: #fff5f2;
+}
+
+.danger-button:hover:enabled {
+  background: #fbe6e0;
+}
+
+.danger-button:disabled {
+  opacity: 0.6;
+}
+
 :focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 3px;

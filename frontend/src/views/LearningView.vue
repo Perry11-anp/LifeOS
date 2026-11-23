@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, useLibraryRecords } from '../library'
@@ -68,6 +69,16 @@ function moveResource(id: number) {
     await router.replace({ name: 'learning', query: { resource: id } })
   })
 }
+
+async function directionDeleted(id: number) {
+  if (direction.value?.id === id) await router.replace({ name: 'learning' })
+  await load()
+}
+
+async function resourceDeleted(id: number, directionId: number) {
+  if (resource.value?.id === id) await router.replace({ name: 'learning', query: { direction: directionId } })
+  await load()
+}
 </script>
 
 <template>
@@ -105,6 +116,11 @@ function moveResource(id: number) {
         <h2>{{ direction.name }}</h2>
         <div class="planning-actions">
           <button class="secondary-button" type="button" @click="openDirection(direction)">编辑方向</button>
+          <DeleteRecordButton
+            :key="direction.id" resource="learning-directions" :id="direction.id" label="删除学习方向" :name="direction.name" :disabled="saving"
+            details="此方向下的学习资料也会删除。已安排的学习行动会保留在首页的对应日期，归为临时事项。"
+            @deleted="directionDeleted(direction.id)"
+          />
           <button class="primary-button" type="button" @click="openResource()">添加资料</button>
         </div>
       </div>
@@ -145,7 +161,14 @@ function moveResource(id: number) {
       <article v-if="resource && !resourceForm" class="planning-subsection">
         <div class="planning-header">
           <h3>{{ resource.name }}</h3>
-          <button class="secondary-button" type="button" @click="openResource(resource)">编辑资料</button>
+          <div class="planning-actions">
+            <button class="secondary-button" type="button" @click="openResource(resource)">编辑资料</button>
+            <DeleteRecordButton
+              :key="resource.id" resource="learning-resources" :id="resource.id" label="删除学习资料" :name="resource.name" :disabled="saving"
+              details="已安排的学习行动会保留在首页的对应日期，归为临时事项。"
+              @deleted="resourceDeleted(resource.id, resource.directionId)"
+            />
+          </div>
         </div>
         <dl class="planning-facts">
           <dt>学习状态</dt><dd>{{ resourceStates[resource.status] }}</dd>

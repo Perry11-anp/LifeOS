@@ -6,11 +6,12 @@ import type { Action, PracticeResult } from '../api'
 import { actionDetailLink, patchPlannedAction } from '../planning'
 import PracticeResultForm from './PracticeResultForm.vue'
 import ActionSourceEditor from './ActionSourceEditor.vue'
+import DeleteRecordButton from './DeleteRecordButton.vue'
 
 const props = defineProps<{
   action: Action; hideSource?: boolean; showDate?: boolean; canEditSource?: boolean; canUnlink?: boolean
 }>()
-const emit = defineEmits<{ updated: [action: Action] }>()
+const emit = defineEmits<{ updated: [action: Action]; deleted: [id: number] }>()
 
 const editing = ref<'title' | 'date' | 'result' | 'source'>()
 const draft = ref('')
@@ -28,6 +29,16 @@ const completionLabel = computed(() => {
   const { title, kind, completed } = props.action
   if (!completed) return `为「${title}」标记完成`
   return kind === 'practice' ? `「${title}」已完成` : `将「${title}」恢复为待完成`
+})
+const deletionDetails = computed(() => {
+  switch (props.action.kind) {
+    case 'plan': return '该行动也会从关联月目标和年度看板移除。'
+    case 'practice': return '对应练习安排或练习结果也会移除。'
+    case 'project': return '若它是项目当前下一步，项目会保留下一步内容，并清除执行日期。'
+    case 'contact': return '已有沟通记录会保留，相关跟进事项会移除。'
+    case 'learning':
+    case 'hobby': return '该行动会同时从来源页和每日计划移除。'
+  }
 })
 
 async function startEdit() {
@@ -196,8 +207,43 @@ async function unlink() {
           type="button" class="secondary-button" :disabled="pending" @click="startSourceEdit"
         >设置关联</button>
         <button v-if="canUnlink" type="button" class="secondary-button" :disabled="pending" @click="unlink">解除事项关联</button>
+        <DeleteRecordButton
+          resource="actions"
+          :id="action.id"
+          label="删除事项"
+          :name="action.title"
+          :details="deletionDetails"
+          :disabled="pending"
+          @deleted="emit('deleted', action.id)"
+        />
       </div>
     </div>
     <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
   </li>
 </template>
+
+<style scoped>
+.action-row {
+  container-type: inline-size;
+}
+
+.action-controls:has(.record-delete :deep(.record-delete-confirmation)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.action-controls:has(.record-delete :deep(.record-delete-confirmation)) .action-buttons {
+  grid-column: 2;
+  justify-content: start;
+}
+
+@container (max-width: 520px) {
+  .action-controls {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .action-buttons {
+    grid-column: 2;
+    justify-content: start;
+  }
+}
+</style>

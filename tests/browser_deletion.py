@@ -1,0 +1,53 @@
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from playwright.sync_api import expect
+
+from backend.server import create_server
+from e2e_support import isolated_browser, local_page, serving
+
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+
+
+class PlanningDeletionBrowserTest(unittest.TestCase):
+    def test_cancel_then_delete_planning_records_and_reopen(self):
+        with TemporaryDirectory() as directory:
+            server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR, today=lambda: date(2026, 11, 22))
+            with serving(server) as origin, isolated_browser() as browser:
+                page, _ = local_page(browser, origin)
+
+                def create(resource, **data):
+                    response = page.request.post(f"{origin}/api/{resource}", data=data)
+                    self.assertTrue(response.ok, response.text())
+                    return response.json()["id"]
+
+                dream = create("dreams", title="巡演")
+                annual = create("annual-goals", title="练两首现场曲", year=2026, dreamId=dream)
+                month = create("month-goals", title="准备", month="2026-11", annualGoalId=annual)
+                action = create("actions", title="准备曲目", kind="plan", date="2026-11-22", monthGoalId=month)
+                page.goto(f"{origin}/#/dreams?dream={dream}")
+                page.get_by_role("button", name="删除理想").click()
+                page.get_by_role("button", name="取消删除").click()
+                expect(page.get_by_role("region", name="理想详情")).to_contain_text("巡演")
+                rejected = page.request.delete(f"{origin}/api/dreams/{dream}", headers={"Origin": "http://example.invalid"})
+                self.assertEqual(rejected.status, 403)
+                page.get_by_role("button", name="删除理想").click()
+                page.get_by_role("button", name="确认删除", exact=True).click()
+                expect(page.get_by_text("还没有理想。")).to_be_visible()
+
+                page.goto(f"{origin}/#/annual-plan?year=2026&month={month}")
+                expect(page.get_by_role("link", name="查看关联理想")).to_have_count(0)
+                page.get_by_role("button", name="删除月目标").click()
+                page.get_by_role("button", name="确认删除", exact=True).click()
+                expect(page.get_by_text("还没有月目标。")).to_be_visible()
+                remaining = page.request.get(f"{origin}/api/actions/{action}").json()
+                self.assertEqual(remaining["title"], "准备曲目")
+                self.assertNotIn("kind", remaining)
+                page.get_by_role("button", name="删除年度目标").click()
+                page.get_by_role("button", name="确认删除", exact=True).click()
+                expect(page.get_by_text("本年还没有年度目标。")).to_be_visible()
+                page.reload()
+                expect(page.get_by_text("本年还没有年度目标。")).to_be_visible()

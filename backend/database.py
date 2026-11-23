@@ -274,6 +274,12 @@ MIGRATIONS = (
         """,
         "CREATE INDEX career_todos_by_project ON career_todos (project_id, id)",
     ),
+    (
+        """
+        ALTER TABLE health_occurrences ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0
+        CHECK (cancelled IN (0, 1) AND (cancelled = 0 OR performed_on IS NULL))
+        """,
+    ),
 )
 
 ACTION_SELECT = """

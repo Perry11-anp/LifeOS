@@ -41,6 +41,10 @@ COMMUNICATION_FIELDS = {
     "actionId": identifier,
 }
 TODO_FIELDS = {"projectId": identifier, "title": title}
+CAREER_TABLES = {
+    "career-projects": "career_projects", "career-contacts": "career_contacts",
+    "career-communications": "career_communications", "career-todos": "career_todos",
+}
 PROJECT_SELECT = """
     SELECT p.id, p.name, p.status, p.delivery, p.deadline, coalesce(a.title, p.next_step) AS nextStep,
         a.id AS actionId, a.scheduled_date AS actionDate, coalesce(a.completed, 0) AS actionCompleted
@@ -75,6 +79,19 @@ def career_snapshot(path: Path, today: date) -> dict:
 
 def todo_data(row) -> dict:
     return {**dict(row), "completed": bool(row["completed"])}
+
+
+def delete_career_record(path: Path, resource: str, record_id: int) -> bool:
+    table = CAREER_TABLES[resource]
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if table == "career_projects":
+            connection.execute("UPDATE actions SET kind = 'temporary', project_id = NULL WHERE project_id = ?", (record_id,))
+            connection.execute("DELETE FROM career_todos WHERE project_id = ?", (record_id,))
+        elif table == "career_contacts":
+            connection.execute("DELETE FROM career_communications WHERE contact_id = ?", (record_id,))
+            connection.execute("UPDATE actions SET kind = 'temporary', contact_id = NULL WHERE contact_id = ?", (record_id,))
+        return connection.execute(f"DELETE FROM {table} WHERE id = ?", (record_id,)).rowcount > 0
 
 
 def save_project_todo(path: Path, payload: dict, record_id: int | None) -> dict | None:

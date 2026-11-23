@@ -69,6 +69,34 @@ def save_record(database_path: Path, table: str, changes: dict, record_id=None):
         return serialize_record(table, connection.execute(f"SELECT * FROM {table} WHERE id = ?", (record_id,)).fetchone())
 
 
+def delete_planning_record(database_path: Path, resource: str, record_id: int) -> bool:
+    statements = {
+        "dreams": ("UPDATE annual_goals SET dream_id = NULL WHERE dream_id = ?",),
+        "annual-goals": (
+            "UPDATE moments SET annual_goal_id = NULL WHERE annual_goal_id = ?",
+            """UPDATE actions SET month_goal_id = NULL, kind = CASE WHEN kind = 'plan' THEN 'temporary' ELSE kind END
+               WHERE month_goal_id IN (SELECT id FROM month_goals WHERE annual_goal_id = ?)""",
+            "DELETE FROM month_goals WHERE annual_goal_id = ?",
+        ),
+        "month-goals": (
+            """UPDATE actions SET month_goal_id = NULL, kind = CASE WHEN kind = 'plan' THEN 'temporary' ELSE kind END
+               WHERE month_goal_id = ?""",
+        ),
+        "skills": ("DELETE FROM actions WHERE skill_id = ?",),
+        "actions": (
+            """UPDATE career_projects SET next_step = (SELECT title FROM actions WHERE id = next_action_id),
+               next_action_id = NULL WHERE next_action_id = ?""",
+            "UPDATE career_communications SET action_id = NULL WHERE action_id = ?",
+        ),
+    }
+    table = resource.replace("-", "_")
+    with closing(connect(database_path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        for statement in statements[resource]:
+            connection.execute(statement, (record_id,))
+        return connection.execute(f"DELETE FROM {table} WHERE id = ?", (record_id,)).rowcount == 1
+
+
 def validate_annual_goal(connection: sqlite3.Connection, values: dict, changes: dict, old):
     require_reference(connection, "dreams", values["dreamId"], "找不到关联的人生理想。")
     if old is not None and values["year"] != old["year"]:

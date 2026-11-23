@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import { encodeImage, moveHobbyEntry, readHobbies, saveCollection, saveHobbyEntry, useLibraryRecords } from '../library'
@@ -74,6 +75,24 @@ function moveEntry(id: number) {
   if (!hobbyId) return
   void submit(async () => { await moveHobbyEntry(id, hobbyId) })
 }
+
+async function hobbyDeleted(id: number) {
+  if (hobby.value?.id === id) await router.replace({ name: 'hobbies' })
+  await load()
+}
+
+function entryDeleted(id: number) {
+  if (entryForm.value?.id === id) entryForm.value = undefined
+  void load()
+}
+
+function pictureDeleted(id: number) {
+  if (entryForm.value?.attachmentId === id) {
+    entryForm.value.attachmentId = null
+    entryForm.value.removeImage = false
+  }
+  void load()
+}
 </script>
 
 <template>
@@ -111,6 +130,11 @@ function moveEntry(id: number) {
         <h2>{{ hobby.name }}</h2>
         <div class="planning-actions">
           <button class="secondary-button" type="button" @click="openHobby(hobby)">编辑爱好</button>
+          <DeleteRecordButton
+            :key="hobby.id" resource="hobbies" :id="hobby.id" label="删除爱好" :name="hobby.name" :disabled="saving"
+            details="此爱好下的活动、作品和图片也会删除。已安排的行动会保留在首页的对应日期，归为临时事项。"
+            @deleted="hobbyDeleted(hobby.id)"
+          />
           <button class="primary-button" type="button" @click="openEntry()">添加活动或作品</button>
         </div>
       </div>
@@ -150,7 +174,13 @@ function moveEntry(id: number) {
           <article v-for="entry in entries.filter((item) => item.kind === column.kind)" :key="entry.id" class="planning-subsection">
             <div class="planning-header">
               <h4>{{ entry.name }}</h4>
-              <button class="secondary-button" type="button" @click="openEntry(entry)">编辑记录</button>
+              <div class="planning-actions">
+                <button class="secondary-button" type="button" @click="openEntry(entry)">编辑记录</button>
+                <DeleteRecordButton
+                  resource="hobby-entries" :id="entry.id" label="删除爱好记录" :name="entry.name" :disabled="saving"
+                  :details="entry.attachmentId ? '随记录一起删除作品图片。' : undefined" @deleted="entryDeleted(entry.id)"
+                />
+              </div>
             </div>
             <p class="planning-meta">
               {{ entry.kind === 'work' ? '作品' : '活动' }} · <time :datetime="entry.date">{{ entry.date }}</time>
@@ -160,6 +190,10 @@ function moveEntry(id: number) {
             <a v-if="entry.attachmentId" class="work-image" :href="`/api/attachments/${entry.attachmentId}`" target="_blank" rel="noopener">
               <img :src="`/api/attachments/${entry.attachmentId}`" :alt="entry.name" loading="lazy" />
             </a>
+            <DeleteRecordButton
+              v-if="entry.attachmentId" :key="entry.attachmentId" resource="attachments" :id="entry.attachmentId" label="删除作品图片" :disabled="saving"
+              details="随图片关联的活动或作品记录仍可查看。" @deleted="pictureDeleted(entry.attachmentId)"
+            />
           </article>
         </section>
       </div>

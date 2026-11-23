@@ -154,7 +154,7 @@ def save_cash_flow(path: Path, payload: dict) -> dict:
 
 
 def review_operation(value: object) -> str:
-    if value in ("carry", "draft", "confirm"):
+    if value in ("carry", "draft", "confirm", "delete-draft", "delete-confirmed"):
         return value
     raise invalid("盘点操作无效。")
 
@@ -177,6 +177,12 @@ def save_review(path: Path, payload: dict) -> dict:
     month, operation, changes = fields["month"], fields["operation"], fields.get("balances", {})
     with closing(connect(path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
+        if operation in ("delete-draft", "delete-confirmed"):
+            if changes:
+                raise invalid("请单独提交删除操作。")
+            stage = operation.removeprefix("delete-")
+            connection.execute("DELETE FROM wealth_reviews WHERE month = ? AND stage = ?", (month, stage))
+            return {"month": month, "stage": stage, "balances": None}
         known = {row[0] for row in connection.execute("SELECT id FROM wealth_items")}
         if changes.keys() - known:
             raise invalid("找不到盘点项目。")
@@ -228,11 +234,15 @@ def save_item(path: Path, payload: dict, item_id: int | None) -> dict | None:
         connection.execute("BEGIN IMMEDIATE")
         try:
             if item_id is None:
-                if connection.execute("SELECT count(*) FROM wealth_items").fetchone()[0] >= 1000:
+                occupied = {row[0] for row in connection.execute("SELECT id FROM wealth_items")}
+                if len(occupied) >= 1000:
                     raise invalid("已达到 1,000 个资产负债项目的上限。")
-                item_id = connection.execute(
-                    "INSERT INTO wealth_items (name, kind) VALUES (?, ?)", (fields["name"], fields["kind"]),
-                ).lastrowid
+                item_id = max(occupied, default=0) + 1
+                if item_id > 1000:
+                    item_id = next(candidate for candidate in range(1, 1001) if candidate not in occupied)
+                connection.execute(
+                    "INSERT INTO wealth_items (id, name, kind) VALUES (?, ?, ?)", (item_id, fields["name"], fields["kind"]),
+                )
             else:
                 connection.execute("UPDATE wealth_items SET name = ? WHERE id = ?", (fields["name"], item_id))
         except sqlite3.IntegrityError as error:
@@ -241,3 +251,23 @@ def save_item(path: Path, payload: dict, item_id: int | None) -> dict | None:
             raise
         row = connection.execute("SELECT id, name, kind FROM wealth_items WHERE id = ?", (item_id,)).fetchone()
         return dict(row) if row else None
+
+
+def delete_wealth_record(path: Path, resource: str, record_id: int) -> bool:
+    if resource != "wealth-items":
+        return False
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        affected = connection.execute("""
+            SELECT month FROM wealth_balances WHERE item_id = ? AND stage = 'confirmed'
+        """, (record_id,)).fetchall()
+        connection.execute("DELETE FROM wealth_balances WHERE item_id = ?", (record_id,))
+        connection.executemany("""
+            DELETE FROM wealth_reviews
+            WHERE month = ? AND stage = 'confirmed'
+                AND NOT EXISTS (
+                    SELECT 1 FROM wealth_balances
+                    WHERE wealth_balances.month = wealth_reviews.month AND wealth_balances.stage = 'confirmed'
+                )
+        """, affected)
+        return connection.execute("DELETE FROM wealth_items WHERE id = ?", (record_id,)).rowcount != 0

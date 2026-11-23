@@ -5,6 +5,7 @@ import type { Action } from '../api'
 import { actionDetailLink, readPlanning } from '../planning'
 import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import AnnualGoalBoard from '../components/planning/AnnualGoalBoard.vue'
 import AnnualGoalForm from '../components/planning/AnnualGoalForm.vue'
 import AnnualMomentLinks from '../components/planning/AnnualMomentLinks.vue'
@@ -138,6 +139,18 @@ function practiceLinkChanged(action: Action) {
     data.value.actions.push(action)
   }
 }
+
+async function planDeleted(level: 'year' | 'month') {
+  await router.replace({
+    name: 'annual-plan',
+    query: { year: data.value?.year, goal: level === 'month' ? selectedGoal.value?.id : undefined },
+  })
+  await loadPlan()
+}
+
+function actionDeleted(id: number) {
+  if (data.value) data.value.actions = data.value.actions.filter((action) => action.id !== id)
+}
 </script>
 
 <template>
@@ -184,7 +197,12 @@ function practiceLinkChanged(action: Action) {
     <section v-else-if="selectedGoal" class="panel planning-panel" aria-label="年度目标详情">
       <div class="planning-header">
         <h2>{{ selectedGoal.title }}</h2>
-        <button v-if="annualForm !== 'edit'" type="button" class="secondary-button" @click="annualForm = 'edit'">编辑年度目标</button>
+        <div v-if="annualForm !== 'edit'" class="planning-actions">
+          <button type="button" class="secondary-button" @click="annualForm = 'edit'">编辑年度目标</button>
+          <DeleteRecordButton :key="selectedGoal.id" resource="annual-goals" :id="selectedGoal.id" label="删除年度目标"
+            :name="selectedGoal.title" details="下属月目标会一并删除。每日事项、练习和重要时刻会保留，并解除相关关联。"
+            @deleted="planDeleted('year')" />
+        </div>
       </div>
       <AnnualGoalForm
         v-if="annualForm === 'edit'"
@@ -247,7 +265,11 @@ function practiceLinkChanged(action: Action) {
           <article v-else-if="selectedMonth" class="planning-month" aria-label="月计划详情">
             <div class="planning-header">
               <h4>{{ selectedMonth.title }}</h4>
-              <button type="button" class="secondary-button" @click="monthForm = 'edit'">编辑月目标</button>
+              <div class="planning-actions">
+                <button type="button" class="secondary-button" @click="monthForm = 'edit'">编辑月目标</button>
+                <DeleteRecordButton :key="selectedMonth.id" resource="month-goals" :id="selectedMonth.id" label="删除月目标"
+                  :name="selectedMonth.title" details="每日事项和练习会保留，并解除与此月目标的关联。" @deleted="planDeleted('month')" />
+              </div>
             </div>
             <dl v-if="selectedMonth.expected || selectedMonth.review" class="planning-facts">
               <template v-if="selectedMonth.expected"><dt>预期成果</dt><dd>{{ selectedMonth.expected }}</dd></template>
@@ -293,6 +315,9 @@ function practiceLinkChanged(action: Action) {
                   <ActionLinkPicker v-if="action.kind === 'plan' && actionForm !== action.id"
                     :source="{ kind: 'plan', sourceId: selectedMonth.id }" :linked-action-id="action.id" :allow-link="false"
                     @updated="loadPlan" />
+                  <DeleteRecordButton v-if="action.kind === 'plan' && actionForm !== action.id" resource="actions"
+                    :id="action.id" label="删除行动" :name="action.title" details="此事项也会从首页对应日期移除。"
+                    @deleted="actionDeleted(action.id)" />
                   <PlanActionForm
                     v-if="actionForm === action.id"
                     :key="action.id"

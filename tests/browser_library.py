@@ -1,3 +1,4 @@
+from base64 import b64encode
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -20,6 +21,54 @@ def navigate(page, label):
 class LibraryBrowserTest(unittest.TestCase):
     def profile(self, path):
         return create_server("127.0.0.1", 0, data_dir=path, static_dir=STATIC, today=lambda: TODAY)
+
+    def test_library_and_moments_deletions_preserve_independent_records(self):
+        with TemporaryDirectory() as directory, serving(self.profile(Path(directory))) as origin, isolated_browser() as browser:
+            page, _ = local_page(browser, origin)
+
+            def create(endpoint, values):
+                response = page.request.post(f"{origin}/api/{endpoint}", data=values)
+                self.assertTrue(response.ok, response.text())
+                return response.json()["id"]
+
+            def confirm(label):
+                page.get_by_role("button", name=label, exact=True).click()
+                page.get_by_role("button", name="确认删除").click()
+
+            direction = create("learning-directions", {"name": "色彩学"})
+            resource = create("learning-resources", {"directionId": direction, "name": "色彩辞典", "kind": "book", "status": "active"})
+            hobby = create("hobbies", {"name": "绘画"})
+            moment = create("moments", {"title": "第一次参展", "year": TODAY.year})
+            page.goto(origin)
+            picture = page.get_by_role("heading", name="今日计划").screenshot()
+            create("hobby-entries", {
+                "hobbyId": hobby, "name": "窗边", "kind": "work", "date": TODAY.isoformat(),
+                "image": {"name": "作品.png", "data": b64encode(picture).decode("ascii")},
+            })
+
+            page.goto(f"{origin}/#/learning?resource={resource}")
+            confirm("删除学习资料")
+            expect(page.get_by_role("heading", name="色彩学", exact=True)).to_be_visible()
+            expect(page.get_by_role("link", name="色彩辞典")).to_have_count(0)
+            confirm("删除学习方向")
+            expect(page.get_by_role("link", name="色彩学", exact=True)).to_have_count(0)
+
+            page.goto(f"{origin}/#/hobbies?hobby={hobby}")
+            expect(page.get_by_role("img", name="窗边")).to_be_visible()
+            confirm("删除作品图片")
+            expect(page.get_by_role("img", name="窗边")).to_have_count(0)
+            expect(page.get_by_role("heading", name="窗边", exact=True)).to_be_visible()
+            confirm("删除爱好记录")
+            expect(page.get_by_role("heading", name="窗边", exact=True)).to_have_count(0)
+            confirm("删除爱好")
+            expect(page.get_by_role("link", name="绘画", exact=True)).to_have_count(0)
+
+            page.goto(f"{origin}/#/moments?moment={moment}")
+            expect(page.get_by_role("heading", name="第一次参展", exact=True)).to_be_visible()
+            confirm("删除重要时刻")
+            expect(page.get_by_role("heading", name="第一次参展", exact=True)).to_have_count(0)
+            page.reload()
+            expect(page.get_by_text("暂无重要时刻。", exact=True)).to_be_visible()
 
     def test_resources_and_hobby_entries_can_change_parent_from_either_form(self):
         with TemporaryDirectory() as directory, serving(self.profile(Path(directory))) as origin, isolated_browser() as browser:

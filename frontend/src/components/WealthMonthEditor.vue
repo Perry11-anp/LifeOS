@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import DeleteRecordButton from './DeleteRecordButton.vue'
 import {
-  createWealthItem, money, moneyInput, monthLabel, parseAmount, renameWealthItem, saveCashFlow, saveReview,
+  createWealthItem, deleteWealthReview, money, moneyInput, monthLabel, parseAmount, renameWealthItem, saveCashFlow, saveReview,
 } from '../wealth'
 import type { CashFlow, ReviewOperation, WealthItem, WealthMonth } from '../wealth'
 
@@ -86,6 +87,22 @@ function saveItem() {
     clearItemForm()
   }, item ? '项目名称已更新。' : '盘点项目已添加。')
 }
+
+function cashFlowDeleted() {
+  cashDraft.value = {}
+  void props.refresh()
+}
+
+function reviewDeleted() {
+  balanceDraft.value = {}
+  void props.refresh()
+}
+
+function itemDeleted(id: number) {
+  delete balanceDraft.value[id]
+  if (editingItem.value?.id === id) clearItemForm()
+  void props.refresh()
+}
 </script>
 
 <template>
@@ -105,8 +122,14 @@ function saveItem() {
             @input="cashDraft[field] = ($event.target as HTMLInputElement).value"
           />
         </label>
-        <div class="planning-wide">
+        <div class="planning-actions planning-wide">
           <button type="submit" class="primary-button" :disabled="busy || !Object.keys(cashDraft).length">保存收支</button>
+          <DeleteRecordButton
+            v-if="record.income !== null || record.expenses !== null" label="删除本月收支"
+            details="本月已录入的收入和支出都会清除。"
+            :disabled="busy" :remove="() => saveCashFlow(record.month, { income: null, expenses: null })"
+            @deleted="cashFlowDeleted"
+          />
         </div>
       </form>
     </section>
@@ -130,6 +153,18 @@ function saveItem() {
       </div>
       <p v-if="!items.length" class="planning-empty">添加资产或负债项目后，就可以填写月末余额。</p>
 
+      <div v-if="record.draft || record.confirmed" class="planning-actions">
+        <DeleteRecordButton
+          v-if="record.draft" label="删除盘点草稿" :disabled="busy"
+          :remove="() => deleteWealthReview(record.month, 'draft')" @deleted="reviewDeleted"
+        />
+        <DeleteRecordButton
+          v-if="record.confirmed" label="删除已确认盘点" :disabled="busy"
+          details="本月已确认的余额会从净资产和年度汇总中移除。"
+          :remove="() => deleteWealthReview(record.month, 'confirmed')" @deleted="reviewDeleted"
+        />
+      </div>
+
       <form v-if="items.length" class="balance-form" @submit.prevent="saveBalances('confirm')">
         <fieldset v-for="section in sections" :key="section.name" class="planning-form" :disabled="busy">
           <legend>{{ section.name }}</legend>
@@ -145,6 +180,11 @@ function saveItem() {
                 type="button" class="secondary-button" :aria-label="`更正${item.name}名称`"
                 @click="startRename(item)"
               >更名</button>
+              <DeleteRecordButton
+                resource="wealth-items" :id="item.id" label="删除项目" :name="item.name"
+                details="会清除此项目在所有月份的余额，并重新计算受影响的净资产。"
+                :disabled="busy" @deleted="itemDeleted(item.id)"
+              />
             </div>
           </div>
         </fieldset>
@@ -188,7 +228,7 @@ function saveItem() {
 }
 
 .balance-form legend { padding: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
-.balance-entry .planning-actions { flex-wrap: nowrap; margin-top: 5px; }
+.balance-entry .planning-actions { margin-top: 5px; }
 .project-form { border-top: 1px solid var(--line); padding-top: 15px; }
 .wealth-feedback { margin-top: 12px; }
 </style>

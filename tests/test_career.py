@@ -5,6 +5,7 @@ import unittest
 
 from backend.api_validation import ApiError
 from backend.backup import export_backup, replace_records, verified_backup
+from backend.career import delete_career_record
 from backend.database import RecordValidationError, initialize_database
 from backend.plan_api import read_resource, write_resource
 
@@ -95,3 +96,21 @@ class CareerTests(unittest.TestCase):
         with verified_backup(archive) as (source, _):
             replace_records(self.path, source)
         self.assertEqual((self.read("career"), self.read("actions")), expected)
+
+    def test_removing_career_records_keeps_daily_actions_as_temporary(self):
+        project = self.write("career-projects", {"name": "手册", "nextStep": "排版", "actionDate": self.today.isoformat()})
+        self.write("career-todos", {"projectId": project["id"], "title": "准备模板"})
+        contact = self.write("career-contacts", {"name": "编辑", "nextDate": self.today.isoformat()})
+        self.write("career-communications", {
+            "contactId": contact["id"], "actionId": contact["actionId"], "notes": "核对目录", "date": self.today.isoformat(),
+        })
+
+        self.assertTrue(delete_career_record(self.path, "career-projects", project["id"]))
+        self.assertTrue(delete_career_record(self.path, "career-contacts", contact["id"]))
+        self.assertFalse(delete_career_record(self.path, "career-contacts", contact["id"]))
+        for collection in ("projects", "todos", "contacts", "communications"):
+            self.assertEqual(self.read("career")[collection], [])
+        for owner, completed in ((project, False), (contact, True)):
+            action = self.read(f"actions/{owner['actionId']}")
+            self.assertNotIn("kind", action)
+            self.assertEqual(action["completed"], completed)

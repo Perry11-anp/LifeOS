@@ -102,6 +102,14 @@ export function saveReview(month: string, operation: ReviewOperation, balances: 
   return saveWealth('wealth-review', { month, operation, balances })
 }
 
+export function deleteWealthReview(month: string, stage: 'draft' | 'confirmed') {
+  return request('/api/wealth-review', '删除失败，请重试。', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ month, operation: `delete-${stage}` }),
+  }, true)
+}
+
 export function createWealthItem(name: string, kind: WealthItem['kind']) {
   return saveWealth<WealthItem>('wealth-items', { name, kind }, 'POST')
 }

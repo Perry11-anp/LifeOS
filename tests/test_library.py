@@ -6,6 +6,7 @@ import unittest
 
 from backend.api_validation import ApiError
 from backend.database import connect, initialize_database
+from backend.library import delete_library_record, read_attachment
 from backend.plan_api import read_resource, write_resource
 
 
@@ -72,3 +73,31 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(self.read("hobbies")["entries"], [record])
         with closing(connect(self.path)) as connection:
             self.assertEqual(connection.execute("SELECT count(*) FROM attachments").fetchone()[0], 0)
+
+    def test_removing_sources_unlinks_actions_and_cleans_owned_attachments(self):
+        direction = self.write("learning-directions", {"name": "写作"})
+        resource = self.write("learning-resources", {
+            "directionId": direction["id"], "name": "写作课", "status": "active", "kind": "course",
+        })
+        hobby = self.write("hobbies", {"name": "绘画"})
+        image = {"name": "作品.png", "data": "iVBORw0KGgo="}
+        work = {"hobbyId": hobby["id"], "kind": "work", "date": self.today.isoformat(), "image": image}
+        first, second, third = [self.write("hobby-entries", {**work, "name": name}) for name in ("素描", "水彩", "速写")]
+        for kind, field, owner in (("learning", "resourceId", resource), ("hobby", "hobbyId", hobby)):
+            self.write("actions", {"kind": kind, field: owner["id"], "title": kind, "date": self.today.isoformat()})
+
+        self.assertTrue(delete_library_record(self.path, "attachments", first["attachmentId"]))
+        self.assertIsNone(read_attachment(self.path, first["attachmentId"]))
+        self.assertIn({**first, "attachmentId": None}, self.read("hobbies")["entries"])
+        self.assertTrue(delete_library_record(self.path, "hobby-entries", second["id"]))
+        self.assertIsNone(read_attachment(self.path, second["attachmentId"]))
+        self.assertTrue(delete_library_record(self.path, "hobbies", hobby["id"]))
+        self.assertIsNone(read_attachment(self.path, third["attachmentId"]))
+        self.assertEqual(self.read("hobbies")["entries"], [])
+        self.assertTrue(delete_library_record(self.path, "learning-directions", direction["id"]))
+        self.assertEqual(self.read("learning")["resources"], [])
+        self.assertEqual([action["title"] for action in self.read("actions")["actions"]], ["learning", "hobby"])
+        self.assertTrue(all("kind" not in action for action in self.read("actions")["actions"]))
+        with closing(connect(self.path)) as connection:
+            self.assertEqual(connection.execute("SELECT count(*) FROM attachments").fetchone()[0], 0)
+            self.assertEqual(connection.execute("PRAGMA foreign_key_check").fetchall(), [])

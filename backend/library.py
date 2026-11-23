@@ -191,3 +191,37 @@ def read_attachment(path: Path, attachment_id: int):
             SELECT media_type, content FROM attachments AS a JOIN hobby_entries AS h ON h.attachment_id = a.id
             WHERE a.id = ?
         """, (attachment_id,)).fetchone()
+
+
+def delete_library_record(path: Path, resource: str, record_id: int) -> bool:
+    table = resource.replace("-", "_")
+    if table not in (*COLUMNS, "attachments"):
+        return False
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if table == "learning_directions":
+            connection.execute("""
+                UPDATE actions SET kind = 'temporary', learning_resource_id = NULL
+                WHERE learning_resource_id IN (SELECT id FROM learning_resources WHERE direction_id = ?)
+            """, (record_id,))
+            connection.execute("DELETE FROM learning_resources WHERE direction_id = ?", (record_id,))
+        elif table == "learning_resources":
+            connection.execute("""
+                UPDATE actions SET kind = 'temporary', learning_resource_id = NULL WHERE learning_resource_id = ?
+            """, (record_id,))
+        elif table == "hobbies":
+            connection.execute("UPDATE actions SET kind = 'temporary', hobby_id = NULL WHERE hobby_id = ?", (record_id,))
+            delete_hobby_entries(connection, "hobby_id", record_id)
+        elif table == "hobby_entries":
+            return delete_hobby_entries(connection, "id", record_id)
+        elif table == "attachments":
+            connection.execute("UPDATE hobby_entries SET attachment_id = NULL WHERE attachment_id = ?", (record_id,))
+        return connection.execute(f"DELETE FROM {table} WHERE id = ?", (record_id,)).rowcount > 0
+
+
+def delete_hobby_entries(connection, column: str, record_id: int) -> bool:
+    entries = connection.execute(
+        f"DELETE FROM hobby_entries WHERE {column} = ? RETURNING attachment_id", (record_id,),
+    ).fetchall()
+    connection.executemany("DELETE FROM attachments WHERE id = ?", (tuple(row) for row in entries if row[0] is not None))
+    return bool(entries)

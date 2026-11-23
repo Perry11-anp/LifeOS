@@ -8,6 +8,7 @@ from backend.api_validation import ApiError
 from backend.backup import export_backup, replace_records, verified_backup
 from backend.database import connect, initialize_database
 from backend.plan_api import read_resource, write_resource
+from backend.wealth import delete_wealth_record
 
 
 class WealthTests(unittest.TestCase):
@@ -154,3 +155,38 @@ class WealthTests(unittest.TestCase):
         self.assertEqual(self.read("wealth"), expected)
         self.review("2026-12", "confirm")
         self.assertEqual(self.read("wealth")["yearEnd"], -50001)
+
+    def test_deleting_reviews_cash_flow_and_items_keeps_independent_balances(self):
+        asset, debt = self.add_items()
+        self.cash_flow("2026-11", income=100, expenses=50)
+        self.cash_flow("2026-12", income=90, expenses=10)
+        self.review("2026-11", "confirm", {asset: 500, debt: 100})
+        self.review("2026-12", "confirm", {debt: 0})
+        self.review("2026-11", "draft", {asset: 400})
+
+        self.review("2026-11", "delete-draft")
+        november = self.read("wealth")["months"][10]
+        self.assertIsNone(november["draft"])
+        self.assertEqual(november["confirmed"]["netWorth"], 400)
+
+        self.assertTrue(delete_wealth_record(self.database, "wealth-items", int(debt)))
+        self.assertFalse(delete_wealth_record(self.database, "wealth-items", int(debt)))
+        self.assertEqual(self.read("wealth-summary"), {"month": "2026-11", "netWorth": 500})
+        self.assertIsNone(self.read("wealth")["months"][11]["confirmed"])
+        self.review("2026-11", "draft", {asset: 300})
+        self.review("2026-11", "delete-confirmed")
+        self.cash_flow("2026-11", income=None, expenses=None)
+        annual = self.read("wealth")
+        november, december = annual["months"][10:]
+        self.assertEqual(november["draft"], {int(asset): 300})
+        self.assertIsNone(november["confirmed"])
+        self.assertIsNone(november["income"])
+        self.assertIsNone(november["expenses"])
+        self.assertEqual(december["surplus"], 80)
+        self.assertEqual(self.read("actions")["wealthReview"], {"month": "2026-11", "completed": False})
+
+    def test_new_wealth_item_reuses_vacancy_at_id_limit(self):
+        with closing(connect(self.database)) as connection, connection:
+            connection.execute("INSERT INTO wealth_items (id, name, kind) VALUES (1000, '旧项目', 'asset')")
+        inserted = self.write("wealth-items", {"name": "新项目", "kind": "asset"}, "POST")
+        self.assertEqual(inserted["id"], 1)

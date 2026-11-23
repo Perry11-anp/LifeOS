@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Action, PracticeResult } from '../api'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import PracticeResultFields from '../components/PracticeResultFields.vue'
 import PracticeResultForm from '../components/PracticeResultForm.vue'
 import { practiceResultDraft, practiceResultFrom } from '../components/practice-form'
@@ -148,6 +149,18 @@ function replaceSkill(skill: Skill) {
   else skills[index] = skill
 }
 
+async function removeSkill(id: number) {
+  if (!data.value) return
+  const removedActions = new Set(data.value.actions.filter((action) => action.skillId === id).map((action) => action.id))
+  data.value.skills = data.value.skills.filter((skill) => skill.id !== id)
+  data.value.actions = data.value.actions.filter((action) => action.skillId !== id)
+  if (removedActions.has(resultActionId.value ?? 0)) resultActionId.value = undefined
+  if (draft.value.skillId === id) closeEditor()
+  skillEditor.value = undefined
+  feedbackNotice.value = '已删除技能和相关练习。'
+  await router.replace({ name: 'practice', query: { skill: selectedSkill.value?.id } })
+}
+
 function closeEditor() {
   editor.value = undefined
   editingAction.value = undefined
@@ -185,6 +198,17 @@ function replaceAction(action: Action) {
   const index = actions.findIndex((existing) => existing.id === action.id)
   if (index === -1) actions.push(action)
   else actions[index] = action
+}
+
+async function removePractice(id: number) {
+  if (!data.value) return
+  data.value.actions = data.value.actions.filter((action) => action.id !== id)
+  if (resultActionId.value === id) resultActionId.value = undefined
+  if (editingAction.value?.id === id) closeEditor()
+  feedbackNotice.value = '已删除练习。'
+  if (linkedActionId.value === id) {
+    await router.replace({ name: 'practice', query: { ...route.query, skill: selectedSkill.value?.id, action: undefined } })
+  }
 }
 
 async function submitPractice() {
@@ -291,6 +315,16 @@ onMounted(loadPractice)
           </select>
         </label>
         <button type="button" class="secondary-button" :disabled="busy" @click="startSkillEditor('rename')">更正技能名称</button>
+        <DeleteRecordButton
+          :key="selectedSkill.id"
+          resource="skills"
+          :id="selectedSkill.id"
+          label="删除技能"
+          :name="selectedSkill.name"
+          details="这个技能的全部练习安排和结果也会删除，相关每日计划会同步移除这些练习。"
+          :disabled="busy"
+          @deleted="removeSkill(selectedSkill.id)"
+        />
       </div>
       <p v-else class="practice-muted">先新增一项想练习的技能。</p>
 
@@ -408,6 +442,15 @@ onMounted(loadPractice)
                 <div class="practice-buttons">
                   <button type="button" class="secondary-button" :disabled="busy" @click="openEditor('edit', action)">更正练习信息</button>
                   <button type="button" class="primary-button" :disabled="busy" @click="openResult(action)">{{ action.result ? '更正练习结果' : '完成练习' }}</button>
+                  <DeleteRecordButton
+                    resource="actions"
+                    :id="action.id"
+                    label="删除练习"
+                    :name="action.title"
+                    :details="action.result ? '练习结果也会删除，相关每日计划和月目标进度会同步更新。' : '相关每日计划和月目标进度会同步更新。'"
+                    :disabled="busy"
+                    @deleted="removePractice(action.id)"
+                  />
                 </div>
               </div>
               <dl v-if="action.difficulty || action.method || action.result?.feedback || action.result?.nextStep" class="record-details">

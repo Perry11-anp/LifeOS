@@ -41,7 +41,7 @@ def read_day_activities(connection, day: date) -> list[dict]:
     explicit = {(row["schedule_id"], row["original_date"]) for row in saved}
     activities = [
         activity(schedules[row["schedule_id"]], row["original_date"], row)
-        for row in saved if row["scheduled_date"] == current
+        for row in saved if row["scheduled_date"] == current and not row["cancelled"]
     ]
     activities.extend(
         activity(schedule, current) for key, schedule in schedules.items()
@@ -161,13 +161,22 @@ def save_schedule(path: Path, payload: dict, record_id: int | None) -> dict | No
 
 
 def save_occurrence(path: Path, payload: dict) -> dict:
+    def validate_operation(value):
+        if value not in ("delete-result", "delete-occurrence"):
+            raise invalid("运动操作无效。")
+        return value
+
     fields = read_fields(payload, {
         "scheduleId": identifier, "originalDate": calendar_date, "date": calendar_date,
         "performedOn": calendar_date, "minutes": lambda value: health_value(value, maximum=1440),
+        "operation": validate_operation,
     }, required=("scheduleId", "originalDate"))
     schedule_id = fields.pop("scheduleId")
     original = fields.pop("originalDate")
-    if not fields or ("performedOn" in fields) != ("minutes" in fields):
+    operation = fields.pop("operation", None)
+    if operation is not None and fields:
+        raise invalid("请单独提交删除操作。")
+    if operation is None and (not fields or ("performedOn" in fields) != ("minutes" in fields)):
         raise invalid("请同时填写运动日期和实际分钟数。")
     with closing(connect(path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
@@ -179,11 +188,39 @@ def save_occurrence(path: Path, payload: dict) -> dict:
         ).fetchone()
         if saved is None and not occurrence_matches(dict(schedule), date.fromisoformat(original)):
             raise invalid("这一天没有该运动安排。")
+        if saved and saved["cancelled"] and operation != "delete-occurrence":
+            raise invalid("这一次运动已移除。")
         values = {**activity(dict(schedule), original, saved), **fields}
+        cancelled = operation == "delete-occurrence"
+        if cancelled and values["performedOn"] is not None:
+            raise invalid("请先删除该运动结果。")
+        if operation == "delete-result":
+            if values["performedOn"] is None:
+                return values
+            values.update(performedOn=None, minutes=None)
         connection.execute("""
-            INSERT INTO health_occurrences (schedule_id, original_date, scheduled_date, performed_on, minutes)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO health_occurrences (schedule_id, original_date, scheduled_date, performed_on, minutes, cancelled)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT (schedule_id, original_date) DO UPDATE SET scheduled_date = excluded.scheduled_date,
-                performed_on = excluded.performed_on, minutes = excluded.minutes
-        """, (schedule_id, original, values["date"], values["performedOn"], values["minutes"]))
+                performed_on = excluded.performed_on, minutes = excluded.minutes, cancelled = excluded.cancelled
+        """, (schedule_id, original, values["date"], values["performedOn"], values["minutes"], int(cancelled)))
+        if cancelled:
+            values["cancelled"] = True
         return values
+
+
+def delete_health_record(path: Path, resource: str, record_id: int) -> bool:
+    with closing(connect(path)) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        if resource == "health-records":
+            return connection.execute("DELETE FROM health_records WHERE id = ?", (record_id,)).rowcount != 0
+        if resource != "health-schedules":
+            return False
+        connection.execute("""
+            INSERT INTO health_records (recorded_on, kind, name, value)
+            SELECT occurrence.performed_on, 'exercise', schedule.name, occurrence.minutes
+            FROM health_occurrences AS occurrence JOIN health_schedules AS schedule ON schedule.id = occurrence.schedule_id
+            WHERE schedule.id = ? AND occurrence.performed_on IS NOT NULL
+        """, (record_id,))
+        connection.execute("DELETE FROM health_occurrences WHERE schedule_id = ?", (record_id,))
+        return connection.execute("DELETE FROM health_schedules WHERE id = ?", (record_id,)).rowcount != 0

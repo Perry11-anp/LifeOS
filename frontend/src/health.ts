@@ -8,6 +8,7 @@ export interface HealthActivity {
   date: string
   performedOn: string | null
   minutes: number | null
+  cancelled?: true
 }
 
 export interface HealthRecord {
@@ -56,14 +57,24 @@ export function saveSchedule(draft: Omit<Schedule, 'id'> | Pick<Schedule, 'endsO
   return saveRecord<Schedule>('/api/health-schedules', draft, id)
 }
 
-export function saveOccurrence(activity: Pick<HealthActivity, 'scheduleId' | 'originalDate'>, changes: {
-  date?: string; performedOn?: string; minutes?: number
-}) {
-  return request<HealthActivity>('/api/health-occurrence', '保存失败，请重试。', {
+type OccurrenceKey = Pick<HealthActivity, 'scheduleId' | 'originalDate'>
+
+function writeOccurrence(activity: OccurrenceKey, changes: object, failure: string) {
+  return request<HealthActivity>('/api/health-occurrence', failure, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ scheduleId: activity.scheduleId, originalDate: activity.originalDate, ...changes }),
   }, true)
+}
+
+export function saveOccurrence(activity: OccurrenceKey, changes: {
+  date?: string; performedOn?: string; minutes?: number
+}) {
+  return writeOccurrence(activity, changes, '保存失败，请重试。')
+}
+
+export function deleteOccurrence(activity: OccurrenceKey, operation: 'delete-result' | 'delete-occurrence') {
+  return writeOccurrence(activity, { operation }, '删除失败，请重试。')
 }
 
 export function activityLink(activity: HealthActivity) {

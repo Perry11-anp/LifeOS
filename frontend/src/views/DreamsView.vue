@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import { linkAnnualGoal, readPlanning, saveDream } from '../planning'
 import type { Dream, PlanningData } from '../planning'
 
@@ -67,6 +68,11 @@ async function loadDreams() {
   } finally {
     loading.value = false
   }
+}
+
+async function dreamDeleted() {
+  await router.replace({ name: 'dreams' })
+  await loadDreams()
 }
 
 function openForm(dream?: Dream) {
@@ -154,7 +160,11 @@ onMounted(loadDreams)
     <section v-else-if="selected" class="panel planning-panel" aria-label="理想详情">
       <div class="planning-header">
         <h2>{{ selected.title }}</h2>
-        <button type="button" class="secondary-button" :disabled="saving" @click="openForm(selected)">编辑理想</button>
+        <div class="planning-actions">
+          <button type="button" class="secondary-button" :disabled="saving" @click="openForm(selected)">编辑理想</button>
+          <DeleteRecordButton :key="selected.id" resource="dreams" :id="selected.id" label="删除理想" :name="selected.title"
+            :disabled="saving" details="关联的年度目标会保留，并解除与此理想的关联。" @deleted="dreamDeleted" />
+        </div>
       </div>
       <dl v-if="selected.reason || selected.criteria || selected.targetDate" class="planning-facts">
         <template v-if="selected.reason"><dt>为什么重要</dt><dd>{{ selected.reason }}</dd></template>

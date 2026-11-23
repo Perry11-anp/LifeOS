@@ -14,6 +14,51 @@ TODAY = "2026-11-22"
 
 
 class CareerBrowserTest(unittest.TestCase):
+    def test_career_deletions_confirm_and_persist_across_reload(self):
+        directory = self.enterContext(TemporaryDirectory())
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC,
+                               today=lambda: date.fromisoformat(TODAY))
+        with serving(server) as origin, isolated_browser() as browser:
+            page, _ = local_page(browser, origin)
+
+            def create(endpoint, values):
+                response = page.request.post(f"{origin}/api/{endpoint}", data=values)
+                self.assertTrue(response.ok, response.text())
+                return response.json()["id"]
+
+            project = create("career-projects", {"name": "报告", "nextStep": "更新目录", "actionDate": TODAY})
+            create("career-todos", {"projectId": project, "title": "整理图表"})
+            contact = create("career-contacts", {"name": "顾敏", "nextDate": TODAY})
+            create("career-communications", {"contactId": contact, "date": TODAY, "notes": "分享资料"})
+
+            page.goto(f"{origin}/#/career?project={project}")
+            page.get_by_role("button", name="删除 To Do", exact=True).click()
+            page.get_by_role("button", name="取消删除").click()
+            expect(page.get_by_role("checkbox", name="整理图表")).to_be_visible()
+            page.get_by_role("button", name="删除 To Do", exact=True).click()
+            page.get_by_role("button", name="确认删除").click()
+            expect(page.get_by_role("checkbox", name="整理图表")).to_have_count(0)
+            page.get_by_role("button", name="删除项目", exact=True).click()
+            page.get_by_role("button", name="确认删除").click()
+            expect(page.get_by_role("link", name="报告", exact=True)).to_have_count(0)
+
+            page.get_by_role("link", name="顾敏").click()
+            page.get_by_role("button", name="删除沟通", exact=True).click()
+            page.get_by_role("button", name="确认删除").click()
+            expect(page.get_by_text("分享资料", exact=True)).to_have_count(0)
+            page.get_by_role("button", name="删除联系人", exact=True).click()
+            page.get_by_role("button", name="确认删除").click()
+            expect(page.get_by_role("link", name="顾敏")).to_have_count(0)
+            page.reload()
+            expect(page.get_by_text("暂无联系人", exact=True)).to_be_visible()
+            expect(page.get_by_role("link", name="报告", exact=True)).to_have_count(0)
+
+            page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
+            for title in ("更新目录", "联系顾敏"):
+                row = page.get_by_role("listitem").filter(has_text=title)
+                expect(row.get_by_role("checkbox")).to_be_visible()
+                expect(row.get_by_role("link", name="查看来源")).to_have_count(0)
+
     def test_todo_and_communication_can_change_parent_from_either_form(self):
         directory = self.enterContext(TemporaryDirectory())
         server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC,

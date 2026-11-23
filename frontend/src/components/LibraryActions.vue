@@ -51,7 +51,16 @@ async function submit() {
     />
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
     <ul v-if="actions.length" class="planning-action-list">
-      <ActionRow v-for="action in actions" :key="action.id" :action="action" hide-source show-date can-unlink @updated="emit('updated')" />
+      <ActionRow
+        v-for="action in actions"
+        :key="action.id"
+        :action="action"
+        hide-source
+        show-date
+        can-unlink
+        @updated="emit('updated')"
+        @deleted="emit('updated')"
+      />
     </ul>
   </section>
 </template>

@@ -93,6 +93,10 @@ function replaceAction(updated: Action) {
   else day.value.actions.splice(index, 1)
 }
 
+function removeAction(id: number) {
+  if (day.value) day.value.actions = day.value.actions.filter((action) => action.id !== id)
+}
+
 function replaceHealthActivity(updated: HealthActivity) {
   const activities = day.value?.healthActivities
   if (!activities || !day.value) return
@@ -100,7 +104,7 @@ function replaceHealthActivity(updated: HealthActivity) {
     activity.scheduleId === updated.scheduleId && activity.originalDate === updated.originalDate,
   )
   if (index === -1) return
-  if (updated.date === day.value.date) activities[index] = updated
+  if (!updated.cancelled && updated.date === day.value.date) activities[index] = updated
   else activities.splice(index, 1)
 }
 
@@ -165,7 +169,14 @@ onUnmounted(() => {
           </div>
           <RouterLink class="text-link" :to="wealthMonthLink(day.wealthReview.month)">打开月度盘点</RouterLink>
         </li>
-        <ActionRow v-for="action in day.actions" :key="action.id" :action="action" can-edit-source @updated="replaceAction" />
+        <ActionRow
+          v-for="action in day.actions"
+          :key="action.id"
+          :action="action"
+          can-edit-source
+          @updated="replaceAction"
+          @deleted="removeAction"
+        />
         <HealthActivityRow
           v-for="activity in day.healthActivities" :key="`${activity.scheduleId}-${activity.originalDate}`"
           :activity="activity" show-link @updated="replaceHealthActivity"

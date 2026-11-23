@@ -48,6 +48,46 @@ class WealthBrowserTest(unittest.TestCase):
             static_dir=STATIC, today=lambda: date(2026, 11, 30),
         )
 
+    def test_delete_cash_review_stages_and_wealth_item(self):
+        with serving(self.profile()) as origin, isolated_browser() as browser:
+            page, external = local_page(browser, origin)
+            page.goto(origin)
+            navigate(page, "财富管理")
+            enter_cash_flow(page, "350", "120")
+            add_item(page, "储蓄", "asset")
+            add_item(page, "贷款", "liability")
+            asset = page.get_by_label("储蓄（元）")
+            asset.fill("500")
+            page.get_by_label("贷款（元）").fill("100")
+            page.get_by_role("button", name="确认盘点", exact=True).click()
+            expect(page.get_by_text("月末盘点已确认。")).to_be_visible()
+
+            asset.fill("600")
+            page.get_by_role("button", name="保存盘点草稿").click()
+            page.get_by_role("button", name="删除盘点草稿").click()
+            page.get_by_role("button", name="确认删除", exact=True).click()
+            expect(asset).to_have_value("500")
+            asset.fill("650")
+            page.get_by_role("button", name="保存盘点草稿").click()
+            page.get_by_role("button", name="删除已确认盘点").click()
+            page.get_by_role("button", name="确认删除", exact=True).click()
+            expect(page.get_by_text("草稿待确认", exact=True)).to_be_visible()
+            expect(asset).to_have_value("650")
+
+            liability = page.get_by_role("group", name="剩余欠款")
+            liability.get_by_role("button", name="删除项目").click()
+            liability.get_by_role("button", name="确认删除", exact=True).click()
+            expect(page.get_by_label("贷款（元）")).to_have_count(0)
+            page.get_by_role("button", name="删除本月收支").click()
+            page.get_by_role("button", name="确认删除", exact=True).click()
+            expect(page.get_by_label("本月收入（元）")).to_have_value("")
+            page.reload()
+            expect(page.get_by_label("本月收入（元）")).to_have_value("")
+            expect(page.get_by_label("本月支出（元）")).to_have_value("")
+            expect(page.get_by_label("贷款（元）")).to_have_count(0)
+            expect(asset).to_have_value("650")
+            self.assertEqual(external, [])
+
     def test_a07_a09_a13_cash_flow_missing_zero_correction_and_complete_year(self):
         with serving(self.profile()) as origin, isolated_browser() as browser:
             page, external_requests = local_page(browser, origin)

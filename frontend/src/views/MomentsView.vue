@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import { readMoments, saveMoment, useLibraryRecords } from '../library'
 import type { Moment } from '../library'
 
@@ -41,6 +42,13 @@ watch([data, () => route.query.goal], ([loaded, goal]) => {
 async function closeForm() {
   form.value = undefined
   if (route.query.goal) await router.replace({ name: 'moments' })
+}
+
+async function momentDeleted(id: number) {
+  if (form.value?.id === id) form.value = undefined
+  if (String(id) === route.query.moment) await router.replace({ name: 'moments' })
+  await load()
+  if (selectedYear.value && !years.value.includes(selectedYear.value)) selectedYear.value = ''
 }
 
 function submitMoment() {
@@ -109,7 +117,13 @@ function submitMoment() {
             >
               <div class="planning-header">
                 <h4>{{ record.title }}</h4>
-                <button class="secondary-button" type="button" @click="openMoment(record)">更正时刻</button>
+                <div class="planning-actions">
+                  <button class="secondary-button" type="button" @click="openMoment(record)">更正时刻</button>
+                  <DeleteRecordButton
+                    resource="moments" :id="record.id" label="删除重要时刻" :name="record.title" :disabled="saving"
+                    @deleted="momentDeleted(record.id)"
+                  />
+                </div>
               </div>
               <p class="planning-meta">{{ record.date ?? `只记得 ${year} 年` }}</p>
               <p v-if="record.significance" class="significance">{{ record.significance }}</p>

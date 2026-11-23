@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
 import HealthTrend from '../components/HealthTrend.vue'
-import { healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
+import { deleteOccurrence, healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
 import type { HealthRecord } from '../health'
 
 const route = useRoute()
@@ -113,6 +114,25 @@ function changeDate(event: Event) {
   void router.push({ name: 'health', query: date ? { date } : {} })
 }
 
+function scheduleDeleted(id: number) {
+  if (endForm.value?.id === id) endForm.value = undefined
+  if (recordForm.value?.original?.scheduleId === id) recordForm.value = undefined
+  void load()
+}
+
+function removeResult(record: HealthRecord) {
+  if (!record.scheduleId || !record.originalDate) return Promise.reject(new Error('找不到该次运动。'))
+  return deleteOccurrence({ scheduleId: record.scheduleId, originalDate: record.originalDate }, 'delete-result')
+}
+
+function recordDeleted(record: HealthRecord) {
+  const original = recordForm.value?.original
+  if (original?.id === record.id && original.scheduleId === record.scheduleId && original.originalDate === record.originalDate) {
+    recordForm.value = undefined
+  }
+  void load()
+}
+
 watch(selectedDate, load, { immediate: true })
 watch([data, () => route.query.record], ([loaded, query]) => {
   if (loaded && query === 'new' && !recordForm.value) {
@@ -181,10 +201,17 @@ watch([data, () => route.query.record], ([loaded, query]) => {
                   <span v-if="schedule.endsOn"> · 至 {{ schedule.endsOn }}</span>
                 </p>
               </div>
-              <button
-                v-if="schedule.intervalDays" class="secondary-button" type="button"
-                @click="endForm = { id: schedule.id, startsOn: schedule.startsOn, endsOn: schedule.endsOn ?? '' }"
-              >设置结束日期</button>
+              <div class="planning-actions">
+                <button
+                  v-if="schedule.intervalDays" class="secondary-button" type="button"
+                  @click="endForm = { id: schedule.id, startsOn: schedule.startsOn, endsOn: schedule.endsOn ?? '' }"
+                >设置结束日期</button>
+                <DeleteRecordButton
+                  resource="health-schedules" :id="schedule.id" label="删除运动安排" :name="schedule.name"
+                  details="这项安排会从每日计划中移除。已经完成的运动结果会作为独立健康记录保留。"
+                  :disabled="busy" @deleted="scheduleDeleted(schedule.id)"
+                />
+              </div>
             </div>
             <form v-if="endForm?.id === schedule.id" class="planning-form" @submit.prevent="submitEndDate">
               <label>结束日期<input v-model="endForm.endsOn" type="date" :min="endForm.startsOn" /></label>
@@ -241,7 +268,18 @@ watch([data, () => route.query.record], ([loaded, query]) => {
             <strong>{{ record.name || healthKinds[record.kind] }}</strong>
             <p class="planning-meta"><time :datetime="record.date">{{ record.date }}</time> · {{ healthValue(record) }}</p>
           </div>
-          <button class="secondary-button" type="button" @click="openRecord(record)">更正记录</button>
+          <div class="planning-actions">
+            <button class="secondary-button" type="button" @click="openRecord(record)">更正记录</button>
+            <DeleteRecordButton
+              v-if="record.id !== null" resource="health-records" :id="record.id" label="删除健康记录"
+              :name="`${record.date} ${record.name || healthKinds[record.kind]}`" :disabled="busy"
+              @deleted="recordDeleted(record)"
+            />
+            <DeleteRecordButton
+              v-else label="删除运动结果" details="本次运动会恢复为待完成。" :disabled="busy"
+              :remove="() => removeResult(record)" @deleted="recordDeleted(record)"
+            />
+          </div>
         </li>
       </ul>
       <p v-else class="planning-empty">暂无符合筛选条件的记录。</p>

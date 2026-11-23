@@ -21,7 +21,7 @@ from .api_validation import ApiError, invalid
 from .backup import BackupError, MAX_ARCHIVE_SIZE, export_backup, file_digest, replace_records, verified_backup
 from .database import RecordValidationError, initialize_database
 from .library import IMAGE_TYPES, MAX_IMAGE_BYTES, read_attachment
-from .plan_api import not_found, read_resource, resource_path, write_resource
+from .plan_api import delete_resource, not_found, read_resource, resource_path, write_resource
 from .settings import read_settings, save_settings
 
 
@@ -88,6 +88,9 @@ class LifeOSHandler(BaseHTTPRequestHandler):
     def do_PATCH(self):
         self.handle_request()
 
+    def do_DELETE(self):
+        self.handle_request()
+
     def handle_request(self):
         try:
             self.validate_host()
@@ -109,7 +112,7 @@ class LifeOSHandler(BaseHTTPRequestHandler):
             raise ApiError(HTTPStatus.FORBIDDEN, "请从 LifeOS 本地入口打开应用。")
 
     def handle_api(self, path: str, query: str):
-        if self.command in ("POST", "PATCH"):
+        if self.command in ("POST", "PATCH", "DELETE"):
             origin = self.headers.get("Origin")
             if origin is not None and origin != f"http://{self.server.authority}":
                 raise ApiError(HTTPStatus.FORBIDDEN, "请从 LifeOS 页面保存数据。")
@@ -135,7 +138,9 @@ class LifeOSHandler(BaseHTTPRequestHandler):
             raise invalid(str(error)) from None
         except sqlite3.Error:
             LOGGER.exception("LifeOS database operation failed")
-            if self.command in ("POST", "PATCH"):
+            if self.command == "DELETE":
+                message = "删除失败，请重试。"
+            elif self.command in ("POST", "PATCH"):
                 message = "保存失败，请重试。"
             else:
                 message = "读取事项失败，请重试。"
@@ -143,6 +148,8 @@ class LifeOSHandler(BaseHTTPRequestHandler):
         self.send_json(status, payload)
 
     def api_result(self, path: str, query: str) -> tuple[HTTPStatus, dict]:
+        if self.command == "DELETE":
+            return HTTPStatus.OK, delete_resource(self.server.database_path, path)
         if self.command in ("GET", "HEAD"):
             if path == "/api/health":
                 return HTTPStatus.OK, {"app": "LifeOS", "dataDirectory": str(self.server.data_dir)}

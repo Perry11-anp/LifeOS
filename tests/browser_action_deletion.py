@@ -1,0 +1,97 @@
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from playwright.sync_api import expect
+
+from backend.server import create_server
+from e2e_support import isolated_browser, local_page, serving
+
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+TODAY = date(2026, 11, 22)
+
+
+class ActionDeletionBrowserTest(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR, today=lambda: TODAY)
+        self.origin = self.enterContext(serving(server))
+        browser = self.enterContext(isolated_browser())
+        self.page, external = local_page(browser, self.origin)
+        self.addCleanup(self.assertEqual, external, [])
+
+    def create(self, endpoint, fields):
+        response = self.page.request.post(f"{self.origin}/api/{endpoint}", data=fields)
+        self.assertTrue(response.ok, response.text())
+        return response.json()["id"]
+
+    def test_delete_temporary_and_linked_learning_action_from_their_views(self):
+        self.page.set_viewport_size({"width": 701, "height": 800})
+        self.page.goto(self.origin)
+        self.page.get_by_role("textbox", name="事项名称").fill("待删除的临时事项")
+        self.page.get_by_role("button", name="添加事项").click()
+        temporary = self.page.get_by_role("listitem").filter(has_text="待删除的临时事项")
+        temporary.get_by_role("button", name="删除事项").click()
+        expect(temporary.get_by_text("待删除的临时事项", exact=True)).to_be_visible()
+        temporary.get_by_role("button", name="取消删除").click()
+        expect(temporary).to_have_count(1)
+        temporary.get_by_role("button", name="删除事项").click()
+        temporary.get_by_role("button", name="确认删除").click()
+        expect(temporary).to_have_count(0)
+
+        direction = self.create("learning-directions", {"name": "配色"})
+        resource = self.create("learning-resources", {
+            "name": "色彩入门", "directionId": direction, "kind": "book", "status": "active",
+        })
+        action = self.create("actions", {
+            "kind": "learning", "date": str(TODAY), "resourceId": resource, "title": "复习笔记",
+        })
+        self.page.goto(f"{self.origin}/#/learning?resource={resource}")
+        row = self.page.get_by_role("listitem").filter(has_text="复习笔记")
+        row.get_by_role("button", name="删除事项").click()
+        expect(row.get_by_text("该行动会同时从来源页和每日计划移除。")).to_be_visible()
+        row.get_by_role("button", name="确认删除").click()
+        expect(row).to_have_count(0)
+        self.page.reload()
+        expect(self.page.get_by_role("heading", name="色彩入门")).to_be_visible()
+        expect(row).to_have_count(0)
+        self.page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
+        expect(self.page.get_by_text("今天还没有事项。")).to_be_visible()
+        self.assertEqual(self.page.request.get(f"{self.origin}/api/actions/{action}").status, 404)
+
+    def test_delete_practice_and_skill_updates_history_and_daily_plan(self):
+        piano = self.create("skills", {"name": "钢琴"})
+        violin = self.create("skills", {"name": "小提琴"})
+        first = self.create("actions", {
+            "kind": "practice", "date": str(TODAY), "skillId": piano, "title": "慢练音阶",
+            "result": {"minutes": 10, "feedback": "手型更稳定", "practicedOn": str(TODAY)},
+        })
+        scheduled = self.create("actions", {
+            "kind": "practice", "date": str(TODAY), "skillId": piano, "title": "指法练习",
+        })
+        retained = self.create("actions", {
+            "kind": "practice", "date": str(TODAY), "skillId": violin, "title": "长弓练习",
+        })
+        self.page.goto(f"{self.origin}/#/practice?skill={piano}")
+        record = self.page.get_by_role("listitem").filter(has_text="慢练音阶")
+        record.get_by_role("button", name="删除练习").click()
+        expect(record.get_by_text("练习结果也会删除", exact=False)).to_be_visible()
+        record.get_by_role("button", name="确认删除").click()
+        expect(record).to_have_count(0)
+        expect(self.page.get_by_text("0 次练习 · 累计 0 分钟")).to_be_visible()
+
+        skills = self.page.get_by_role("region", name="技能", exact=True)
+        skills.get_by_role("button", name="删除技能").click()
+        expect(skills.get_by_text("这个技能的全部练习安排和结果也会删除", exact=False)).to_be_visible()
+        skills.get_by_role("button", name="确认删除").click()
+        expect(self.page.get_by_role("heading", name="小提琴 · 练习概况")).to_be_visible()
+        self.page.reload()
+        expect(skills.get_by_role("combobox", name="当前技能").get_by_role("option")).to_have_text(["小提琴"])
+        self.page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
+        expect(self.page.get_by_role("listitem").filter(has_text="长弓练习")).to_be_visible()
+        expect(self.page.get_by_role("listitem").filter(has_text="指法练习")).to_have_count(0)
+        self.assertEqual(self.page.request.get(f"{self.origin}/api/actions/{first}").status, 404)
+        self.assertEqual(self.page.request.get(f"{self.origin}/api/actions/{scheduled}").status, 404)
+        self.assertTrue(self.page.request.get(f"{self.origin}/api/actions/{retained}").ok)

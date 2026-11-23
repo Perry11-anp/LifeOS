@@ -13,6 +13,58 @@ STATIC = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 
 
 class HealthBrowserTest(unittest.TestCase):
+    def test_delete_health_data_occurrence_and_schedule(self):
+        directory = self.enterContext(TemporaryDirectory())
+        today = date(2026, 11, 22)
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC, today=lambda: today)
+        with serving(server) as origin, isolated_browser() as browser:
+            page, external = local_page(browser, origin)
+            weight = page.request.post(f"{origin}/api/health-records", data={
+                "kind": "weight", "date": str(today), "value": 7030,
+            })
+            self.assertTrue(weight.ok)
+            schedule = page.request.post(f"{origin}/api/health-schedules", data={
+                "name": "游泳", "startsOn": str(today), "intervalDays": 7,
+            })
+            self.assertTrue(schedule.ok)
+            page.goto(f"{origin}/#/health")
+            pending = page.get_by_role("region", name="待完成运动")
+            pending.get_by_role("button", name="完成运动", exact=True).click()
+            pending.get_by_label("实际时长（分钟）").fill("30")
+            pending.get_by_role("button", name="保存运动结果").click()
+            history = page.get_by_role("list", name="健康记录历史")
+            exercise = history.get_by_role("listitem").filter(has_text="游泳")
+            exercise.get_by_role("button", name="删除运动结果").click()
+            exercise.get_by_role("button", name="确认删除").click()
+            expect(pending).to_contain_text("游泳")
+            expect(exercise).to_have_count(0)
+
+            weight_row = history.get_by_role("listitem").filter(has_text="体重")
+            weight_row.get_by_role("button", name="删除健康记录").click()
+            weight_row.get_by_role("button", name="取消删除").click()
+            expect(weight_row).to_be_visible()
+            weight_row.get_by_role("button", name="删除健康记录").click()
+            weight_row.get_by_role("button", name="确认删除").click()
+            expect(weight_row).to_have_count(0)
+
+            page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
+            home_activity = page.get_by_role("listitem").filter(has_text="游泳")
+            home_activity.get_by_role("button", name="删除本次运动").click()
+            home_activity.get_by_role("button", name="确认删除").click()
+            expect(home_activity).to_have_count(0)
+            page.reload()
+            expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
+            expect(home_activity).to_have_count(0)
+
+            page.get_by_role("navigation").get_by_role("link", name="健康管理").click()
+            page.get_by_label("查看安排日期").fill("2026-11-29")
+            expect(pending).to_contain_text("游泳")
+            page.get_by_text("全部运动安排", exact=True).click()
+            page.get_by_role("button", name="删除运动安排").click()
+            page.get_by_role("button", name="确认删除").click()
+            expect(page.get_by_text("所选日期没有运动安排。")).to_be_visible()
+            self.assertEqual(external, [])
+
     def test_a05_two_measurements_one_result_and_later_occurrences(self):
         directory = self.enterContext(TemporaryDirectory())
         today = date(2026, 11, 22)

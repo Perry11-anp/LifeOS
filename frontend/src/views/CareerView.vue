@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { updateAction } from '../api'
+import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
 import {
@@ -200,6 +201,21 @@ function moveTodoToProject(id: number) {
   void submit(async () => { await updateProjectTodo(id, { projectId }) })
 }
 
+async function careerRecordDeleted(kind: 'project' | 'contact', id: number) {
+  if (String(id) === route.query[kind]) await router.replace({ name: 'career' })
+  await load()
+}
+
+function todoDeleted(id: number) {
+  if (editingTodoId.value === id) resetTodoForm()
+  void load()
+}
+
+function communicationDeleted(id: number) {
+  if (communicationForm.value?.id === id) communicationForm.value = undefined
+  void load()
+}
+
 function toggleTodo(todo: ProjectTodo) {
   void submit(async () => { await setProjectTodoCompleted(todo.id, !todo.completed) })
 }
@@ -277,7 +293,14 @@ onMounted(() => {
       <section v-if="selectedProject && !projectForm" class="planning-subsection" aria-labelledby="selected-project">
         <div class="planning-header">
           <h3 id="selected-project">{{ selectedProject.name }}</h3>
-          <button class="secondary-button" type="button" @click="editProject(selectedProject)">编辑项目</button>
+          <div class="planning-actions">
+            <button class="secondary-button" type="button" @click="editProject(selectedProject)">编辑项目</button>
+            <DeleteRecordButton
+              :key="selectedProject.id" resource="career-projects" :id="selectedProject.id" label="删除项目" :name="selectedProject.name" :disabled="saving"
+              details="项目中的 To Do 也会删除。已安排的下一步会保留在首页的对应日期，归为临时事项。"
+              @deleted="careerRecordDeleted('project', selectedProject.id)"
+            />
+          </div>
         </div>
         <dl class="planning-facts">
           <dt>交付成果</dt><dd>{{ selectedProject.delivery || '待填写' }}</dd>
@@ -315,6 +338,9 @@ onMounted(() => {
                 {{ todo.title }}
               </label>
               <button class="secondary-button" type="button" :disabled="saving" :aria-label="'编辑 To Do：' + todo.title" @click="editTodo(todo)">编辑 To Do</button>
+              <DeleteRecordButton
+                resource="career-todos" :id="todo.id" label="删除 To Do" :name="todo.title" :disabled="saving" @deleted="todoDeleted(todo.id)"
+              />
             </li>
           </ul>
           <form class="planning-form" @submit.prevent="submitTodo">
@@ -385,6 +411,11 @@ onMounted(() => {
           <h3 id="selected-contact">{{ selectedContact.name }}</h3>
           <div class="planning-actions">
             <button class="secondary-button" type="button" @click="editContact(selectedContact)">编辑联系人</button>
+            <DeleteRecordButton
+              :key="selectedContact.id" resource="career-contacts" :id="selectedContact.id" label="删除联系人" :name="selectedContact.name" :disabled="saving"
+              details="此联系人的沟通历史也会删除。已安排的跟进会保留在首页的对应日期，归为临时事项。"
+              @deleted="careerRecordDeleted('contact', selectedContact.id)"
+            />
             <button class="primary-button" type="button" @click="editCommunication()">记录沟通</button>
           </div>
         </div>
@@ -431,7 +462,13 @@ onMounted(() => {
             <li v-for="record in communications" :key="record.id" class="communication-note">
               <div class="planning-header">
                 <time :datetime="record.date">{{ record.date }}</time>
-                <button class="secondary-button" type="button" @click="editCommunication(record)">更正沟通</button>
+                <div class="planning-actions">
+                  <button class="secondary-button" type="button" @click="editCommunication(record)">更正沟通</button>
+                  <DeleteRecordButton
+                    resource="career-communications" :id="record.id" label="删除沟通" :disabled="saving"
+                    :details="record.actionId ? '已完成的跟进事项会保留。' : undefined" @deleted="communicationDeleted(record.id)"
+                  />
+                </div>
               </div>
               <p>{{ record.notes }}</p>
             </li>
