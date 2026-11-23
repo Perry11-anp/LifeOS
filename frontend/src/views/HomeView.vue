@@ -165,7 +165,7 @@ onUnmounted(() => {
           </div>
           <RouterLink class="text-link" :to="wealthMonthLink(day.wealthReview.month)">打开月度盘点</RouterLink>
         </li>
-        <ActionRow v-for="action in day.actions" :key="action.id" :action="action" @updated="replaceAction" />
+        <ActionRow v-for="action in day.actions" :key="action.id" :action="action" can-edit-source @updated="replaceAction" />
         <HealthActivityRow
           v-for="activity in day.healthActivities" :key="`${activity.scheduleId}-${activity.originalDate}`"
           :activity="activity" show-link @updated="replaceHealthActivity"

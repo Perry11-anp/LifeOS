@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import LibraryActions from '../components/LibraryActions.vue'
-import { encodeImage, readHobbies, saveCollection, saveHobbyEntry, useLibraryRecords } from '../library'
+import MoveRecordForm from '../components/MoveRecordForm.vue'
+import { encodeImage, moveHobbyEntry, readHobbies, saveCollection, saveHobbyEntry, useLibraryRecords } from '../library'
 import type { Collection, HobbyEntry } from '../library'
 
 const route = useRoute()
@@ -10,6 +11,8 @@ const router = useRouter()
 const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readHobbies)
 const hobby = computed(() => data.value?.hobbies.find((item) => String(item.id) === route.query.hobby))
 const entries = computed(() => data.value?.entries.filter((item) => item.hobbyId === hobby.value?.id) ?? [])
+const otherEntries = computed(() => data.value?.entries.filter((item) => item.hobbyId !== hobby.value?.id)
+  .map((item) => ({ id: item.id, label: `${item.name} · ${data.value?.hobbies.find(({ id }) => id === item.hobbyId)?.name ?? ''}` })) ?? [])
 const entryColumns = [
   { kind: 'activity', label: '活动' },
   { kind: 'work', label: '作品' },
@@ -57,12 +60,19 @@ function submitEntry() {
   if (!form) return
   void submit(async () => {
     const { id, attachmentId, image, removeImage, rating, ...values } = form
-    await saveHobbyEntry({
+    const entry = await saveHobbyEntry({
       ...values, rating: rating === '' ? null : Number(rating),
       image: image ? await encodeImage(image) : removeImage ? null : undefined,
     }, id)
     entryForm.value = undefined
+    if (entry.hobbyId !== hobby.value?.id) await router.replace({ name: 'hobbies', query: { hobby: entry.hobbyId } })
   })
+}
+
+function moveEntry(id: number) {
+  const hobbyId = hobby.value?.id
+  if (!hobbyId) return
+  void submit(async () => { await moveHobbyEntry(id, hobbyId) })
 }
 </script>
 
@@ -105,8 +115,17 @@ function submitEntry() {
         </div>
       </div>
       <p v-if="hobby.description" class="planning-empty">{{ hobby.description }}</p>
+      <MoveRecordForm
+        v-if="!entryForm" :key="hobby.id" label="其他爱好的活动或作品" button="移入现有活动或作品"
+        :choices="otherEntries" :saving="saving" @move="moveEntry"
+      />
       <form v-if="entryForm" class="planning-form planning-subsection" @submit.prevent="submitEntry">
         <label>活动或作品名称<input v-model="entryForm.name" maxlength="200" required /></label>
+        <label>所属爱好
+          <select v-model="entryForm.hobbyId" :disabled="saving">
+            <option v-for="item in data.hobbies" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </label>
         <div class="entry-field">
           <label for="hobby-entry-kind">记录类型</label>
           <select id="hobby-entry-kind" v-model="entryForm.kind"><option value="activity">活动</option><option value="work">作品</option></select>

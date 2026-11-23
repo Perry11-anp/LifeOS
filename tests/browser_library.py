@@ -21,6 +21,43 @@ class LibraryBrowserTest(unittest.TestCase):
     def profile(self, path):
         return create_server("127.0.0.1", 0, data_dir=path, static_dir=STATIC, today=lambda: TODAY)
 
+    def test_resources_and_hobby_entries_can_change_parent_from_either_form(self):
+        with TemporaryDirectory() as directory, serving(self.profile(Path(directory))) as origin, isolated_browser() as browser:
+            page, _ = local_page(browser, origin)
+
+            def create(endpoint, values):
+                response = page.request.post(f"{origin}/api/{endpoint}", data=values)
+                self.assertTrue(response.ok, response.text())
+                return response.json()["id"]
+
+            original = create("learning-directions", {"name": "色彩学"})
+            destination = create("learning-directions", {"name": "视觉设计"})
+            create("learning-resources", {"directionId": original, "name": "色彩辞典", "kind": "book", "status": "active"})
+            page.goto(f"{origin}/#/learning?direction={destination}")
+            page.get_by_label("其他方向的资料").select_option(label="色彩辞典 · 色彩学")
+            page.get_by_role("button", name="移入现有资料").click()
+            expect(page.get_by_role("heading", name="色彩辞典", exact=True)).to_be_visible()
+            page.get_by_role("button", name="编辑资料").click()
+            page.get_by_label("所属学习方向").select_option(label="色彩学")
+            page.get_by_role("button", name="保存资料").click()
+            expect(page.get_by_role("heading", name="色彩学", exact=True)).to_be_visible()
+            page.reload()
+            expect(page.get_by_role("heading", name="色彩辞典", exact=True)).to_be_visible()
+
+            original = create("hobbies", {"name": "绘画"})
+            destination = create("hobbies", {"name": "水彩"})
+            create("hobby-entries", {"hobbyId": original, "name": "窗边", "kind": "work", "date": TODAY.isoformat()})
+            page.goto(f"{origin}/#/hobbies?hobby={destination}")
+            page.get_by_label("其他爱好的活动或作品").select_option(label="窗边 · 绘画")
+            page.get_by_role("button", name="移入现有活动或作品").click()
+            expect(page.get_by_role("heading", name="窗边", exact=True)).to_be_visible()
+            page.get_by_role("button", name="编辑记录").click()
+            page.get_by_label("所属爱好").select_option(label="绘画")
+            page.get_by_role("button", name="保存活动或作品").click()
+            expect(page.get_by_role("heading", name="绘画", exact=True)).to_be_visible()
+            page.reload()
+            expect(page.get_by_role("heading", name="窗边", exact=True)).to_be_visible()
+
     def test_a06_and_a11_notes_artwork_timeline_and_restore(self):
         with TemporaryDirectory() as directory, isolated_browser() as browser:
             root = Path(directory)

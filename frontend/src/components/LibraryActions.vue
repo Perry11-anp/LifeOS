@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import type { Action } from '../api'
 import { saveLibraryAction } from '../library'
 import ActionRow from './ActionRow.vue'
+import ActionLinkPicker from './ActionLinkPicker.vue'
 
 const props = defineProps<{
   today: string; source: Parameters<typeof saveLibraryAction>[0]; actions: Action[]; label: string
@@ -43,9 +44,14 @@ async function submit() {
         <button class="secondary-button" type="button" @click="draft = undefined; error = ''">取消</button>
       </div>
     </form>
+    <ActionLinkPicker
+      :source="{ kind: source.kind, sourceId: source.kind === 'learning' ? source.resourceId : source.hobbyId }"
+      :disabled="saving"
+      @updated="emit('updated')"
+    />
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
     <ul v-if="actions.length" class="planning-action-list">
-      <ActionRow v-for="action in actions" :key="action.id" :action="action" hide-source show-date @updated="emit('updated')" />
+      <ActionRow v-for="action in actions" :key="action.id" :action="action" hide-source show-date can-unlink @updated="emit('updated')" />
     </ul>
   </section>
 </template>

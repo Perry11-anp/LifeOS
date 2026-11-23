@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { updateAction } from '../api'
+import { currentActionLink, saveActionLink, updateAction } from '../api'
 import type { Action, PracticeResult } from '../api'
 import { actionDetailLink, patchPlannedAction } from '../planning'
 import PracticeResultForm from './PracticeResultForm.vue'
+import ActionSourceEditor from './ActionSourceEditor.vue'
 
-const props = defineProps<{ action: Action; hideSource?: boolean; showDate?: boolean }>()
+const props = defineProps<{
+  action: Action; hideSource?: boolean; showDate?: boolean; canEditSource?: boolean; canUnlink?: boolean
+}>()
 const emit = defineEmits<{ updated: [action: Action] }>()
 
-const editing = ref<'title' | 'date' | 'result'>()
+const editing = ref<'title' | 'date' | 'result' | 'source'>()
 const draft = ref('')
 const newDate = ref('')
 const pending = ref(false)
@@ -91,6 +94,29 @@ function toggleCompletion() {
   if (props.action.kind === 'practice') startPracticeResult()
   else void save({ completed: !props.action.completed })
 }
+
+function startSourceEdit() {
+  errorMessage.value = ''
+  editing.value = 'source'
+}
+
+function sourceSaved(action: Action) {
+  emit('updated', action)
+  void closeEdit()
+}
+
+async function unlink() {
+  if (pending.value) return
+  pending.value = true
+  errorMessage.value = ''
+  try {
+    emit('updated', await saveActionLink(props.action.id, { kind: 'temporary' }, currentActionLink(props.action)))
+  } catch (cause) {
+    errorMessage.value = (cause as Error).message
+  } finally {
+    pending.value = false
+  }
+}
 </script>
 
 <template>
@@ -132,6 +158,12 @@ function toggleCompletion() {
       :save="savePracticeResult"
       @cancel="closeEdit"
     />
+    <ActionSourceEditor
+      v-else-if="editing === 'source'"
+      :action="action"
+      @updated="sourceSaved"
+      @cancelled="closeEdit"
+    />
     <div v-else class="action-controls">
       <input
         class="action-checkbox"
@@ -159,6 +191,11 @@ function toggleCompletion() {
         </button>
         <button type="button" class="secondary-button" :disabled="pending" @click="startReschedule">改期</button>
         <button v-if="action.kind !== 'contact'" ref="editButton" type="button" class="secondary-button" :disabled="pending" @click="startEdit">更正</button>
+        <button
+          v-if="canEditSource && (action.kind !== 'contact' || !action.completed)"
+          type="button" class="secondary-button" :disabled="pending" @click="startSourceEdit"
+        >设置关联</button>
+        <button v-if="canUnlink" type="button" class="secondary-button" :disabled="pending" @click="unlink">解除事项关联</button>
       </div>
     </div>
     <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>

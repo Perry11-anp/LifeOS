@@ -51,6 +51,10 @@ export function setProjectTodoCompleted(id: number, completed: boolean) {
   return saveRecord<ProjectTodo>('/api/career-todos', { completed }, id)
 }
 
+export function updateProjectTodo(id: number, changes: Partial<Pick<ProjectTodo, 'projectId' | 'title'>>) {
+  return saveRecord<ProjectTodo>('/api/career-todos', changes, id)
+}
+
 interface CareerData {
   today: string
   projects: Project[]
@@ -78,4 +82,8 @@ export function saveCommunication(
   id?: number,
 ) {
   return saveRecord<Communication>('/api/career-communications', draft, id)
+}
+
+export function moveCommunication(id: number, contactId: number) {
+  return saveRecord<Communication>('/api/career-communications', { contactId }, id)
 }

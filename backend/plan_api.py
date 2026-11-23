@@ -21,6 +21,7 @@ from .api_validation import (
     title,
 )
 from .database import add_action, get_action, list_actions, update_action
+from .action_links import link_options, save_action_link
 from .career import career_snapshot, save_communication, save_contact, save_project, save_project_todo
 from .health import day_activities, health_snapshot, save_health_record, save_occurrence, save_schedule
 from .library import library_snapshot, save_library_record
@@ -182,6 +183,8 @@ def read_resource(database_path: Path, today: date, path: str, query: str) -> di
             result["healthActivities"] = activities
         return result
     if record_id is None:
+        if resource == "action-links":
+            return link_options(database_path)
         if resource == "planning":
             return planning_snapshot(database_path, today, query_year(query, today))
         if resource == "practice":
@@ -217,6 +220,8 @@ def write_resource(database_path: Path, today: date, path: str, method: str, pay
             return create_action(database_path, today, payload)
         fields = read_fields(payload, ACTION_FIELDS)
         result = update_action(database_path, record_id, fields)
+    elif resource == "action-links" and record_id is not None:
+        result = save_action_link(database_path, record_id, payload)
     elif resource == "wealth-items":
         result = save_item(database_path, payload, record_id)
     elif resource in CAREER_WRITES:

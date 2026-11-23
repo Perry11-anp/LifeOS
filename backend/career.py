@@ -40,6 +40,7 @@ COMMUNICATION_FIELDS = {
     "nextDate": nullable(calendar_date),
     "actionId": identifier,
 }
+TODO_FIELDS = {"projectId": identifier, "title": title}
 PROJECT_SELECT = """
     SELECT p.id, p.name, p.status, p.delivery, p.deadline, coalesce(a.title, p.next_step) AS nextStep,
         a.id AS actionId, a.scheduled_date AS actionDate, coalesce(a.completed, 0) AS actionCompleted
@@ -80,19 +81,22 @@ def save_project_todo(path: Path, payload: dict, record_id: int | None) -> dict 
     creating = record_id is None
     fields = read_fields(
         payload,
-        {"projectId": identifier, "title": title} if creating else {"completed": boolean},
-        required=("projectId", "title") if creating else ("completed",),
+        TODO_FIELDS if creating else {**TODO_FIELDS, "completed": boolean},
+        required=("projectId", "title") if creating else (),
     )
     with closing(connect(path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
-        if creating:
+        if "projectId" in fields:
             require_reference(connection, "career_projects", fields["projectId"], "找不到所属项目。")
+        if creating:
             record_id = connection.execute(
                 "INSERT INTO career_todos (project_id, title) VALUES (?, ?)",
                 (fields["projectId"], fields["title"]),
             ).lastrowid
         else:
-            connection.execute("UPDATE career_todos SET completed = ? WHERE id = ?", (fields["completed"], record_id))
+            columns = {"projectId": "project_id", "title": "title", "completed": "completed"}
+            assignments = ", ".join(f"{columns[field]} = ?" for field in fields)
+            connection.execute(f"UPDATE career_todos SET {assignments} WHERE id = ?", (*fields.values(), record_id))
         row = connection.execute(
             "SELECT id, project_id AS projectId, title, completed FROM career_todos WHERE id = ?", (record_id,),
         ).fetchone()
@@ -151,7 +155,7 @@ def save_project(path: Path, payload: dict, record_id: int | None) -> dict | Non
         return project_data(connection.execute(f"{PROJECT_SELECT} WHERE p.id = ?", (record_id,)).fetchone())
 
 
-def set_followup(connection, contact_id, name, scheduled, pending_id):
+def set_followup(connection, contact_id, name, scheduled, pending_id, previous_name=None):
     title_value = f"联系{name}"
     if scheduled is None:
         if pending_id is not None:
@@ -161,15 +165,17 @@ def set_followup(connection, contact_id, name, scheduled, pending_id):
             INSERT INTO actions (title, scheduled_date, kind, contact_id) VALUES (?, ?, 'contact', ?)
         """, (title_value, scheduled, contact_id))
     else:
-        connection.execute("UPDATE actions SET title = ?, scheduled_date = ? WHERE id = ?", (
-            title_value, scheduled, pending_id,
-        ))
+        connection.execute("""
+            UPDATE actions SET scheduled_date = ?,
+                title = CASE WHEN title = ? THEN ? ELSE title END WHERE id = ?
+        """, (scheduled, f"联系{previous_name}" if previous_name is not None else None, title_value, pending_id))
 
 
 def save_contact(path: Path, payload: dict, record_id: int | None) -> dict | None:
     fields = read_fields(payload, CONTACT_FIELDS, required=("name",) if record_id is None else ())
     with closing(connect(path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
+        previous_name = None
         if record_id is None:
             values = {"background": "", "frequency": None, "nextDate": None, "actionId": None, **fields}
             record_id = connection.execute(
@@ -180,19 +186,20 @@ def save_contact(path: Path, payload: dict, record_id: int | None) -> dict | Non
             row = connection.execute(f"{CONTACT_SELECT} WHERE c.id = ?", (record_id,)).fetchone()
             if row is None:
                 return None
+            previous_name = row["name"]
             values = {**dict(row), **fields}
             connection.execute("UPDATE career_contacts SET name = ?, background = ?, frequency_days = ? WHERE id = ?", (
                 values["name"], values["background"], values["frequency"], record_id,
             ))
         if "nextDate" in fields or "name" in fields:
-            set_followup(connection, record_id, values["name"], values["nextDate"], values["actionId"])
+            set_followup(connection, record_id, values["name"], values["nextDate"], values["actionId"], previous_name)
         return dict(connection.execute(f"{CONTACT_SELECT} WHERE c.id = ?", (record_id,)).fetchone())
 
 
 def save_communication(path: Path, payload: dict, record_id: int | None) -> dict | None:
     fields = read_fields(
         payload,
-        COMMUNICATION_FIELDS if record_id is None else {key: COMMUNICATION_FIELDS[key] for key in ("date", "notes")},
+        COMMUNICATION_FIELDS if record_id is None else {key: COMMUNICATION_FIELDS[key] for key in ("contactId", "date", "notes")},
         required=("contactId", "date", "notes") if record_id is None else (),
     )
     with closing(connect(path)) as connection, connection:
@@ -224,7 +231,11 @@ def save_communication(path: Path, payload: dict, record_id: int | None) -> dict
             if row is None:
                 return None
             values = {**dict(row), **fields}
-            connection.execute("UPDATE career_communications SET occurred_on = ?, notes = ? WHERE id = ?", (
-                values["date"], values["notes"], record_id,
+            if values["contactId"] != row["contactId"]:
+                if row["actionId"] is not None:
+                    raise invalid("该沟通已关联跟进事项，无法更改联系人。")
+                require_reference(connection, "career_contacts", values["contactId"], "找不到联系人。")
+            connection.execute("UPDATE career_communications SET contact_id = ?, occurred_on = ?, notes = ? WHERE id = ?", (
+                values["contactId"], values["date"], values["notes"], record_id,
             ))
         return dict(connection.execute(f"{COMMUNICATION_SELECT} WHERE id = ?", (record_id,)).fetchone())

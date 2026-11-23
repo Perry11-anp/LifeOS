@@ -2,7 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import LibraryActions from '../components/LibraryActions.vue'
-import { readLearning, resourceKinds, resourceStates, saveCollection, saveResource, useLibraryRecords } from '../library'
+import MoveRecordForm from '../components/MoveRecordForm.vue'
+import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, useLibraryRecords } from '../library'
 import type { Collection, LearningResource } from '../library'
 
 const route = useRoute()
@@ -13,6 +14,8 @@ const direction = computed(() => data.value?.directions.find((item) =>
   resource.value ? item.id === resource.value.directionId : String(item.id) === route.query.direction,
 ))
 const resources = computed(() => data.value?.resources.filter((item) => item.directionId === direction.value?.id) ?? [])
+const otherResources = computed(() => data.value?.resources.filter((item) => item.directionId !== direction.value?.id)
+  .map((item) => ({ id: item.id, label: `${item.name} · ${data.value?.directions.find(({ id }) => id === item.directionId)?.name ?? ''}` })) ?? [])
 const directionForm = ref<Omit<Collection, 'id'> & { id?: number }>()
 const resourceForm = ref<Omit<LearningResource, 'id'> & { id?: number }>()
 
@@ -56,6 +59,15 @@ function submitResource() {
     await router.replace({ name: 'learning', query: { resource: item.id } })
   })
 }
+
+function moveResource(id: number) {
+  const directionId = direction.value?.id
+  if (!directionId) return
+  void submit(async () => {
+    await moveLearningResource(id, directionId)
+    await router.replace({ name: 'learning', query: { resource: id } })
+  })
+}
 </script>
 
 <template>
@@ -97,6 +109,10 @@ function submitResource() {
         </div>
       </div>
       <p v-if="direction.description" class="planning-empty">{{ direction.description }}</p>
+      <MoveRecordForm
+        v-if="!resourceForm" :key="direction.id" label="其他方向的资料" button="移入现有资料"
+        :choices="otherResources" :saving="saving" @move="moveResource"
+      />
       <div v-if="resources.length" class="record-board" aria-label="学习资料看板" role="group">
         <section v-for="(label, status) in resourceStates" :key="status" class="record-board-column" :aria-label="label">
           <h3>{{ label }}</h3>
@@ -112,6 +128,11 @@ function submitResource() {
       </div>
       <form v-if="resourceForm" class="planning-form planning-subsection" @submit.prevent="submitResource">
           <label>资料名称<input v-model="resourceForm.name" maxlength="200" required /></label>
+          <label>所属学习方向
+            <select v-model="resourceForm.directionId" :disabled="saving">
+              <option v-for="item in data.directions" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </label>
           <label>资料类型<select v-model="resourceForm.kind"><option v-for="(label, key) in resourceKinds" :key="key" :value="key">{{ label }}</option></select></label>
           <label>学习状态<select v-model="resourceForm.status"><option v-for="(label, key) in resourceStates" :key="key" :value="key">{{ label }}</option></select></label>
           <label class="planning-wide">学习笔记<textarea v-model="resourceForm.notes" rows="4" maxlength="8000" /></label>

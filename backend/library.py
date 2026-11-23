@@ -73,7 +73,7 @@ HOBBY_FIELDS = {
 }
 MOMENT_FIELDS = {
     "title": partial(title, name="时刻名称"), "year": calendar_year, "date": nullable(calendar_date),
-    "significance": partial(text, name="意义", maximum=8000), "goalId": identifier,
+    "significance": partial(text, name="意义", maximum=8000), "goalId": nullable(identifier),
 }
 
 COLUMNS = {
@@ -138,7 +138,7 @@ def validate_moment(connection, fields, previous):
     values = {**(previous or {}), **fields}
     if values.get("date") and int(values["date"][:4]) != values["year"]:
         raise invalid("日期须属于填写的年份。")
-    if "goalId" in fields:
+    if fields.get("goalId") is not None and fields["goalId"] != (previous or {}).get("goalId"):
         goal = require_reference(connection, "annual_goals", fields["goalId"], "找不到关联的年度目标。")
         completed = goal["completed"] if goal["target"] is None else goal["achieved"] >= goal["target"]
         if not completed:
@@ -147,10 +147,7 @@ def validate_moment(connection, fields, previous):
 
 def save_library_record(path: Path, resource: str, payload: dict, record_id: int | None) -> dict | None:
     table = resource.replace("-", "_")
-    validators = VALIDATORS[table]
-    if table == "moments" and record_id is not None:
-        validators = {name: validate for name, validate in validators.items() if name != "goalId"}
-    fields = read_fields(payload, validators, required=REQUIRED[table] if record_id is None else ())
+    fields = read_fields(payload, VALIDATORS[table], required=REQUIRED[table] if record_id is None else ())
     with closing(connect(path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         previous = None

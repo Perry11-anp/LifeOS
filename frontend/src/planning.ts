@@ -96,7 +96,7 @@ export function saveAnnualGoal(draft: Omit<AnnualGoal, 'id'>, id?: number) {
   return saveRecord<AnnualGoal>('/api/annual-goals', draft, id)
 }
 
-export function linkAnnualGoal(id: number, dreamId: number) {
+export function linkAnnualGoal(id: number, dreamId: number | null) {
   return saveRecord<AnnualGoal>('/api/annual-goals', { dreamId }, id)
 }
 

@@ -4,9 +4,12 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Action } from '../api'
 import { actionDetailLink, readPlanning } from '../planning'
 import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
+import ActionLinkPicker from '../components/ActionLinkPicker.vue'
 import AnnualGoalBoard from '../components/planning/AnnualGoalBoard.vue'
 import AnnualGoalForm from '../components/planning/AnnualGoalForm.vue'
+import AnnualMomentLinks from '../components/planning/AnnualMomentLinks.vue'
 import MonthGoalForm from '../components/planning/MonthGoalForm.vue'
+import MonthPracticeLinks from '../components/planning/MonthPracticeLinks.vue'
 import PlanActionForm from '../components/planning/PlanActionForm.vue'
 
 const route = useRoute()
@@ -127,6 +130,14 @@ function actionSaved(action: Action) {
   else actions[index] = action
   actionForm.value = undefined
 }
+
+function practiceLinkChanged(action: Action) {
+  if (!data.value) return
+  data.value.actions = data.value.actions.filter((item) => item.id !== action.id)
+  if (action.scheduled && data.value.monthGoals.some((month) => month.id === action.monthGoalId)) {
+    data.value.actions.push(action)
+  }
+}
 </script>
 
 <template>
@@ -199,9 +210,7 @@ function actionSaved(action: Action) {
         <RouterLink v-if="selectedGoal.dreamId" class="text-link" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
           查看关联理想
         </RouterLink>
-        <div v-if="selectedGoal.completed">
-          <RouterLink class="text-link" :to="{ name: 'moments', query: { goal: selectedGoal.id } }">记录为重要时刻</RouterLink>
-        </div>
+        <AnnualMomentLinks :key="selectedGoal.id" :goal="selectedGoal" />
 
         <section class="planning-subsection" aria-label="月目标">
           <div class="planning-header">
@@ -226,6 +235,7 @@ function actionSaved(action: Action) {
             <MonthGoalForm
               :key="monthForm === 'edit' ? selectedMonth?.id : 'new'"
               :annual-goal-id="selectedGoal.id"
+              :annual-goals="data.annualGoals"
               :year="data.year"
               :default-month="data.today.slice(5, 7)"
               :month-goal="monthForm === 'edit' ? selectedMonth : undefined"
@@ -252,6 +262,9 @@ function actionSaved(action: Action) {
                 <button type="button" class="secondary-button" @click="actionForm = 'new'">安排每日行动</button>
                 <RouterLink class="text-link" :to="{ name: 'practice', query: { month: selectedMonth.id, year: data.year } }">安排练习</RouterLink>
               </div>
+              <ActionLinkPicker :key="'plan-' + selectedMonth.id"
+                :source="{ kind: 'plan', sourceId: selectedMonth.id }" @updated="loadPlan" />
+              <MonthPracticeLinks :key="selectedMonth.id" :month-goal-id="selectedMonth.id" @changed="practiceLinkChanged" />
               <PlanActionForm
                 v-if="actionForm === 'new'"
                 :month-goal-id="selectedMonth.id"
@@ -277,6 +290,9 @@ function actionSaved(action: Action) {
                     <RouterLink v-if="action.kind === 'practice'" class="text-link" :to="actionDetailLink(action)!">查看练习</RouterLink>
                     <button v-else-if="actionForm !== action.id" type="button" class="secondary-button" @click="actionForm = action.id">更正行动</button>
                   </div>
+                  <ActionLinkPicker v-if="action.kind === 'plan' && actionForm !== action.id"
+                    :source="{ kind: 'plan', sourceId: selectedMonth.id }" :linked-action-id="action.id" :allow-link="false"
+                    @updated="loadPlan" />
                   <PlanActionForm
                     v-if="actionForm === action.id"
                     :key="action.id"

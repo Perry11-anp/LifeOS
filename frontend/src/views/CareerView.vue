@@ -2,8 +2,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { updateAction } from '../api'
+import MoveRecordForm from '../components/MoveRecordForm.vue'
+import ActionLinkPicker from '../components/ActionLinkPicker.vue'
 import {
-  createProjectTodo, projectStages, readCareer, saveCommunication, saveContact, saveProject, setProjectTodoCompleted,
+  createProjectTodo, moveCommunication, projectStages, readCareer, saveCommunication, saveContact, saveProject,
+  setProjectTodoCompleted, updateProjectTodo,
 } from '../career'
 import type { Communication, Contact, Project, ProjectTodo } from '../career'
 
@@ -19,6 +22,10 @@ const projects = computed(() => projectStages.map((stage) => ({
 })))
 const selectedProject = computed(() => data.value?.projects.find((item) => String(item.id) === route.query.project))
 const todoTitle = ref('')
+const todoProjectId = ref<number>()
+const editingTodoId = ref<number>()
+const otherTodos = computed(() => data.value?.todos.filter((item) => item.projectId !== selectedProject.value?.id)
+  .map((item) => ({ id: item.id, label: `${item.title} · ${data.value?.projects.find(({ id }) => id === item.projectId)?.name ?? ''}` })) ?? [])
 const todosByProject = computed(() => {
   const grouped = new Map<number, ProjectTodo[]>()
   for (const todo of data.value?.todos ?? []) {
@@ -39,10 +46,17 @@ const selectedContact = computed(() => data.value?.contacts.find((item) => Strin
 const communications = computed(() => data.value?.communications.filter(
   (item) => item.contactId === selectedContact.value?.id,
 ) ?? [])
+const otherCommunications = computed(() => data.value?.communications
+  .filter((item) => item.contactId !== selectedContact.value?.id && item.actionId === null)
+  .map((item) => ({
+    id: item.id,
+    label: `${item.date} · ${data.value?.contacts.find(({ id }) => id === item.contactId)?.name ?? ''} · ${item.notes.slice(0, 45)}`,
+  })) ?? [])
 
 const projectForm = ref<Pick<Project, 'name' | 'status' | 'delivery' | 'deadline' | 'nextStep' | 'actionDate'>>()
 const contactForm = ref<Omit<Contact, 'id' | 'actionId'>>()
-const communicationForm = ref<{ id?: number; date: string; notes: string; nextDate: string; actionId?: number }>()
+const communicationForm = ref<{ id?: number; contactId: number; date: string; notes: string; nextDate: string; actionId?: number; linked: boolean }>()
+const communicationContact = computed(() => data.value?.contacts.find((item) => item.id === communicationForm.value?.contactId))
 
 function editProject(project?: Project) {
   projectForm.value = {
@@ -63,6 +77,7 @@ function editContact(contact?: Contact) {
 function editCommunication(record?: Communication) {
   const today = data.value?.today ?? ''
   const contact = selectedContact.value
+  if (!contact) return
   let actionId: number | undefined
   if (typeof route.query.action === 'string' && /^[1-9][0-9]*$/.test(route.query.action)) {
     actionId = Number(route.query.action)
@@ -70,14 +85,14 @@ function editCommunication(record?: Communication) {
     actionId = contact.actionId
   }
   communicationForm.value = {
-    id: record?.id, date: record?.date ?? today, notes: record?.notes ?? '',
-    nextDate: '', actionId: record ? undefined : actionId,
+    id: record?.id, contactId: contact.id, date: record?.date ?? today, notes: record?.notes ?? '',
+    nextDate: '', actionId: record ? undefined : actionId, linked: Boolean(record?.actionId),
   }
   error.value = ''
 }
 
 function useFrequency() {
-  const frequency = selectedContact.value?.frequency
+  const frequency = communicationContact.value?.frequency
   const form = communicationForm.value
   if (!frequency || !form?.date) return
   const date = new Date(`${form.date}T00:00:00Z`)
@@ -134,36 +149,62 @@ function submitContact() {
 
 function submitCommunication() {
   const form = communicationForm.value
-  const contact = selectedContact.value
+  const contact = communicationContact.value
   if (!form || !contact) return
   void submit(async () => {
-    const values = { date: form.date, notes: form.notes }
+    const values = { date: form.date, notes: form.notes, contactId: contact.id }
     if (form.id) await saveCommunication(values, form.id)
     else {
-      await saveCommunication({
-        ...values, contactId: contact.id, actionId: form.actionId, nextDate: form.nextDate || undefined,
-      })
-      await router.replace({ name: 'career', query: { contact: contact.id } })
+      await saveCommunication({ ...values, actionId: form.actionId, nextDate: form.nextDate || undefined })
     }
+    await router.replace({ name: 'career', query: { contact: contact.id } })
     communicationForm.value = undefined
   })
 }
 
-function addTodo() {
-  const project = selectedProject.value
+function moveCommunicationToContact(id: number) {
+  const contactId = selectedContact.value?.id
+  if (!contactId) return
+  void submit(async () => { await moveCommunication(id, contactId) })
+}
+
+function resetTodoForm(projectId = selectedProject.value?.id) {
+  todoTitle.value = ''
+  todoProjectId.value = projectId
+  editingTodoId.value = undefined
+}
+
+function editTodo(todo: ProjectTodo) {
+  editingTodoId.value = todo.id
+  todoTitle.value = todo.title
+  todoProjectId.value = todo.projectId
+  error.value = ''
+}
+
+function submitTodo() {
+  const projectId = todoProjectId.value
   const title = todoTitle.value.trim()
-  if (!project || !title) return
+  const id = editingTodoId.value
+  if (!projectId || !title) return
   void submit(async () => {
-    await createProjectTodo(project.id, title)
-    if (selectedProject.value?.id === project.id) todoTitle.value = ''
+    if (id === undefined) await createProjectTodo(projectId, title)
+    else await updateProjectTodo(id, { projectId, title })
+    resetTodoForm()
+    if (projectId !== selectedProject.value?.id) await router.replace({ name: 'career', query: { project: projectId } })
   })
+}
+
+function moveTodoToProject(id: number) {
+  const projectId = selectedProject.value?.id
+  if (!projectId) return
+  void submit(async () => { await updateProjectTodo(id, { projectId }) })
 }
 
 function toggleTodo(todo: ProjectTodo) {
   void submit(async () => { await setProjectTodoCompleted(todo.id, !todo.completed) })
 }
 
-watch(() => selectedProject.value?.id, () => { todoTitle.value = '' })
+watch(() => selectedProject.value?.id, (id) => resetTodoForm(id))
 
 function toggleProjectAction(project: Project) {
   const actionId = project.actionId
@@ -251,6 +292,14 @@ onMounted(() => {
             {{ selectedProject.actionCompleted ? '恢复为待完成' : '完成这一步' }}
           </button>
         </div>
+        <ActionLinkPicker
+          :key="selectedProject.id"
+          :source="{ kind: 'project', sourceId: selectedProject.id }"
+          :linked-action-id="selectedProject.actionId"
+          :allow-link="!selectedProject.actionId || selectedProject.actionCompleted"
+          :disabled="saving"
+          @updated="load"
+        />
         <section class="planning-subsection" aria-label="项目 To Do">
           <h4>项目 To Do</h4>
           <p>已完成 {{ selectedProgress.completed }} / {{ selectedProgress.todos.length }} 项</p>
@@ -265,14 +314,25 @@ onMounted(() => {
                 />
                 {{ todo.title }}
               </label>
+              <button class="secondary-button" type="button" :disabled="saving" :aria-label="'编辑 To Do：' + todo.title" @click="editTodo(todo)">编辑 To Do</button>
             </li>
           </ul>
-          <form class="planning-form" @submit.prevent="addTodo">
+          <form class="planning-form" @submit.prevent="submitTodo">
             <label>To Do 名称<input v-model="todoTitle" maxlength="200" :readonly="saving" required /></label>
+            <label>To Do 所属项目
+              <select v-model="todoProjectId" :disabled="saving" required>
+                <option v-for="item in data.projects" :key="item.id" :value="item.id">{{ item.name }}</option>
+              </select>
+            </label>
             <div class="planning-actions">
-              <button class="secondary-button" type="submit" :disabled="saving || !todoTitle.trim()">添加 To Do</button>
+              <button class="secondary-button" type="submit" :disabled="saving || !todoTitle.trim()">{{ editingTodoId ? '保存 To Do' : '添加 To Do' }}</button>
+              <button v-if="editingTodoId" class="secondary-button" type="button" :disabled="saving" @click="resetTodoForm()">取消</button>
             </div>
           </form>
+          <MoveRecordForm
+            v-if="!editingTodoId" :key="selectedProject.id" label="其他项目的 To Do" button="移入现有 To Do"
+            :choices="otherTodos" :saving="saving" @move="moveTodoToProject"
+          />
         </section>
       </section>
 
@@ -333,19 +393,38 @@ onMounted(() => {
           <template v-if="selectedContact.frequency"><dt>联系频率</dt><dd>每 {{ selectedContact.frequency }} 天</dd></template>
           <template v-if="selectedContact.nextDate"><dt>下次跟进</dt><dd>{{ selectedContact.nextDate }}</dd></template>
         </dl>
+        <ActionLinkPicker
+          :key="selectedContact.id"
+          :source="{ kind: 'contact', sourceId: selectedContact.id }"
+          :linked-action-id="selectedContact.actionId"
+          :allow-link="!selectedContact.actionId"
+          :disabled="saving"
+          pending-only
+          @updated="load"
+        />
         <form v-if="communicationForm" class="planning-form" aria-label="沟通记录" @submit.prevent="submitCommunication">
           <label>沟通日期<input v-model="communicationForm.date" type="date" required /></label>
+          <label>沟通所属联系人
+            <select v-model="communicationForm.contactId" :disabled="saving || communicationForm.linked" @change="communicationForm.actionId = undefined" required>
+              <option v-for="item in data.contacts" :key="item.id" :value="item.id">{{ item.name }}</option>
+            </select>
+          </label>
           <label v-if="!communicationForm.id">安排下次跟进<input v-model="communicationForm.nextDate" type="date" /></label>
           <label class="planning-wide">沟通要点<textarea v-model="communicationForm.notes" rows="3" maxlength="2000" required /></label>
           <p v-if="communicationForm.actionId" class="planning-meta planning-wide">保存时将完成所关联的跟进事项。</p>
+          <p v-else-if="communicationForm.linked" class="planning-meta planning-wide">这条记录的联系人与已完成的跟进事项相同。</p>
           <div class="planning-actions planning-wide">
             <button class="primary-button" type="submit" :disabled="saving">保存沟通</button>
-            <button v-if="selectedContact.frequency && !communicationForm.id" class="secondary-button" type="button" @click="useFrequency">
+            <button v-if="communicationContact?.frequency && !communicationForm.id" class="secondary-button" type="button" @click="useFrequency">
               按频率填写下次日期
             </button>
             <button class="secondary-button" type="button" @click="communicationForm = undefined">取消</button>
           </div>
         </form>
+        <MoveRecordForm
+          v-else :key="selectedContact.id" label="其他联系人的独立沟通" button="移入现有沟通"
+          :choices="otherCommunications" :saving="saving" @move="moveCommunicationToContact"
+        />
         <div class="planning-subsection">
           <h4>沟通历史</h4>
           <ul v-if="communications.length" class="planning-action-list">

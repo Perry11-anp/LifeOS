@@ -18,7 +18,7 @@ const selected = computed(() => {
   return dreams.find((dream) => dream.id === Number(route.query.dream)) ?? dreams[0]
 })
 const goalToLink = ref<number | null>(null)
-const availableGoals = computed(() => data.value?.annualChoices.filter((goal) => goal.dreamId === null) ?? [])
+const availableGoals = computed(() => data.value?.annualChoices.filter((goal) => goal.dreamId !== selected.value?.id) ?? [])
 const dreamColumns = computed(() => {
   const dreams = data.value?.dreams ?? []
   const linkedIds = new Set(data.value?.dreamLinks.map((goal) => goal.dreamId))
@@ -29,23 +29,32 @@ const dreamColumns = computed(() => {
 })
 const linkedGoals = computed(() => data.value?.dreamLinks.filter((goal) => goal.dreamId === selected.value?.id) ?? [])
 
-async function attachGoal() {
-  if (!data.value || !selected.value || goalToLink.value === null || saving.value) return
+function goalOption(goal: PlanningData['annualChoices'][number]) {
+  const owner = data.value?.dreams.find((dream) => dream.id === goal.dreamId)
+  return `${goal.year} 年 · ${goal.title}${owner ? `（当前关联 ${owner.title}）` : ''}`
+}
+
+async function updateGoalLink(goalId: number, dreamId: number | null) {
+  if (!data.value || saving.value) return
   saving.value = true
   saveError.value = ''
   try {
-    const { id, dreamId, year, title } = await linkAnnualGoal(goalToLink.value, selected.value.id)
+    const { id, dreamId: savedDreamId, year, title } = await linkAnnualGoal(goalId, dreamId)
     const choice = data.value.annualChoices.find((goal) => goal.id === id)
-    if (choice && dreamId !== null) {
-      choice.dreamId = dreamId
-      data.value.dreamLinks.push({ id, dreamId, year, title })
-    }
+    if (choice) choice.dreamId = savedDreamId
+    const links = data.value.dreamLinks.filter((goal) => goal.id !== id)
+    if (savedDreamId !== null) links.push({ id, dreamId: savedDreamId, year, title })
+    data.value.dreamLinks = links.sort((first, second) => second.year - first.year || first.id - second.id)
     goalToLink.value = null
   } catch (error) {
     saveError.value = (error as Error).message
   } finally {
     saving.value = false
   }
+}
+
+function attachGoal() {
+  if (selected.value && goalToLink.value !== null) void updateGoalLink(goalToLink.value, selected.value.id)
 }
 
 async function loadDreams() {
@@ -156,19 +165,21 @@ onMounted(loadDreams)
         <h3>关联年度目标</h3>
         <p v-if="linkedGoals.length === 0" class="planning-empty">还没有关联年度目标。</p>
         <ul v-else class="planning-menu">
-          <li v-for="goal in linkedGoals" :key="goal.id">
+          <li v-for="goal in linkedGoals" :key="goal.id" class="dream-link-row">
             <RouterLink :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }">
               {{ goal.title }} <span class="planning-meta">{{ goal.year }} 年</span>
             </RouterLink>
+            <button class="secondary-button" type="button" :disabled="saving"
+              :aria-label="'解除关联：' + goal.title" @click="updateGoalLink(goal.id, null)">解除关联</button>
           </li>
         </ul>
         <form v-if="availableGoals.length" class="planning-form" @submit.prevent="attachGoal">
           <label>
             已有年度目标
             <select v-model="goalToLink" :disabled="saving" required>
-              <option :value="null" disabled>选择尚未关联理想的目标</option>
+              <option :value="null" disabled>选择要关联的目标</option>
               <option v-for="goal in availableGoals" :key="goal.id" :value="goal.id">
-                {{ goal.year }} 年 · {{ goal.title }}
+                {{ goalOption(goal) }}
               </option>
             </select>
           </label>
@@ -184,3 +195,16 @@ onMounted(loadDreams)
     </section>
   </div>
 </template>
+
+<style scoped>
+.dream-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.dream-link-row a {
+  flex: 1;
+}
+</style>

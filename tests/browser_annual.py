@@ -56,6 +56,72 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 expect(page.get_by_text("周末安排", exact=True)).to_be_visible()
                 page.get_by_role("link", name="查看关联理想").click()
                 expect(page.get_by_role("heading", name="保留家庭记忆")).to_be_visible()
+                page.get_by_role("button", name="新建理想", exact=True).click()
+                page.get_by_label("理想名称").fill("建立家庭档案")
+                page.get_by_role("button", name="保存理想").click()
+                page.get_by_role("combobox", name="已有年度目标").select_option(
+                    label="2025 年 · 整理相册（当前关联 保留家庭记忆）",
+                )
+                page.get_by_role("button", name="关联已有目标").click()
+                linked.click()
+                page.get_by_role("button", name="编辑年度目标").click()
+                expect(page.get_by_role("combobox", name="关联理想").locator("option:checked")).to_have_text("建立家庭档案")
+                page.get_by_role("combobox", name="关联理想").select_option(label="保留家庭记忆")
+                page.get_by_role("button", name="保存年度目标").click()
+                page.get_by_role("link", name="查看关联理想").click()
+                expect(page.get_by_role("heading", name="保留家庭记忆")).to_be_visible()
+                page.get_by_role("button", name="解除关联：整理相册").click()
+                expect(linked).to_have_count(0)
+                page.reload()
+                expect(unlinked.get_by_role("link", name="保留家庭记忆")).to_be_visible()
+
+    def test_existing_practice_can_be_linked_from_a_month_and_unlinked_from_practice(self):
+        with TemporaryDirectory() as directory:
+            server = create_server(
+                "127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR,
+                today=lambda: date(2026, 11, 22),
+            )
+            with serving(server) as origin, isolated_browser() as browser:
+                page, _ = local_page(browser, origin)
+
+                def create(resource, data):
+                    response = page.request.post(f"{origin}/api/{resource}", data=data)
+                    self.assertTrue(response.ok, response.text())
+                    return response.json()
+
+                year = create("annual-goals", {"year": 2026, "title": "演奏一首曲子"})
+                second = create("annual-goals", {"year": 2026, "title": "练习音阶"})
+                month = create("month-goals", {"annualGoalId": year["id"], "month": "2026-11", "title": "练指法"})
+                skill = create("skills", {"name": "钢琴"})
+                practice = create("actions", {
+                    "kind": "practice", "title": "节拍器慢练", "date": "2026-11-22", "skillId": skill["id"],
+                })
+                daily = create("actions", {"title": "检查琴谱"})
+                month_url = f"{origin}/#/annual-plan?year=2026&month={month['id']}"
+                page.goto(month_url)
+                page.get_by_role("button", name="关联已有每日事项").click()
+                page.get_by_role("combobox", name="已有每日事项").select_option(str(daily["id"]))
+                page.get_by_role("button", name="保存事项关联").click()
+                daily_row = page.get_by_role("listitem").filter(has=page.get_by_text("检查琴谱", exact=True))
+                expect(daily_row.get_by_text("检查琴谱", exact=True)).to_be_visible()
+                daily_row.get_by_role("button", name="解除事项关联").click()
+                expect(daily_row).to_have_count(0)
+                page.get_by_text("关联已有练习", exact=True).click()
+                page.get_by_role("combobox", name="已有练习").select_option(str(practice["id"]))
+                page.get_by_role("button", name="保存练习关联").click()
+                month_details = page.get_by_role("article", name="月计划详情")
+                expect(month_details.get_by_text("已完成 0 / 1 项行动")).to_be_visible()
+                page.get_by_role("button", name="编辑月目标").click()
+                page.get_by_role("combobox", name="所属年度目标").select_option(str(second["id"]))
+                page.get_by_role("button", name="保存月目标").click()
+                expect(page.get_by_role("region", name="年度目标详情").get_by_role("heading", name="练习音阶")).to_be_visible()
+                month_details.get_by_role("link", name="查看练习", exact=True).click()
+                page.get_by_role("button", name="更正练习信息").click()
+                page.get_by_role("combobox", name="关联月目标（可选）").select_option(label="无关联")
+                page.get_by_role("button", name="保存练习").click()
+                expect(page.get_by_role("link", name="查看月目标", exact=True)).to_have_count(0)
+                page.goto(month_url)
+                expect(month_details.get_by_text("已完成 0 / 0 项行动")).to_be_visible()
 
     def test_year_switch_and_month_review_preserve_qualitative_goal_and_action(self):
         with TemporaryDirectory() as directory:

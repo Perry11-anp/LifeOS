@@ -53,6 +53,16 @@ class LibraryTests(unittest.TestCase):
         self.assertIsNone(moment["date"])
         self.assertEqual(moment["goalId"], goal["id"])
 
+        self.write("annual-goals", {"completed": False}, goal["id"])
+        corrected = self.write("moments", {"goalId": goal["id"], "significance": "保留旧关联"}, moment["id"])
+        self.assertEqual(corrected["goalId"], goal["id"])
+        self.assertIsNone(self.write("moments", {"goalId": None}, moment["id"])["goalId"])
+        with self.assertRaises(ApiError):
+            self.write("moments", {"goalId": goal["id"]}, moment["id"])
+        other = self.write("annual-goals", {"title": "完成第二篇作品", "year": 2027, "completed": True})
+        self.write("moments", {"goalId": other["id"]}, moment["id"])
+        self.assertEqual(self.read("moments")["moments"], [{**corrected, "goalId": other["id"]}])
+
     def test_invalid_image_keeps_existing_entry(self):
         hobby = self.write("hobbies", {"name": "绘画"})
         values = {"hobbyId": hobby["id"], "name": "素描", "kind": "work", "date": "2026-11-22"}

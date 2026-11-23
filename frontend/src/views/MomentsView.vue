@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { readMoments, saveMoment, useLibraryRecords } from '../library'
 import type { Moment } from '../library'
@@ -8,11 +8,20 @@ const route = useRoute()
 const router = useRouter()
 const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readMoments)
 const selectedYear = ref<number | ''>('')
-const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId?: number }>()
+const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId: number | null }>()
+const originalGoalId = computed(() => data.value?.moments.find((record) => record.id === form.value?.id)?.goalId)
+const goalChoices = computed(() => data.value?.goals.filter((goal) => goal.completed || goal.id === originalGoalId.value) ?? [])
+const linkedMoment = computed(() => data.value?.moments.find((record) => String(record.id) === route.query.moment))
 const years = computed(() => [...new Set(data.value?.moments.map(({ year }) => year) ?? [])])
 const timeline = computed(() => years.value.filter((year) => !selectedYear.value || selectedYear.value === year))
 watch([years, () => route.query.year], ([available, query]) => {
   if (typeof query === 'string' && available.includes(Number(query))) selectedYear.value = Number(query)
+}, { immediate: true })
+watch(linkedMoment, async (record) => {
+  if (!record) return
+  selectedYear.value = record.year
+  await nextTick()
+  document.getElementById(`moment-${record.id}`)?.focus()
 }, { immediate: true })
 
 function openMoment(record?: Moment) {
@@ -20,7 +29,7 @@ function openMoment(record?: Moment) {
   form.value = {
     id: record?.id, title: record?.title ?? goal?.title ?? '',
     year: record?.year ?? Number(data.value?.today.slice(0, 4)), date: record?.date ?? '',
-    significance: record?.significance ?? '', goalId: record ? undefined : goal?.id,
+    significance: record?.significance ?? '', goalId: record ? record.goalId : goal?.id ?? null,
   }
   error.value = ''
 }
@@ -38,8 +47,10 @@ function submitMoment() {
   const entry = form.value
   if (!entry) return
   void submit(async () => {
-    const { id, date, ...values } = entry
-    const saved = await saveMoment({ ...values, date: date || null }, id)
+    const { id, date, goalId, ...values } = entry
+    const saved = await saveMoment({
+      ...values, date: date || null, goalId: id && goalId === originalGoalId.value ? undefined : goalId,
+    }, id)
     if (selectedYear.value) selectedYear.value = saved.year
     await closeForm()
   })
@@ -66,7 +77,15 @@ function submitMoment() {
           <input v-model="form.date" type="date" @change="form.date && (form.year = Number(form.date.slice(0, 4)))" />
         </label>
         <label class="planning-wide">意义<textarea v-model="form.significance" rows="4" maxlength="8000" /></label>
-        <p v-if="form.goalId" class="planning-meta planning-wide">已关联年度目标 {{ data.goals.find((item) => item.id === form?.goalId)?.title }}</p>
+        <label class="planning-wide">
+          关联年度目标
+          <select v-model="form.goalId" :disabled="saving">
+            <option :value="null">不关联年度目标</option>
+            <option v-for="goal in goalChoices" :key="goal.id" :value="goal.id">
+              {{ goal.year }} 年 · {{ goal.title }}{{ goal.completed ? '' : '（已关联，目标已重新打开）' }}
+            </option>
+          </select>
+        </label>
         <div class="planning-actions planning-wide">
           <button class="primary-button" type="submit" :disabled="saving">保存时刻</button>
           <button class="secondary-button" type="button" @click="closeForm">取消</button>
@@ -84,7 +103,10 @@ function submitMoment() {
         <section v-for="year in timeline" :key="year" class="record-board-column" :aria-label="`${year} 年`">
           <h3>{{ year }} 年</h3>
           <ul class="planning-action-list timeline">
-            <li v-for="record in data.moments.filter((item) => item.year === year)" :key="record.id">
+            <li
+              v-for="record in data.moments.filter((item) => item.year === year)" :id="`moment-${record.id}`"
+              :key="record.id" :aria-current="record.id === linkedMoment?.id ? 'true' : undefined" tabindex="-1"
+            >
               <div class="planning-header">
                 <h4>{{ record.title }}</h4>
                 <button class="secondary-button" type="button" @click="openMoment(record)">更正时刻</button>
@@ -106,5 +128,6 @@ function submitMoment() {
 <style scoped>
 .year-select select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
 .timeline { border-left: 2px solid var(--active); padding-left: 8px; }
+.timeline [aria-current="true"] { border-color: var(--green); }
 .significance { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

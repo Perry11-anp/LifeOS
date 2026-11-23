@@ -14,6 +14,50 @@ TODAY = "2026-11-22"
 
 
 class CareerBrowserTest(unittest.TestCase):
+    def test_todo_and_communication_can_change_parent_from_either_form(self):
+        directory = self.enterContext(TemporaryDirectory())
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC,
+                               today=lambda: date.fromisoformat(TODAY))
+        with serving(server) as origin, isolated_browser() as browser:
+            page, _ = local_page(browser, origin)
+
+            def create(endpoint, values):
+                response = page.request.post(f"{origin}/api/{endpoint}", data=values)
+                self.assertTrue(response.ok, response.text())
+                return response.json()["id"]
+
+            original = create("career-projects", {"name": "报告"})
+            destination = create("career-projects", {"name": "资料库"})
+            create("career-todos", {"projectId": original, "title": "整理图表"})
+            page.goto(f"{origin}/#/career?project={destination}")
+            page.get_by_label("其他项目的 To Do").select_option(label="整理图表 · 报告")
+            page.get_by_role("button", name="移入现有 To Do").click()
+            todo = page.get_by_role("checkbox", name="整理图表")
+            expect(todo).to_be_visible()
+            todo.click()
+            expect(todo).to_be_checked()
+            page.get_by_role("button", name="编辑 To Do：整理图表").click()
+            page.get_by_label("To Do 所属项目").select_option(label="报告")
+            page.get_by_role("button", name="保存 To Do").click()
+            expect(page.get_by_role("heading", name="报告", exact=True)).to_be_visible()
+            page.reload()
+            expect(todo).to_be_checked()
+
+            original = create("career-contacts", {"name": "顾敏"})
+            destination = create("career-contacts", {"name": "谢明"})
+            create("career-communications", {"contactId": original, "date": TODAY, "notes": "分享资料"})
+            page.goto(f"{origin}/#/career?contact={destination}")
+            page.reload()
+            page.get_by_label("其他联系人的独立沟通").select_option(label=f"{TODAY} · 顾敏 · 分享资料")
+            page.get_by_role("button", name="移入现有沟通").click()
+            expect(page.get_by_text("分享资料", exact=True)).to_be_visible()
+            page.get_by_role("button", name="更正沟通").click()
+            page.get_by_label("沟通所属联系人").select_option(label="顾敏")
+            page.get_by_role("button", name="保存沟通").click()
+            expect(page.get_by_role("heading", name="顾敏", exact=True)).to_be_visible()
+            page.reload()
+            expect(page.get_by_text("分享资料", exact=True)).to_be_visible()
+
     def test_a04_project_board_and_contact_followup_from_home(self):
         directory = self.enterContext(TemporaryDirectory())
         server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC,

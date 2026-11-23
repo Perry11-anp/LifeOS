@@ -63,11 +63,15 @@ class CareerTests(unittest.TestCase):
             self.write("career-communications", communication)
         with self.assertRaises(RecordValidationError):
             self.write("actions", {"completed": False}, action["id"])
+        other_contact = self.write("career-contacts", {"name": "另一位联系人"})
+        with self.assertRaises(ApiError):
+            self.write("career-communications", {"contactId": other_contact["id"]}, record["id"])
         self.write("career-communications", {"notes": "对方已读完"}, record["id"])
         later, = self.read("actions", "date=2026-12-06")["actions"]
         self.assertFalse(later["completed"])
         self.assertEqual(later["contactId"], contact["id"])
         self.assertEqual([item["notes"] for item in self.read("career")["communications"]], ["对方已读完", "约好看初稿"])
+        self.assertEqual(self.read("career")["communications"][0]["contactId"], contact["id"])
 
     def test_backup_roundtrip_and_invalid_scheduled_step(self):
         with self.assertRaises(ApiError):

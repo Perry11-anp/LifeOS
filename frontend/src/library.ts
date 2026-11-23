@@ -116,12 +116,24 @@ export function saveResource(values: Omit<LearningResource, 'id'>, id?: number) 
   return saveRecord<LearningResource>('/api/learning-resources', values, id)
 }
 
+export function moveLearningResource(id: number, directionId: number) {
+  return saveRecord<LearningResource>('/api/learning-resources', { directionId }, id)
+}
+
 export function saveHobbyEntry(values: Omit<HobbyEntry, 'id' | 'attachmentId'> & { image?: { name: string; data: string } | null }, id?: number) {
   return saveRecord<HobbyEntry>('/api/hobby-entries', values, id)
 }
 
-export function saveMoment(values: Omit<Moment, 'id' | 'goalId'> & { goalId?: number }, id?: number) {
+export function moveHobbyEntry(id: number, hobbyId: number) {
+  return saveRecord<HobbyEntry>('/api/hobby-entries', { hobbyId }, id)
+}
+
+export function saveMoment(values: Omit<Moment, 'id' | 'goalId'> & { goalId?: number | null }, id?: number) {
   return saveRecord<Moment>('/api/moments', values, id)
+}
+
+export function setMomentGoal(id: number, goalId: number | null) {
+  return saveRecord<Moment>('/api/moments', { goalId }, id)
 }
 
 export function saveLibraryAction(source: { kind: 'learning'; resourceId: number } | { kind: 'hobby'; hobbyId: number }, title: string, date: string) {

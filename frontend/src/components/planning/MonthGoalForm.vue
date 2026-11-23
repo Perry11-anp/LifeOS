@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { saveMonthGoal } from '../../planning'
-import type { MonthGoal } from '../../planning'
+import type { AnnualGoal, MonthGoal } from '../../planning'
 
-const props = defineProps<{ annualGoalId: number; year: number; defaultMonth: string; monthGoal?: MonthGoal }>()
+const props = defineProps<{ annualGoalId: number; annualGoals: AnnualGoal[]; year: number; defaultMonth: string; monthGoal?: MonthGoal }>()
 const emit = defineEmits<{ saved: [goal: MonthGoal]; cancelled: [] }>()
 const year = String(props.year).padStart(4, '0')
 const draft = ref<Omit<MonthGoal, 'id'>>({
@@ -33,6 +33,12 @@ async function submit() {
 <template>
   <form class="planning-form" @submit.prevent="submit">
     <label class="planning-wide">月目标名称<input v-model="draft.title" maxlength="200" :readonly="pending" required /></label>
+    <label>
+      所属年度目标
+      <select v-model="draft.annualGoalId" :disabled="pending" required>
+        <option v-for="goal in annualGoals" :key="goal.id" :value="goal.id">{{ goal.title }}</option>
+      </select>
+    </label>
     <label>
       计划月份
       <input v-model="draft.month" type="month" :min="`${year}-01`" :max="`${year}-12`" :readonly="pending" required />
