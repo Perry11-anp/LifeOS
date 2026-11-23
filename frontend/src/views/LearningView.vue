@@ -97,13 +97,19 @@ function submitResource() {
         </div>
       </div>
       <p v-if="direction.description" class="planning-empty">{{ direction.description }}</p>
-      <ul v-if="resources.length" class="planning-menu">
-        <li v-for="item in resources" :key="item.id">
-          <RouterLink :to="{ name: 'learning', query: { resource: item.id } }" :aria-current="item.id === resource?.id ? 'true' : undefined">
-            {{ item.name }} <span class="planning-meta">{{ resourceKinds[item.kind] }} · {{ resourceStates[item.status] }}</span>
-          </RouterLink>
-        </li>
-      </ul>
+      <div v-if="resources.length" class="record-board" aria-label="学习资料看板" role="group">
+        <section v-for="(label, status) in resourceStates" :key="status" class="record-board-column" :aria-label="label">
+          <h3>{{ label }}</h3>
+          <p v-if="!resources.some((item) => item.status === status)" class="planning-meta">暂无资料</p>
+          <ul v-else class="planning-menu">
+            <li v-for="item in resources.filter((resource) => resource.status === status)" :key="item.id">
+              <RouterLink :to="{ name: 'learning', query: { resource: item.id } }" :aria-current="item.id === resource?.id ? 'true' : undefined">
+                {{ item.name }} <span class="planning-meta">{{ resourceKinds[item.kind] }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+      </div>
       <form v-if="resourceForm" class="planning-form planning-subsection" @submit.prevent="submitResource">
           <label>资料名称<input v-model="resourceForm.name" maxlength="200" required /></label>
           <label>资料类型<select v-model="resourceForm.kind"><option v-for="(label, key) in resourceKinds" :key="key" :value="key">{{ label }}</option></select></label>

@@ -10,6 +10,10 @@ const router = useRouter()
 const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readHobbies)
 const hobby = computed(() => data.value?.hobbies.find((item) => String(item.id) === route.query.hobby))
 const entries = computed(() => data.value?.entries.filter((item) => item.hobbyId === hobby.value?.id) ?? [])
+const entryColumns = [
+  { kind: 'activity', label: '活动' },
+  { kind: 'work', label: '作品' },
+] as const
 const hobbyForm = ref<Omit<Collection, 'id'> & { id?: number }>()
 const entryForm = ref<Omit<HobbyEntry, 'id' | 'rating'> & { id?: number; rating: number | string; image?: File; removeImage: boolean }>()
 
@@ -120,20 +124,26 @@ function submitEntry() {
           <button class="secondary-button" type="button" @click="entryForm = undefined">取消</button>
         </div>
       </form>
-      <article v-for="entry in entries" :key="entry.id" class="planning-subsection">
-        <div class="planning-header">
-          <h3>{{ entry.name }}</h3>
-          <button class="secondary-button" type="button" @click="openEntry(entry)">编辑记录</button>
-        </div>
-        <p class="planning-meta">
-          {{ entry.kind === 'work' ? '作品' : '活动' }} · <time :datetime="entry.date">{{ entry.date }}</time>
-          <span v-if="entry.location"> · {{ entry.location }}</span><span v-if="entry.rating"> · {{ entry.rating }}/10 分</span>
-        </p>
-        <p v-if="entry.notes" class="entry-notes">{{ entry.notes }}</p>
-        <a v-if="entry.attachmentId" class="work-image" :href="`/api/attachments/${entry.attachmentId}`" target="_blank" rel="noopener">
-          <img :src="`/api/attachments/${entry.attachmentId}`" :alt="entry.name" loading="lazy" />
-        </a>
-      </article>
+      <div v-if="entries.length" class="record-board" aria-label="活动与作品看板" role="group">
+        <section v-for="column in entryColumns" :key="column.kind" class="record-board-column" :aria-label="column.label">
+          <h3>{{ column.label }}</h3>
+          <p v-if="!entries.some((entry) => entry.kind === column.kind)" class="planning-meta">暂无记录</p>
+          <article v-for="entry in entries.filter((item) => item.kind === column.kind)" :key="entry.id" class="planning-subsection">
+            <div class="planning-header">
+              <h4>{{ entry.name }}</h4>
+              <button class="secondary-button" type="button" @click="openEntry(entry)">编辑记录</button>
+            </div>
+            <p class="planning-meta">
+              {{ entry.kind === 'work' ? '作品' : '活动' }} · <time :datetime="entry.date">{{ entry.date }}</time>
+              <span v-if="entry.location"> · {{ entry.location }}</span><span v-if="entry.rating"> · {{ entry.rating }}/10 分</span>
+            </p>
+            <p v-if="entry.notes" class="entry-notes">{{ entry.notes }}</p>
+            <a v-if="entry.attachmentId" class="work-image" :href="`/api/attachments/${entry.attachmentId}`" target="_blank" rel="noopener">
+              <img :src="`/api/attachments/${entry.attachmentId}`" :alt="entry.name" loading="lazy" />
+            </a>
+          </article>
+        </section>
+      </div>
       <LibraryActions
         :key="hobby.id" :today="data.today" :source="{ kind: 'hobby', hobbyId: hobby.id }"
         :actions="data.actions.filter((action) => action.hobbyId === hobby?.id)" label="安排下次活动" @updated="load"

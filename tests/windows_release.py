@@ -104,7 +104,7 @@ def seed_acceptance_profile(page):
     for day, value in ((today - timedelta(days=1), 7100), (today, 7075)):
         save_api(page, "health-records", {"kind": "weight", "date": day.isoformat(), "value": value})
     save_api(page, "settings", {"homeSummaries": ["annual-plan", "wealth", "practice"]}, "PATCH")
-    return {"date": scheduled, "year": today.year}
+    return {"date": scheduled, "year": today.year, "annualId": annual["id"]}
 
 
 def verify_acceptance_profile(page, sample):
@@ -123,7 +123,7 @@ def verify_acceptance_profile(page, sample):
     page.get_by_role("button", name="切换年份").click()
     page.get_by_label("录入月份").select_option(sample["date"][:7])
     expect(page.get_by_text("本月结余 ¥3,000.00")).to_be_visible()
-    expect(page.get_by_text("已确认净资产 ¥6,500.00")).to_be_visible()
+    expect(page.get_by_role("region", name="月末资产负债")).to_contain_text("已确认净资产 ¥6,500.00")
     navigate(page, "首页总览")
     expect(page.get_by_role("region", name="模块摘要").get_by_role("heading", level=3)).to_have_text(
         ["年度计划", "财富管理", "刻意练习"],
@@ -194,6 +194,18 @@ class WindowsReleaseTest(unittest.TestCase):
             image = root / "artwork.png"
             with release_page(root / "source", port) as (page, origin):
                 sample = seed_acceptance_profile(page)
+                save_api(page, f"annual-goals/{sample['annualId']}", {"priority": "本月优先"}, "PATCH")
+                save_api(page, "annual-goals", {"title": "完成封面设计", "year": sample["year"]})
+                navigate(page, "人生理想")
+                page.get_by_role("button", name="新建理想").click()
+                page.get_by_label("理想名称").fill("出版画册")
+                page.get_by_role("button", name="保存理想").click()
+                page.get_by_role("combobox", name="已有年度目标").select_option(
+                    label=f"{sample['year']} 年 · 完成封面设计",
+                )
+                page.get_by_role("button", name="关联已有目标").click()
+                expect(page.get_by_role("region", name="理想详情").get_by_role("link", name="完成封面设计")).to_be_visible()
+                navigate(page, "首页总览")
                 page.get_by_role("heading", name="今日计划").screenshot(path=image)
                 hobby = save_api(page, "hobbies", {"name": "水彩"})
                 direction = save_api(page, "learning-directions", {"name": "配色"})
@@ -203,6 +215,12 @@ class WindowsReleaseTest(unittest.TestCase):
                 })
                 save_api(page, "moments", {"title": "第一次写生", "year": sample["year"]})
                 save_api(page, "career-projects", {"name": "整理画册", "status": "active", "delivery": "初稿"})
+                navigate(page, "事业发展")
+                page.get_by_role("link", name="整理画册").click()
+                page.get_by_role("textbox", name="To Do 名称").fill("选择封面")
+                page.get_by_role("button", name="添加 To Do").click()
+                page.get_by_role("checkbox", name="选择封面").click()
+                expect(page.get_by_role("progressbar", name="整理画册的 To Do 进度")).to_have_attribute("value", "1")
                 save_api(page, "career-contacts", {"name": "同学", "background": "美术课认识"})
                 navigate(page, "兴趣爱好")
                 page.get_by_role("link", name="水彩", exact=True).click()
@@ -246,9 +264,32 @@ class WindowsReleaseTest(unittest.TestCase):
                 expect(page.get_by_role("region", name="活动安排")).to_have_css("padding-top", "21px")
                 navigate(page, "首页总览")
                 verify_acceptance_profile(page, sample)
+                navigate(page, "财富管理")
+                expect(page.get_by_role("region", name="月度盘点看板")).to_be_visible()
+                navigate(page, "人生理想")
+                linked_dreams = page.get_by_role("group", name="理想看板").get_by_role("region", name="已有年度目标")
+                expect(linked_dreams).to_contain_text("弹奏音乐")
+                linked_dreams.get_by_role("link", name="出版画册").click()
+                expect(page.get_by_role("region", name="理想详情").get_by_role("link", name="完成封面设计")).to_be_visible()
+                navigate(page, "年度计划")
+                board = page.get_by_role("region", name="年度目标看板")
+                expect(board.get_by_text("优先级：本月优先")).to_be_visible()
+                board.get_by_text("月计划与每日行动").click()
+                expect(board.get_by_role("link", name="查看每日行动：慢练指法")).to_be_visible()
+                navigate(page, "事业发展")
+                expect(page.get_by_role("progressbar", name="整理画册的 To Do 进度")).to_have_attribute("value", "1")
+                navigate(page, "刻意练习")
+                expect(page.get_by_role("group", name="练习看板").get_by_role("region", name="练习记录")).to_contain_text("慢练指法")
+                navigate(page, "终身学习")
+                page.get_by_role("link", name="配色", exact=True).click()
+                expect(page.get_by_role("group", name="学习资料看板").get_by_role("region", name="在学")).to_contain_text("色彩基础")
+                navigate(page, "重要时刻")
+                expect(page.get_by_role("group", name="重要时刻看板")).to_contain_text("第一次写生")
                 navigate(page, "兴趣爱好")
                 page.get_by_role("link", name="水彩", exact=True).click()
-                restored_image = page.get_by_role("img", name="练习作品")
+                restored_image = page.get_by_role("group", name="活动与作品看板").get_by_role(
+                    "region", name="作品",
+                ).get_by_role("img", name="练习作品")
                 expect(restored_image).to_be_visible()
                 expect(restored_image).to_have_js_property("complete", True)
                 self.assertGreater(restored_image.evaluate("(image) => image.naturalWidth"), 0)
@@ -321,7 +362,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 page.get_by_role("button", name="安排运动").click()
                 page.get_by_label("安排的运动项目").fill("散步")
                 page.get_by_role("button", name="保存运动安排").click()
-                expect(page.get_by_role("list", name="当日运动").get_by_text("散步")).to_be_visible()
+                expect(page.get_by_role("list", name="待完成运动").get_by_text("散步")).to_be_visible()
                 nav.get_by_role("link", name="首页总览", exact=True).click()
                 exercise = page.get_by_role("listitem").filter(has_text="散步")
                 exercise.get_by_role("button", name="完成运动").click()

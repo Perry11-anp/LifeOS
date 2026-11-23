@@ -24,6 +24,14 @@ const selectedDate = computed(() => {
 })
 const history = computed(() => data.value?.records.filter((record) => filter.value === 'all' || filter.value === record.kind))
 
+const activityColumns = computed(() => {
+  const activities = data.value?.activities ?? []
+  return [
+    { label: '待完成运动', items: activities.filter((activity) => !activity.performedOn) },
+    { label: '已完成运动', items: activities.filter((activity) => activity.performedOn) },
+  ]
+})
+
 async function load() {
   const request = ++sequence
   loadError.value = ''
@@ -147,13 +155,19 @@ watch([data, () => route.query.record], ([loaded, query]) => {
         <label for="health-date">查看安排日期</label>
         <input id="health-date" type="date" :value="data.date" @change="changeDate" />
       </div>
-      <ul v-if="data.activities.length" class="planning-action-list" aria-label="当日运动">
-        <HealthActivityRow
-          v-for="activity in data.activities" :key="`${activity.scheduleId}-${activity.originalDate}`"
-          :activity="activity" :selected="String(activity.scheduleId) === route.query.activity && activity.originalDate === route.query.occurrence"
-          @updated="load"
-        />
-      </ul>
+      <div v-if="data.activities.length" class="record-board health-board" aria-label="当日运动看板" role="group">
+        <section v-for="column in activityColumns" :key="column.label" class="record-board-column" :aria-label="column.label">
+          <h3>{{ column.label }}</h3>
+          <p v-if="!column.items.length" class="planning-meta">暂无运动</p>
+          <ul v-else class="planning-action-list" :aria-label="column.label">
+            <HealthActivityRow
+              v-for="activity in column.items" :key="`${activity.scheduleId}-${activity.originalDate}`"
+              :activity="activity" :selected="String(activity.scheduleId) === route.query.activity && activity.originalDate === route.query.occurrence"
+              @updated="load"
+            />
+          </ul>
+        </section>
+      </div>
       <p v-else class="planning-empty">所选日期没有运动安排。</p>
       <details v-if="data.schedules.length" class="planning-subsection">
         <summary>全部运动安排</summary>
@@ -237,6 +251,7 @@ watch([data, () => route.query.record], ([loaded, query]) => {
 </template>
 
 <style scoped>
+.health-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
 .planning-year input { width: 10rem; }
 .health-filter select {
   min-height: 38px;

@@ -43,7 +43,9 @@ class PlanningBrowserTest(unittest.TestCase):
         expect(page.get_by_role("heading", name="分手慢练", exact=True)).to_be_visible()
 
     def correct_practice_and_revisit_goal(self, page):
-        history = page.get_by_role("region", name="练习记录")
+        board = page.get_by_role("group", name="练习看板")
+        history = board.get_by_role("region", name="练习记录")
+        expect(board.get_by_role("region", name="已安排练习")).to_be_visible()
         practice = history.get_by_role("listitem").filter(has_text="分手慢练")
         expect(practice).to_have_count(1)
         expect(practice).to_contain_text("左手节奏更稳了")

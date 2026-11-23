@@ -19,6 +19,14 @@ const selected = computed(() => {
 })
 const goalToLink = ref<number | null>(null)
 const availableGoals = computed(() => data.value?.annualChoices.filter((goal) => goal.dreamId === null) ?? [])
+const dreamColumns = computed(() => {
+  const dreams = data.value?.dreams ?? []
+  const linkedIds = new Set(data.value?.dreamLinks.map((goal) => goal.dreamId))
+  return [
+    { name: '待关联年度目标', items: dreams.filter((dream) => !linkedIds.has(dream.id)) },
+    { name: '已有年度目标', items: dreams.filter((dream) => linkedIds.has(dream.id)) },
+  ]
+})
 const linkedGoals = computed(() => data.value?.dreamLinks.filter((goal) => goal.dreamId === selected.value?.id) ?? [])
 
 async function attachGoal() {
@@ -93,24 +101,30 @@ onMounted(loadDreams)
   </div>
 
   <div v-else-if="data" class="planning-view">
-    <section class="panel planning-panel" aria-label="理想列表">
+    <section class="panel planning-panel" aria-labelledby="dream-board-title">
       <div class="planning-header">
-        <h2>理想列表</h2>
+        <h2 id="dream-board-title">理想看板</h2>
         <button type="button" class="primary-button" :disabled="saving" @click="openForm()">新建理想</button>
       </div>
       <p v-if="data.dreams.length === 0 && mode === 'view'" class="planning-empty">还没有理想。</p>
-      <ul v-if="data.dreams.length" class="planning-menu">
-        <li v-for="dream in data.dreams" :key="dream.id">
-          <RouterLink
-            :to="{ name: 'dreams', query: { dream: dream.id } }"
-            :aria-current="dream.id === selected?.id ? 'true' : undefined"
-            @click="mode = 'view'; goalToLink = null; saveError = ''"
-          >
-            {{ dream.title }}
-            <time v-if="dream.targetDate" class="planning-meta" :datetime="dream.targetDate">{{ dream.targetDate }}</time>
-          </RouterLink>
-        </li>
-      </ul>
+      <div v-if="data.dreams.length" class="record-board" aria-label="理想看板" role="group">
+        <section v-for="column in dreamColumns" :key="column.name" class="record-board-column" :aria-label="column.name">
+          <h3>{{ column.name }}</h3>
+          <p v-if="!column.items.length" class="planning-meta">暂无理想</p>
+          <ul v-else class="planning-menu">
+            <li v-for="dream in column.items" :key="dream.id">
+              <RouterLink
+                :to="{ name: 'dreams', query: { dream: dream.id } }"
+                :aria-current="dream.id === selected?.id ? 'true' : undefined"
+                @click="mode = 'view'; goalToLink = null; saveError = ''"
+              >
+                {{ dream.title }}
+                <time v-if="dream.targetDate" class="planning-meta" :datetime="dream.targetDate">{{ dream.targetDate }}</time>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+      </div>
     </section>
 
     <section v-if="mode !== 'view'" class="panel planning-panel" aria-labelledby="dream-form-title">

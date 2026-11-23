@@ -6,11 +6,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.venv/Scripts/python.exe'
-$release = Join-Path $root 'dist/M8/LifeOS/LifeOS.exe'
+$release = Join-Path $root 'dist/LifeOS/LifeOS.exe'
 $test = Join-Path $root 'tests/windows_release.py'
 
 if (-not (Test-Path -LiteralPath $python)) { throw 'Run scripts/setup.ps1 first.' }
-if (-not (Test-Path -LiteralPath $release)) { throw 'Run scripts/build.ps1 -Milestone M8 first.' }
+if (-not (Test-Path -LiteralPath $release)) { throw 'Run scripts/build.ps1 first.' }
 
 function Get-ActiveAdapter {
     Get-NetAdapter | Where-Object Status -eq 'Up'
@@ -25,7 +25,7 @@ while ($activeAdapters = @(Get-ActiveAdapter)) {
     Start-Sleep -Seconds 2
 }
 
-Write-Output "Starting M8 acceptance with all adapters disconnected at $((Get-Date).ToString('o'))."
+Write-Output "Starting LifeOS release acceptance with all adapters disconnected at $((Get-Date).ToString('o'))."
 $env:PYTHONIOENCODING = 'utf-8'
 & $python $test $release
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -33,4 +33,4 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($activeAdapters = @(Get-ActiveAdapter)) {
     throw "Windows reconnected before the tests finished: $($activeAdapters.Name -join ', ')."
 }
-Write-Output "Verified M8 acceptance with all adapters disconnected at $((Get-Date).ToString('o'))."
+Write-Output "Verified LifeOS release acceptance with all adapters disconnected at $((Get-Date).ToString('o'))."

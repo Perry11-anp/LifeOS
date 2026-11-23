@@ -80,23 +80,25 @@ function submitMoment() {
         </select>
       </label>
       <p v-else-if="!form" class="planning-empty">暂无重要时刻。</p>
-      <section v-for="year in timeline" :key="year" class="planning-subsection" :aria-label="`${year} 年`">
-        <h3>{{ year }} 年</h3>
-        <ul class="planning-action-list timeline">
-          <li v-for="record in data.moments.filter((item) => item.year === year)" :key="record.id">
-            <div class="planning-header">
-              <h4>{{ record.title }}</h4>
-              <button class="secondary-button" type="button" @click="openMoment(record)">更正时刻</button>
-            </div>
-            <p class="planning-meta">{{ record.date ?? `只记得 ${year} 年` }}</p>
-            <p v-if="record.significance" class="significance">{{ record.significance }}</p>
-            <RouterLink
-              v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id"
-              class="text-link" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
-            >查看年度目标 · {{ goal.title }}</RouterLink>
-          </li>
-        </ul>
-      </section>
+      <div v-if="timeline.length" class="record-board" aria-label="重要时刻看板" role="group">
+        <section v-for="year in timeline" :key="year" class="record-board-column" :aria-label="`${year} 年`">
+          <h3>{{ year }} 年</h3>
+          <ul class="planning-action-list timeline">
+            <li v-for="record in data.moments.filter((item) => item.year === year)" :key="record.id">
+              <div class="planning-header">
+                <h4>{{ record.title }}</h4>
+                <button class="secondary-button" type="button" @click="openMoment(record)">更正时刻</button>
+              </div>
+              <p class="planning-meta">{{ record.date ?? `只记得 ${year} 年` }}</p>
+              <p v-if="record.significance" class="significance">{{ record.significance }}</p>
+              <RouterLink
+                v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id"
+                class="text-link" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
+              >查看年度目标 · {{ goal.title }}</RouterLink>
+            </li>
+          </ul>
+        </section>
+      </div>
     </section>
   </div>
 </template>

@@ -32,6 +32,15 @@ const groups = computed(() => [
   { name: '负债', items: data.value?.items.filter((item) => item.kind === 'liability') ?? [] },
 ].filter((group) => group.items.length))
 
+const reviewColumns = computed(() => {
+  const months = data.value?.months ?? []
+  return [
+    { label: '未盘点', months: months.filter((month) => !month.confirmed && !month.draft) },
+    { label: '有盘点草稿', months: months.filter((month) => month.draft) },
+    { label: '已确认', months: months.filter((month) => month.confirmed && !month.draft) },
+  ]
+})
+
 function displayedBalance(month: WealthMonth, item: WealthItem) {
   return (month.confirmed?.balances ?? month.draft)?.[item.id]
 }
@@ -130,6 +139,25 @@ watch(year, () => {
     </div>
 
     <WealthMonthEditor :key="selected.month" :record="selected" :items="data.items" :refresh="load" />
+
+    <section class="panel planning-panel" aria-label="月度盘点看板">
+      <h2>月度盘点看板</h2>
+      <div class="record-board">
+        <section v-for="column in reviewColumns" :key="column.label" class="record-board-column" :aria-label="column.label">
+          <h3>{{ column.label }}</h3>
+          <p v-if="!column.months.length" class="planning-meta">暂无月份</p>
+          <ul v-else class="planning-menu">
+            <li v-for="record in column.months" :key="record.month">
+              <RouterLink :to="wealthMonthLink(record.month)" :aria-current="record.month === selected.month ? 'true' : undefined">
+                {{ monthNumber(record.month) }} 月盘点
+                <span class="planning-meta">{{ reviewStatus(record) }}</span>
+                <span v-if="record.confirmed" class="planning-meta">净资产 {{ money(record.confirmed.netWorth) }}</span>
+              </RouterLink>
+            </li>
+          </ul>
+        </section>
+      </div>
+    </section>
 
     <section class="panel planning-panel" aria-labelledby="wealth-year-table">
       <h2 id="wealth-year-table">全年盘点表</h2>

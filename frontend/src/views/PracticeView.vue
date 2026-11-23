@@ -385,58 +385,64 @@ onMounted(loadPractice)
         </form>
       </section>
 
-      <section v-for="group in actionGroups" :key="group.name" class="panel practice-panel" :aria-label="group.name">
-        <h2>{{ group.name }}</h2>
-        <p v-if="!group.actions.length" class="practice-muted">{{ group.empty }}</p>
-        <ul v-else class="practice-list">
-          <li
-            v-for="action in group.actions"
-            :id="`practice-action-${action.id}`"
-            :key="action.id"
-            class="practice-record"
-            :class="{ highlighted: action.id === linkedActionId }"
-          >
-            <div class="practice-heading">
-              <div>
-                <h3>{{ action.title }}</h3>
-                <p class="practice-muted">
-                  <time :datetime="action.result?.practicedOn ?? action.date">{{ action.result?.practicedOn ?? action.date }}</time>
-                  <template v-if="action.result"> · {{ action.result.minutes }} 分钟</template>
-                </p>
+      <div class="record-board practice-board" aria-label="练习看板" role="group">
+        <section v-for="group in actionGroups" :key="group.name" class="record-board-column" :aria-label="group.name">
+          <h2>{{ group.name }}</h2>
+          <p v-if="!group.actions.length" class="practice-muted">{{ group.empty }}</p>
+          <ul v-else class="practice-list">
+            <li
+              v-for="action in group.actions"
+              :id="`practice-action-${action.id}`"
+              :key="action.id"
+              class="practice-record"
+              :class="{ highlighted: action.id === linkedActionId }"
+            >
+              <div class="practice-heading">
+                <div>
+                  <h3>{{ action.title }}</h3>
+                  <p class="practice-muted">
+                    <time :datetime="action.result?.practicedOn ?? action.date">{{ action.result?.practicedOn ?? action.date }}</time>
+                    <template v-if="action.result"> · {{ action.result.minutes }} 分钟</template>
+                  </p>
+                </div>
+                <div class="practice-buttons">
+                  <button type="button" class="secondary-button" :disabled="busy" @click="openEditor('edit', action)">更正练习信息</button>
+                  <button type="button" class="primary-button" :disabled="busy" @click="openResult(action)">{{ action.result ? '更正练习结果' : '完成练习' }}</button>
+                </div>
               </div>
-              <div class="practice-buttons">
-                <button type="button" class="secondary-button" :disabled="busy" @click="openEditor('edit', action)">更正练习信息</button>
-                <button type="button" class="primary-button" :disabled="busy" @click="openResult(action)">{{ action.result ? '更正练习结果' : '完成练习' }}</button>
-              </div>
-            </div>
-            <dl v-if="action.difficulty || action.method || action.result?.feedback || action.result?.nextStep" class="record-details">
-              <template v-if="action.difficulty"><dt>难点</dt><dd>{{ action.difficulty }}</dd></template>
-              <template v-if="action.method"><dt>方法</dt><dd>{{ action.method }}</dd></template>
-              <template v-if="action.result?.feedback"><dt>反馈</dt><dd>{{ action.result.feedback }}</dd></template>
-              <template v-if="action.result?.nextStep"><dt>下次改进点</dt><dd>{{ action.result.nextStep }}</dd></template>
-            </dl>
-            <RouterLink
-              v-if="action.monthGoalId"
-              class="text-link"
-              :to="monthGoalLink(action.monthGoalId, action.annualYear, action.scheduled === false ? undefined : action.id)"
-            >查看月目标</RouterLink>
-            <PracticeResultForm
-              v-if="resultActionId === action.id"
-              :date="data.today"
-              :result="action.result"
-              :save="(result) => saveResult(action, result)"
-              :disabled="saving || skillSaving"
-              @cancel="resultActionId = undefined"
-              @pending-change="resultSaving = $event"
-            />
-          </li>
-        </ul>
-      </section>
+              <dl v-if="action.difficulty || action.method || action.result?.feedback || action.result?.nextStep" class="record-details">
+                <template v-if="action.difficulty"><dt>难点</dt><dd>{{ action.difficulty }}</dd></template>
+                <template v-if="action.method"><dt>方法</dt><dd>{{ action.method }}</dd></template>
+                <template v-if="action.result?.feedback"><dt>反馈</dt><dd>{{ action.result.feedback }}</dd></template>
+                <template v-if="action.result?.nextStep"><dt>下次改进点</dt><dd>{{ action.result.nextStep }}</dd></template>
+              </dl>
+              <RouterLink
+                v-if="action.monthGoalId"
+                class="text-link"
+                :to="monthGoalLink(action.monthGoalId, action.annualYear, action.scheduled === false ? undefined : action.id)"
+              >查看月目标</RouterLink>
+              <PracticeResultForm
+                v-if="resultActionId === action.id"
+                :date="data.today"
+                :result="action.result"
+                :save="(result) => saveResult(action, result)"
+                :disabled="saving || skillSaving"
+                @cancel="resultActionId = undefined"
+                @pending-change="resultSaving = $event"
+              />
+            </li>
+          </ul>
+        </section>
+      </div>
     </template>
   </template>
 </template>
 
 <style scoped>
+.practice-board {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr));
+}
+
 .practice-panel {
   margin-bottom: 16px;
   padding: 22px 24px;

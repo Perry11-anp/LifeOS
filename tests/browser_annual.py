@@ -33,11 +33,17 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page.get_by_role("button", name="新建理想", exact=True).click()
                 page.get_by_label("理想名称").fill("保留家庭记忆")
                 page.get_by_role("button", name="保存理想").click()
-                page.get_by_label("已有年度目标").select_option(label="2025 年 · 整理相册")
+                dream_board = page.get_by_role("group", name="理想看板")
+                unlinked = dream_board.get_by_role("region", name="待关联年度目标")
+                expect(unlinked.get_by_role("link", name="保留家庭记忆")).to_be_visible()
+                page.get_by_role("combobox", name="已有年度目标").select_option(label="2025 年 · 整理相册")
                 page.get_by_role("button", name="关联已有目标").click()
                 linked = page.get_by_role("region", name="理想详情").get_by_role("link", name="整理相册")
                 expect(linked).to_be_visible()
                 page.reload()
+                expect(dream_board.get_by_role("region", name="已有年度目标").get_by_role(
+                    "link", name="保留家庭记忆",
+                )).to_be_visible()
                 linked.click()
                 expect(page.get_by_role("heading", name="2025 年目标")).to_be_visible()
                 expect(page.get_by_text("已完成初选")).to_be_visible()
