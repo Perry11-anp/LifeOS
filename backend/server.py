@@ -18,11 +18,11 @@ from typing import Callable
 from urllib.parse import unquote, urlsplit
 
 from .api_validation import ApiError, invalid
-from .backup import BackupError, MAX_ARCHIVE_SIZE, export_backup, file_digest, replace_records, verified_backup
+from .backup import BackupError, MAX_ARCHIVE_SIZE, export_backup, file_digest, replace_records, reset_records, verified_backup
 from .database import RecordValidationError, initialize_database
 from .library import IMAGE_TYPES, MAX_IMAGE_BYTES, read_attachment
 from .plan_api import delete_resource, not_found, read_resource, resource_path, write_resource
-from .settings import read_settings, save_settings
+from .settings import SUMMARY_MODULES, read_settings, save_settings
 
 
 LOOPBACK = "127.0.0.1"
@@ -138,7 +138,9 @@ class LifeOSHandler(BaseHTTPRequestHandler):
             raise invalid(str(error)) from None
         except sqlite3.Error:
             LOGGER.exception("LifeOS database operation failed")
-            if self.command == "DELETE":
+            if path == "/api/settings/reset":
+                message = "重置失败，原有资料已保留。"
+            elif self.command == "DELETE":
                 message = "删除失败，请重试。"
             elif self.command in ("POST", "PATCH"):
                 message = "保存失败，请重试。"
@@ -157,6 +159,11 @@ class LifeOSHandler(BaseHTTPRequestHandler):
                 return HTTPStatus.OK, read_settings(self.server.database_path)
             return HTTPStatus.OK, read_resource(self.server.database_path, self.server.today(), path, query)
         if self.command in ("POST", "PATCH"):
+            if path == "/api/settings/reset" and self.command == "POST":
+                if self.read_json() != {"confirmation": "重置所有信息"}:
+                    raise invalid("请输入完整的重置确认文字。")
+                reset_records(self.server.database_path)
+                return HTTPStatus.OK, {"homeSummaries": list(SUMMARY_MODULES)}
             if path == "/api/settings" and self.command == "PATCH":
                 return HTTPStatus.OK, save_settings(self.server.database_path, self.read_json())
             max_size = MAX_REQUEST_SIZE

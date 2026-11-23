@@ -4,6 +4,7 @@ import subprocess
 import time
 import sys
 import unittest
+from base64 import b64encode
 from contextlib import ExitStack, contextmanager
 from datetime import date, timedelta
 from pathlib import Path
@@ -157,6 +158,84 @@ def state_across_reboot(state_dir, boot_time, *, verification):
 
 
 class WindowsReleaseTest(unittest.TestCase):
+    def test_reset_warning_cancel_and_confirm_reopen_empty_profile(self):
+        endpoints = ("actions", "settings", "planning", "practice", "career", "health-records", "wealth", "learning", "hobbies", "moments")
+
+        def snapshot(page, origin):
+            state = {}
+            for endpoint in endpoints:
+                response = page.request.get(f"{origin}/api/{endpoint}")
+                self.assertTrue(response.ok, f"{endpoint}: {response.text()}")
+                state[endpoint] = response.json()
+            return state
+
+        with TemporaryDirectory(prefix="lifeos-reset-release-") as directory:
+            root = Path(directory)
+            profile = root / "profile"
+            archive = root / "before-reset.lifeos"
+            port = available_port()
+            with release_page(profile, port) as (page, origin):
+                empty = snapshot(page, origin)
+                sample = seed_acceptance_profile(page)
+                project = save_api(page, "career-projects", {"name": "需要清空的项目"})
+                save_api(page, "career-todos", {"projectId": project["id"], "title": "需要清空的任务"})
+                direction = save_api(page, "learning-directions", {"name": "需要清空的学习方向"})
+                save_api(page, "learning-resources", {
+                    "directionId": direction["id"], "name": "需要清空的资料", "kind": "book", "status": "planned",
+                })
+                save_api(page, "moments", {"title": "需要清空的时刻", "year": sample["year"]})
+                hobby = save_api(page, "hobbies", {"name": "需要清空的爱好"})
+                png = page.get_by_role("heading", name="今日计划").screenshot()
+                artwork = save_api(page, "hobby-entries", {
+                    "hobbyId": hobby["id"], "name": "需要清空的图片", "kind": "work", "date": sample["date"],
+                    "image": {"name": "reset.png", "data": b64encode(png).decode("ascii")},
+                })
+                image_url = f"{origin}/api/attachments/{artwork['attachmentId']}"
+                self.assertEqual(page.request.get(image_url).body(), png)
+                filled = snapshot(page, origin)
+                for endpoint in endpoints:
+                    self.assertNotEqual(filled[endpoint], empty[endpoint], endpoint)
+
+                navigate(page, "数据与设置")
+                with page.expect_download() as download:
+                    page.get_by_role("button", name="导出完整备份").click()
+                download.value.save_as(archive)
+                backup = archive.read_bytes()
+
+                reset = page.get_by_role("region", name="重置所有信息")
+                start = reset.get_by_role("button", name="重置所有信息", exact=True)
+                form = reset.get_by_role("form", name="确认重置所有信息")
+                confirmation = form.get_by_role("textbox", name="输入确认文字")
+                confirm = form.get_by_role("button", name="确认重置", exact=True)
+                start.click()
+                expect(reset.get_by_text("此操作不可撤销。", exact=False)).to_be_visible()
+                expect(confirm).to_be_disabled()
+                confirmation.fill("重置所有设置")
+                expect(confirm).to_be_disabled()
+                form.get_by_role("button", name="取消重置", exact=True).click()
+                expect(form).to_have_count(0)
+                self.assertEqual(snapshot(page, origin), filled)
+
+                start.click()
+                expect(confirmation).to_have_value("")
+                confirmation.fill("重置所有信息")
+                expect(confirm).to_be_enabled()
+                confirm.click()
+                expect(reset.get_by_text("所有信息已重置。", exact=True)).to_be_visible()
+                self.assertEqual(snapshot(page, origin), empty)
+                self.assertEqual(page.request.get(image_url).status, 404)
+                self.assertEqual(archive.read_bytes(), backup)
+
+            with release_page(profile, port) as (page, origin):
+                self.assertEqual(snapshot(page, origin), empty)
+                navigate(page, "数据与设置")
+                summaries = page.get_by_role("region", name="首页摘要设置").get_by_role("checkbox")
+                expect(summaries).to_have_count(len(empty["settings"]["homeSummaries"]))
+                for option in summaries.all():
+                    expect(option).to_be_checked()
+                navigate(page, "首页总览")
+                add_home_action(page, "重置后可以重新记录")
+
     def test_navigation_at_desktop_and_narrow_widths(self):
         routes = {
             "首页总览": "/", "人生理想": "/dreams", "年度计划": "/annual-plan",

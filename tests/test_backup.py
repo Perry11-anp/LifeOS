@@ -9,9 +9,10 @@ import unittest
 from unittest.mock import patch
 import zipfile
 
-from backend.backup import DATABASE, MANIFEST, export_backup
+from backend.backup import DATABASE, MANIFEST, export_backup, schema
 from backend.database import MIGRATIONS, connect, initialize_database
 from backend.server import create_server
+from backend.settings import SUMMARY_MODULES
 
 
 IMAGE = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b")
@@ -180,3 +181,49 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.restore(data, self.preview(data))[0], 200)
         self.assertEqual(request(self.target, "GET", "/api/actions?date=2026-11-22")[1]["actions"][0]["title"], "旧资料")
         self.assertEqual(request(self.target, "GET", "/api/settings")[0], 200)
+
+    def test_reset_requires_confirmation_and_exported_backup_can_restore_all_records(self):
+        endpoint = "/api/settings/reset"
+        snapshot = self.export(self.source)
+        for fields in ({}, {"confirmation": "重置"}, {"confirmation": "重置所有信息", "extra": True}):
+            with self.subTest(fields=fields):
+                self.assertEqual(request(self.source, "POST", endpoint, fields)[0], 400)
+        confirmation = {"confirmation": "重置所有信息"}
+        self.assertEqual(request(self.source, "POST", endpoint, confirmation, {"Origin": "http://example.invalid"})[0], 403)
+        self.assertEqual(request(self.source, "GET", "/api/settings")[1], {"homeSummaries": ["practice"]})
+
+        status, settings = request(self.source, "POST", endpoint, confirmation)
+        self.assertEqual((status, settings), (200, {"homeSummaries": list(SUMMARY_MODULES)}))
+        with closing(connect(self.source.database_path)) as database:
+            self.assertEqual(database.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
+            for kind, table, _, _ in schema(database):
+                if kind == "table":
+                    self.assertEqual(database.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0], 0, table)
+        self.assertEqual(request(self.source, "POST", "/api/actions", {"title": "重新开始"})[0], 201)
+        status, preview = request(self.source, "POST", "/api/backup/preview", snapshot)
+        self.assertEqual(status, 200)
+        status, _ = request(
+            self.source, "POST", "/api/backup/restore", snapshot,
+            {"X-LifeOS-Backup-Confirmation": preview["confirmation"]},
+        )
+        self.assertEqual(status, 200)
+        self.assertEqual(request(self.source, "GET", "/api/settings")[1], {"homeSummaries": ["practice"]})
+        with closing(connect(self.source.database_path)) as database:
+            self.assertEqual(database.execute("SELECT content FROM attachments").fetchone()[0], IMAGE)
+            self.assertEqual(database.execute("SELECT minutes FROM practice_results").fetchone()[0], 25)
+
+    def test_failed_reset_rolls_back_deleted_rows(self):
+        with closing(connect(self.source.database_path)) as database, database:
+            database.execute("""
+                CREATE TRIGGER fail_reset BEFORE DELETE ON settings
+                BEGIN SELECT RAISE(ABORT, 'test reset failure'); END;
+            """)
+        with self.assertLogs("backend.server", level="ERROR"):
+            status, response = request(
+                self.source, "POST", "/api/settings/reset", {"confirmation": "重置所有信息"},
+            )
+        self.assertEqual(status, 500)
+        self.assertIn("原有资料已保留", response["error"])
+        with closing(connect(self.source.database_path)) as database:
+            self.assertEqual(database.execute("SELECT title FROM actions").fetchone()[0], "慢练")
+            self.assertEqual(database.execute("SELECT content FROM attachments").fetchone()[0], IMAGE)

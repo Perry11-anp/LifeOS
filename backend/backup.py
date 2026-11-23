@@ -201,3 +201,9 @@ def replace_records(target_path: Path, source: sqlite3.Connection):
             target.executemany(f'INSERT INTO "{table}" VALUES ({placeholders})', records)
         if target.execute("PRAGMA foreign_key_check").fetchone():
             raise BackupError("恢复后的记录关联无效，原有资料已保留。")
+
+
+def reset_records(target_path: Path):
+    with closing(sqlite3.connect(":memory:")) as empty, empty:
+        migrate(empty)
+        replace_records(target_path, empty)

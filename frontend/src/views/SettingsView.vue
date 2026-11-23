@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import {
-  previewBackup, readSettings, restoreBackup, restoreEventKey, saveSettings, summaryModules,
+  notifyDataReplaced, previewBackup, readSettings, resetAllData, resetConfirmation, restoreBackup, saveSettings, summaryModules,
 } from '../settings'
 import type { SummaryModule } from '../settings'
 
@@ -14,10 +14,21 @@ const settingsNotice = ref('')
 const picker = ref<HTMLInputElement>()
 const selectedFile = ref<File>()
 const preview = ref<Awaited<ReturnType<typeof previewBackup>>>()
-const operation = ref<'export' | 'preview' | 'restore'>()
+const operation = ref<'export' | 'preview' | 'restore' | 'reset'>()
 const backupError = ref('')
 const backupNotice = ref('')
 const exportTime = computed(() => preview.value && new Date(preview.value.exportedAt).toLocaleString('zh-CN'))
+const backupOperation = computed(() => operation.value === 'reset' ? undefined : operation.value)
+const replacingData = computed(() => operation.value === 'restore' || operation.value === 'reset')
+
+const resetOpen = ref(false)
+const resetText = ref('')
+const resetError = ref('')
+const resetNotice = ref('')
+const resetButton = ref<HTMLButtonElement>()
+const resetInput = ref<HTMLInputElement>()
+const resetBusy = computed(() => loading.value || saving.value || !!operation.value)
+const canReset = computed(() => !resetBusy.value && resetText.value === resetConfirmation)
 
 async function loadSettings() {
   loading.value = true
@@ -32,7 +43,7 @@ async function loadSettings() {
 }
 
 async function submitSettings() {
-  if (!summaries.value || saving.value || operation.value === 'restore') return
+  if (!summaries.value || saving.value || replacingData.value) return
   saving.value = true
   settingsError.value = ''
   settingsNotice.value = ''
@@ -47,6 +58,7 @@ async function submitSettings() {
 }
 
 async function downloadBackup() {
+  if (operation.value) return
   operation.value = 'export'
   backupError.value = ''
   backupNotice.value = ''
@@ -73,7 +85,7 @@ async function downloadBackup() {
 
 async function chooseBackup(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file) return
+  if (!file || operation.value) return
   selectedFile.value = file
   preview.value = undefined
   backupNotice.value = ''
@@ -109,16 +121,55 @@ async function confirmRestore() {
   try {
     await restoreBackup(selectedFile.value, preview.value.confirmation)
     clearSelection()
+    clearResetForm()
+    resetNotice.value = ''
     settingsNotice.value = ''
     await loadSettings()
     backupNotice.value = '备份已恢复。'
-    try {
-      localStorage.setItem(restoreEventKey, String(Date.now()))
-    } catch {
-      // This tab has already reloaded its settings.
-    }
+    notifyDataReplaced()
   } catch (error) {
     backupError.value = (error as Error).message
+  } finally {
+    operation.value = undefined
+  }
+}
+
+async function openReset() {
+  if (resetBusy.value) return
+  resetOpen.value = true
+  resetNotice.value = ''
+  await nextTick()
+  resetInput.value?.focus()
+}
+
+function clearResetForm() {
+  resetOpen.value = false
+  resetText.value = ''
+  resetError.value = ''
+}
+
+async function cancelReset() {
+  clearResetForm()
+  await nextTick()
+  resetButton.value?.focus()
+}
+
+async function confirmReset() {
+  if (!resetOpen.value || !canReset.value) return
+  operation.value = 'reset'
+  resetError.value = ''
+  try {
+    summaries.value = (await resetAllData(resetText.value)).homeSummaries
+    settingsError.value = ''
+    settingsNotice.value = ''
+    backupError.value = ''
+    backupNotice.value = ''
+    clearSelection()
+    clearResetForm()
+    resetNotice.value = '所有信息已重置。'
+    notifyDataReplaced()
+  } catch (error) {
+    resetError.value = (error as Error).message
   } finally {
     operation.value = undefined
   }
@@ -135,16 +186,18 @@ onMounted(loadSettings)
       <p v-if="loading" role="status" class="loading">正在读取设置…</p>
       <form v-else-if="summaries" class="planning-form" @submit.prevent="submitSettings">
         <label v-for="module in summaryModules" :key="module.name" class="planning-check">
-          <input v-model="summaries" type="checkbox" :value="module.name" :disabled="saving || operation === 'restore'" />
+          <input v-model="summaries" type="checkbox" :value="module.name" :disabled="saving || replacingData" />
           {{ module.label }}
         </label>
         <div class="planning-actions planning-wide">
-          <button class="primary-button" type="submit" :disabled="saving || operation === 'restore'">保存首页摘要设置</button>
+          <button class="primary-button" type="submit" :disabled="saving || replacingData">保存首页摘要设置</button>
           <p v-if="settingsNotice" class="planning-meta" role="status">{{ settingsNotice }}</p>
         </div>
       </form>
       <p v-if="settingsError" class="error-message" role="alert">{{ settingsError }}</p>
-      <button v-if="settingsError && !summaries" class="secondary-button" type="button" @click="loadSettings">重新加载</button>
+      <button
+        v-if="settingsError && !summaries" class="secondary-button" type="button" :disabled="replacingData" @click="loadSettings"
+      >重新加载</button>
     </section>
 
     <section class="panel planning-panel" aria-label="备份与恢复">
@@ -173,10 +226,41 @@ onMounted(loadSettings)
             <button type="button" class="secondary-button" :disabled="!!operation" @click="cancelRestore">取消恢复</button>
           </div>
         </div>
-        <p v-if="operation" class="planning-meta backup-control" role="status">正在{{ operation === 'restore' ? '恢复' : operation === 'preview' ? '验证' : '导出' }}备份…</p>
+        <p v-if="backupOperation" class="planning-meta backup-control" role="status">
+          正在{{ backupOperation === 'restore' ? '恢复' : backupOperation === 'preview' ? '验证' : '导出' }}备份…
+        </p>
         <p v-if="backupError" class="error-message backup-control" role="alert">{{ backupError }}</p>
         <p v-if="backupNotice" class="planning-meta backup-control" role="status">{{ backupNotice }}</p>
       </div>
+    </section>
+
+    <section class="panel planning-panel" aria-labelledby="reset-heading">
+      <h2 id="reset-heading">{{ resetConfirmation }}</h2>
+      <button
+        v-if="!resetOpen" ref="resetButton" type="button" class="danger-button reset-control" :disabled="resetBusy" @click="openReset"
+      >{{ resetConfirmation }}</button>
+      <form
+        v-else aria-label="确认重置所有信息" class="planning-form reset-control" @submit.prevent="confirmReset"
+      >
+        <p class="reset-warning planning-wide" role="alert">
+          此操作不可撤销。确认后会删除此设备 LifeOS 中的全部记录、关联和图片，并将应用设置恢复为默认值。已导出到文件的备份可以继续使用。
+        </p>
+        <p id="reset-instruction" class="planning-meta planning-wide">请输入「{{ resetConfirmation }}」</p>
+        <label class="planning-wide">
+          输入确认文字
+          <input
+            ref="resetInput" v-model="resetText" aria-describedby="reset-instruction"
+            maxlength="64" autocomplete="off" :disabled="operation === 'reset'"
+          />
+        </label>
+        <div class="planning-actions planning-wide">
+          <button type="button" class="secondary-button" :disabled="operation === 'reset'" @click="cancelReset">取消重置</button>
+          <button type="submit" class="danger-button" :disabled="!canReset">确认重置</button>
+          <p v-if="operation === 'reset'" class="planning-meta" role="status">正在重置所有信息…</p>
+        </div>
+        <p v-if="resetError" class="error-message planning-wide" role="alert">{{ resetError }}</p>
+      </form>
+      <p v-if="resetNotice" class="planning-meta reset-control" role="status">{{ resetNotice }}</p>
     </section>
   </div>
 </template>
@@ -188,7 +272,15 @@ onMounted(loadSettings)
   margin-top: 10px;
 }
 
-.backup-control {
+.backup-control, .reset-control {
   margin-top: 10px;
+}
+
+.reset-warning {
+  padding: 12px;
+  border-left: 3px solid var(--error);
+  background: #fff1ee;
+  color: var(--error);
+  line-height: 1.6;
 }
 </style>

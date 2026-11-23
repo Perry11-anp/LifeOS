@@ -37,6 +37,16 @@ export function saveSettings(homeSummaries: SummaryModule[]) {
   }, true)
 }
 
+export const resetConfirmation = '重置所有信息'
+
+export function resetAllData(confirmation: string) {
+  return request<Settings>('/api/settings/reset', '重置失败，请重试。', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ confirmation }),
+  }, true)
+}
+
 function uploadBackup(path: string, file: File, confirmation?: string) {
   const headers = new Headers({ 'Content-Type': 'application/octet-stream' })
   if (confirmation) headers.set('X-LifeOS-Backup-Confirmation', confirmation)
@@ -56,3 +66,11 @@ export function restoreBackup(file: File, confirmation: string) {
 }
 
 export const restoreEventKey = 'lifeos:last-restore'
+
+export function notifyDataReplaced() {
+  try {
+    localStorage.setItem(restoreEventKey, String(Date.now()))
+  } catch {
+    // The initiating tab already displays the replaced data.
+  }
+}
