@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Action } from '../api'
 import { actionDetailLink, readPlanning } from '../planning'
 import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
+import AnnualGoalBoard from '../components/planning/AnnualGoalBoard.vue'
 import AnnualGoalForm from '../components/planning/AnnualGoalForm.vue'
 import MonthGoalForm from '../components/planning/MonthGoalForm.vue'
 import PlanActionForm from '../components/planning/PlanActionForm.vue'
@@ -161,6 +162,8 @@ function actionSaved(action: Action) {
         </li>
       </ul>
     </section>
+
+    <AnnualGoalBoard v-if="data.annualGoals.length" :data="data" />
 
     <section v-if="annualForm === 'new'" class="panel planning-panel" aria-label="新建年度目标">
       <h2>新建年度目标</h2>
