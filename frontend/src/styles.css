@@ -90,6 +90,10 @@ a {
   transform: rotate(-45deg);
 }
 
+.navigation-toggle {
+  display: none;
+}
+
 .sidebar nav {
   display: grid;
   gap: 4px;
@@ -393,21 +397,46 @@ a {
   }
 
   .sidebar {
-    position: static;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
     height: auto;
-    padding: 14px;
+    overflow: visible;
+    padding: 12px 14px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
   }
 
   .brand {
-    margin: 0 4px 12px;
+    margin: 0;
+  }
+
+  .navigation-toggle {
+    display: block;
+    padding: 8px 12px;
+    color: var(--green);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
   }
 
   .sidebar nav {
-    display: flex;
-    padding: 4px;
-    overflow-x: auto;
+    display: none;
+    position: absolute;
+    inset: 100% auto auto 0;
+    width: min(248px, 100%);
+    max-height: calc(100dvh - 70px);
+    overflow: auto;
+    padding: 12px;
+    background: var(--sidebar);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 20px #202b2320;
+  }
+
+  .sidebar nav.navigation-open {
+    display: grid;
   }
 
   .workspace {

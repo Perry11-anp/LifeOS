@@ -157,6 +157,32 @@ def state_across_reboot(state_dir, boot_time, *, verification):
 
 
 class WindowsReleaseTest(unittest.TestCase):
+    def test_navigation_at_desktop_and_narrow_widths(self):
+        routes = {
+            "首页总览": "/", "人生理想": "/dreams", "年度计划": "/annual-plan",
+            "事业发展": "/career", "健康管理": "/health", "财富管理": "/wealth",
+            "刻意练习": "/practice", "终身学习": "/learning", "兴趣爱好": "/hobbies",
+            "重要时刻": "/moments", "数据与设置": "/settings",
+        }
+        with TemporaryDirectory() as directory, release_page(Path(directory), available_port()) as (page, origin):
+            toggle = page.get_by_role("button", name="主导航")
+            nav = page.get_by_role("navigation", name="主导航")
+            for width in (1280, 701, 700, 390):
+                with self.subTest(width=width):
+                    page.set_viewport_size({"width": width, "height": 560})
+                    narrow = width <= 700
+                    for label, path in routes.items():
+                        if narrow:
+                            expect(nav).to_be_hidden()
+                            toggle.click()
+                            expect(toggle).to_have_attribute("aria-expanded", "true")
+                        else:
+                            expect(toggle).to_be_hidden()
+                        nav.get_by_role("link", name=label, exact=True).click()
+                        expect(page).to_have_url(f"{origin}/#{path}")
+                    if narrow:
+                        expect(nav).to_be_hidden()
+
     def test_complete_backup_restored_into_blank_profile(self):
         guide = RELEASE.with_name("USER_GUIDE.txt").read_text(encoding="utf-8")
         self.assertIn("导出完整备份", guide)
