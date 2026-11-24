@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { request } from '../api'
 
 type CommonProps = { label: string; name?: string; details?: string; disabled?: boolean }
@@ -8,26 +8,27 @@ const emit = defineEmits<{ deleted: [] }>()
 const open = ref(false)
 const pending = ref(false)
 const error = ref('')
-const cancelButton = ref<HTMLButtonElement>()
-const openButton = ref<HTMLButtonElement>()
+const dialog = ref<HTMLDialogElement>()
+const titleId = useId()
+const descriptionId = useId()
 const recordKey = computed(() => JSON.stringify([props.resource, props.id, props.name]))
 
-watch(recordKey, () => {
+function close() {
+  dialog.value?.close()
   open.value = false
   error.value = ''
-})
+}
+
+watch(recordKey, close)
 
 async function ask() {
   open.value = true
   await nextTick()
-  cancelButton.value?.focus()
+  dialog.value?.showModal()
 }
 
-async function cancel() {
-  open.value = false
-  error.value = ''
-  await nextTick()
-  openButton.value?.focus()
+function cancel() {
+  if (!pending.value) close()
 }
 
 async function submit() {
@@ -42,7 +43,7 @@ async function submit() {
       await request(`/api/${props.resource}/${props.id}`, '删除失败，请重试。', { method: 'DELETE' }, true)
     }
     if (record === recordKey.value) {
-      open.value = false
+      close()
       emit('deleted')
     }
   } catch (cause) {
@@ -55,28 +56,63 @@ async function submit() {
 
 <template>
   <div class="record-delete">
-    <button v-if="!open" ref="openButton" class="danger-button" type="button" :disabled="disabled || pending" @click="ask">{{ label }}</button>
-    <div v-else class="record-delete-confirmation" role="group" :aria-label="name ? '确认删除：' + name : label">
-      <p>{{ name ? '确定删除「' + name + '」？' : '确定' + label + '？' }}此操作无法撤销。</p>
-      <p v-if="details">{{ details }}</p>
-      <div class="planning-actions">
-        <button ref="cancelButton" class="secondary-button" type="button" :disabled="pending" @click="cancel">取消删除</button>
-        <button class="danger-button" type="button" :disabled="pending || disabled" @click="submit">确认删除</button>
-      </div>
-      <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-    </div>
+    <button class="danger-button" type="button" :disabled="disabled || pending" @click="ask">{{ label }}</button>
+    <Teleport to="body">
+      <dialog
+        v-if="open" ref="dialog" class="record-delete-dialog" role="alertdialog"
+        :aria-labelledby="titleId" :aria-describedby="descriptionId" @cancel.prevent="cancel"
+      >
+        <div class="record-delete-content">
+          <h2 :id="titleId">确认删除</h2>
+          <div :id="descriptionId" class="record-delete-description">
+            <p>{{ name ? '确定删除「' + name + '」？' : '确定' + label + '？' }}此操作无法撤销。</p>
+            <p v-if="details">{{ details }}</p>
+          </div>
+          <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+          <div class="planning-actions">
+            <button class="secondary-button" type="button" autofocus :disabled="pending" @click="cancel">取消删除</button>
+            <button class="danger-button" type="button" :disabled="pending || disabled" @click="submit">
+              {{ pending ? '正在删除…' : '确认删除' }}
+            </button>
+          </div>
+        </div>
+      </dialog>
+    </Teleport>
   </div>
 </template>
 
 <style scoped>
-.record-delete-confirmation {
-  display: grid;
-  gap: 8px;
-  max-width: 32rem;
-  padding: 10px;
+.record-delete-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 22px;
+  overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 12px;
+  color: inherit;
   background: var(--surface);
+  box-shadow: 0 18px 64px #202b2340;
   overflow-wrap: anywhere;
+}
+
+.record-delete-dialog::backdrop {
+  background: #202b2370;
+}
+
+.record-delete-content,
+.record-delete-description {
+  display: grid;
+  gap: 10px;
+}
+
+.record-delete-content > h2 {
+  font-size: 1.2rem;
+}
+
+.record-delete-content .planning-actions {
+  justify-content: flex-end;
 }
 </style>

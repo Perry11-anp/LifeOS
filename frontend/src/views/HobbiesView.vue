@@ -19,7 +19,7 @@ const entryColumns = [
   { kind: 'work', label: '作品' },
 ] as const
 const hobbyForm = ref<Omit<Collection, 'id'> & { id?: number }>()
-const entryForm = ref<Omit<HobbyEntry, 'id' | 'rating'> & { id?: number; rating: number | string; image?: File; removeImage: boolean }>()
+const entryForm = ref<Omit<HobbyEntry, 'id' | 'rating'> & { id?: number; rating: number | string; image?: File }>()
 
 watch(() => route.query.hobby, () => {
   hobbyForm.value = undefined
@@ -36,7 +36,7 @@ function openEntry(item?: HobbyEntry) {
   entryForm.value = {
     id: item?.id, hobbyId: hobby.value.id, name: item?.name ?? '', kind: item?.kind ?? 'activity',
     date: item?.date ?? data.value?.today ?? '', notes: item?.notes ?? '', location: item?.location ?? '',
-    rating: item?.rating ?? '', attachmentId: item?.attachmentId ?? null, removeImage: false,
+    rating: item?.rating ?? '', attachmentId: item?.attachmentId ?? null,
   }
   error.value = ''
 }
@@ -60,10 +60,10 @@ function submitEntry() {
   const form = entryForm.value
   if (!form) return
   void submit(async () => {
-    const { id, attachmentId, image, removeImage, rating, ...values } = form
+    const { id, attachmentId, image, rating, ...values } = form
     const entry = await saveHobbyEntry({
       ...values, rating: rating === '' ? null : Number(rating),
-      image: image ? await encodeImage(image) : removeImage ? null : undefined,
+      image: image ? await encodeImage(image) : undefined,
     }, id)
     entryForm.value = undefined
     if (entry.hobbyId !== hobby.value?.id) await router.replace({ name: 'hobbies', query: { hobby: entry.hobbyId } })
@@ -87,10 +87,7 @@ function entryDeleted(id: number) {
 }
 
 function pictureDeleted(id: number) {
-  if (entryForm.value?.attachmentId === id) {
-    entryForm.value.attachmentId = null
-    entryForm.value.removeImage = false
-  }
+  if (entryForm.value?.attachmentId === id) entryForm.value.attachmentId = null
   void load()
 }
 </script>
@@ -158,9 +155,10 @@ function pictureDeleted(id: number) {
         <label>地点<input v-model="entryForm.location" maxlength="200" /></label>
         <label>评分（1 至 10 分）<input v-model.number="entryForm.rating" type="number" min="1" max="10" step="1" /></label>
         <label>作品图片<input type="file" accept="image/png,image/jpeg,image/webp" @change="pickImage" /></label>
-        <label v-if="entryForm.attachmentId && !entryForm.image" class="planning-check">
-          <input v-model="entryForm.removeImage" type="checkbox" />移除当前图片
-        </label>
+        <DeleteRecordButton
+          v-if="entryForm.attachmentId" resource="attachments" :id="entryForm.attachmentId" label="删除作品图片"
+          :disabled="saving" details="活动或作品记录会保留。" @deleted="pictureDeleted(entryForm.attachmentId)"
+        />
         <label class="planning-wide">记录与感受<textarea v-model="entryForm.notes" rows="4" maxlength="8000" /></label>
         <div class="planning-wide planning-actions">
           <button class="primary-button" type="submit" :disabled="saving">保存活动或作品</button>
@@ -191,7 +189,8 @@ function pictureDeleted(id: number) {
               <img :src="`/api/attachments/${entry.attachmentId}`" :alt="entry.name" loading="lazy" />
             </a>
             <DeleteRecordButton
-              v-if="entry.attachmentId" :key="entry.attachmentId" resource="attachments" :id="entry.attachmentId" label="删除作品图片" :disabled="saving"
+              v-if="entry.attachmentId && entryForm?.id !== entry.id" :key="entry.attachmentId" resource="attachments"
+              :id="entry.attachmentId" label="删除作品图片" :disabled="saving"
               details="随图片关联的活动或作品记录仍可查看。" @deleted="pictureDeleted(entry.attachmentId)"
             />
           </article>

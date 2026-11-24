@@ -227,15 +227,6 @@ async function unlink() {
   container-type: inline-size;
 }
 
-.action-controls:has(.record-delete :deep(.record-delete-confirmation)) {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
-.action-controls:has(.record-delete :deep(.record-delete-confirmation)) .action-buttons {
-  grid-column: 2;
-  justify-content: start;
-}
-
 @container (max-width: 520px) {
   .action-controls {
     grid-template-columns: auto minmax(0, 1fr);
