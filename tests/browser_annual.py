@@ -121,7 +121,90 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page.get_by_role("button", name="保存练习").click()
                 expect(page.get_by_role("link", name="查看月目标", exact=True)).to_have_count(0)
                 page.goto(month_url)
-                expect(month_details.get_by_text("已完成 0 / 0 项行动")).to_be_visible()
+                expect(month_details.get_by_text("还没有关联行动。")).to_be_visible()
+
+    def test_year_goal_and_month_progress_follow_completion_and_actual_links(self):
+        with TemporaryDirectory() as directory:
+            server = create_server(
+                "127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR,
+                today=lambda: date(2026, 11, 22),
+            )
+            with serving(server) as origin, isolated_browser() as browser:
+                page, external_requests = local_page(browser, origin)
+
+                def create(resource, data):
+                    response = page.request.post(f"{origin}/api/{resource}", data=data)
+                    self.assertTrue(response.ok, response.text())
+                    return response.json()["id"]
+
+                def complete_action(action_id, data):
+                    response = page.request.patch(f"{origin}/api/actions/{action_id}", data=data)
+                    self.assertTrue(response.ok, response.text())
+
+                def progress(scope, label, completed, total):
+                    bar = scope.get_by_role("progressbar", name=label, exact=True)
+                    expect(bar).to_have_attribute("max", str(total))
+                    expect(bar).to_have_attribute("value", str(completed))
+
+                annual = create("annual-goals", {"year": 2026, "title": "创作五首曲子", "unit": "首", "target": 5, "achieved": 2})
+                other = create("annual-goals", {"year": 2026, "title": "熟悉乐器", "completed": True})
+                create("annual-goals", {"year": 2025, "title": "旧目标", "completed": True})
+                november = create("month-goals", {"annualGoalId": annual, "month": "2026-11", "title": "录制曲子"})
+                december = create("month-goals", {"annualGoalId": annual, "month": "2026-12", "title": "合奏"})
+                create("month-goals", {"annualGoalId": annual, "month": "2026-10", "title": "整理谱架"})
+                other_month = create("month-goals", {"annualGoalId": other, "month": "2026-11", "title": "调音"})
+                completed = create("actions", {
+                    "kind": "plan", "title": "录制第一稿", "monthGoalId": november, "date": "2026-11-22",
+                })
+                complete_action(completed, {"completed": True})
+                create("actions", {"kind": "plan", "title": "录制第二稿", "monthGoalId": november, "date": "2026-12-02"})
+                create("actions", {"kind": "plan", "title": "调整琴弦", "monthGoalId": other_month, "date": "2026-11-22"})
+                create("actions", {"title": "无关每日事项"})
+                skill = create("skills", {"name": "钢琴"})
+                scheduled = create("actions", {
+                    "kind": "practice", "title": "按计划练习", "skillId": skill, "monthGoalId": december, "date": "2026-12-01",
+                })
+                result = {"minutes": 20, "practicedOn": "2026-12-01"}
+                complete_action(scheduled, {"result": result})
+                create("actions", {"kind": "practice", "title": "临时练习", "skillId": skill, "monthGoalId": december, "result": result})
+
+                page.goto(f"{origin}/#/annual-plan?year=2026&month={november}")
+                goals = page.get_by_role("region", name="年度目标列表")
+                overview = page.get_by_role("region", name="年度目标看板")
+                card = overview.get_by_role("article", name="创作五首曲子")
+                details = page.get_by_role("region", name="年度目标详情")
+                month = details.get_by_role("article", name="月计划详情")
+                progress(goals, "年度目标完成进度", 1, 2)
+                for scope in (card, details):
+                    progress(scope, "年度成果进度", 2, 5)
+                    progress(scope, "关联行动进度", 2, 3)
+                progress(overview.get_by_role("article", name="熟悉乐器"), "关联行动进度", 0, 1)
+                progress(month, "月目标行动完成进度", 1, 2)
+                card.get_by_text("月计划与每日行动", exact=True).click()
+                for name, done, total in (("录制曲子", 1, 2), ("合奏", 1, 1)):
+                    row = card.get_by_role("listitem").filter(has=page.get_by_role("link", name=f"查看月计划：{name}", exact=True))
+                    progress(row, "月目标行动完成进度", done, total)
+                expect(card.get_by_text("还没有关联行动。", exact=True)).to_be_visible()
+
+                edit_action = month.get_by_role("listitem").filter(has=page.get_by_text("录制第二稿", exact=True))
+                edit_action.get_by_role("button", name="更正行动").click()
+                edit_action.get_by_role("checkbox", name="行动已完成").check()
+                edit_action.get_by_role("button", name="保存行动").click()
+                progress(month, "月目标行动完成进度", 2, 2)
+                progress(card, "关联行动进度", 3, 3)
+                progress(card, "年度成果进度", 2, 5)
+                progress(goals, "年度目标完成进度", 1, 2)
+
+                details.get_by_role("button", name="编辑年度目标").click()
+                details.get_by_label("已达成值", exact=True).fill("5")
+                details.get_by_role("button", name="保存年度目标").click()
+                progress(goals, "年度目标完成进度", 2, 2)
+                page.reload()
+                progress(goals, "年度目标完成进度", 2, 2)
+                progress(card, "年度成果进度", 5, 5)
+                progress(card, "关联行动进度", 3, 3)
+                progress(month, "月目标行动完成进度", 2, 2)
+                self.assertEqual(external_requests, [])
 
     def test_year_switch_and_month_review_preserve_qualitative_goal_and_action(self):
         with TemporaryDirectory() as directory:
@@ -170,9 +253,9 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 expect(monthly_goal.get_by_text("已完成 1 / 1 项行动")).to_be_visible()
                 card = page.get_by_role("region", name="年度目标看板").get_by_role("article", name="写出第一篇读书报告")
                 expect(card.get_by_text("优先级：未设置")).to_be_visible()
-                expect(card.get_by_role("progressbar")).to_have_attribute("value", "1")
+                expect(card.get_by_role("progressbar", name="年度成果进度")).to_have_attribute("value", "1")
                 card.get_by_text("月计划与每日行动").click()
-                expect(card.get_by_text("行动完成 1 / 1")).to_be_visible()
+                expect(card.get_by_role("progressbar", name="月目标行动完成进度")).to_have_attribute("value", "1")
                 card.get_by_role("link", name="查看月计划：交付第一篇初稿").click()
                 expect(monthly_goal.get_by_role("heading", name="交付第一篇初稿")).to_be_visible()
                 card.get_by_role("link", name="查看每日行动：检查论据").click()

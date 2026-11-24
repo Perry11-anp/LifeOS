@@ -29,12 +29,15 @@ RECORD_DEFAULTS = {
 }
 
 
+def annual_goal_completed(row: sqlite3.Row) -> bool:
+    return bool(row["completed"]) if row["target"] is None else row["achieved"] >= row["target"]
+
+
 def serialize_record(table: str, row: sqlite3.Row) -> dict:
     result = {"id": row["id"]}
     result.update({field: row[column] for field, column in RECORD_COLUMNS[table].items()})
     if table == "annual_goals":
-        target = result["target"]
-        result["completed"] = bool(row["completed"]) if target is None else result["achieved"] >= target
+        result["completed"] = annual_goal_completed(row)
     return result
 
 
@@ -121,10 +124,14 @@ def planning_snapshot(database_path: Path, today: date, year: int) -> dict:
         connection.execute("BEGIN")
         years = {row[0] for row in connection.execute("SELECT DISTINCT year FROM annual_goals")}
         dreams = connection.execute("SELECT * FROM dreams ORDER BY id").fetchall()
-        annual_choices = connection.execute("""
-            SELECT id, dream_id AS dreamId, year, title
+        annual_choice_rows = connection.execute("""
+            SELECT id, dream_id AS dreamId, year, title, completed, target, achieved
             FROM annual_goals ORDER BY year DESC, id
         """).fetchall()
+        annual_choices = [
+            {**{key: row[key] for key in ("id", "dreamId", "year", "title")}, "completed": annual_goal_completed(row)}
+            for row in annual_choice_rows
+        ]
         annual_goals = connection.execute("SELECT * FROM annual_goals WHERE year = ? ORDER BY id", (year,)).fetchall()
         month_goals = connection.execute("""
             SELECT month.* FROM month_goals AS month
@@ -136,8 +143,11 @@ def planning_snapshot(database_path: Path, today: date, year: int) -> dict:
             "year": year,
             "years": sorted(years | {today.year, year}, reverse=True),
             "dreams": [serialize_record("dreams", row) for row in dreams],
-            "dreamLinks": [dict(row) for row in annual_choices if row["dreamId"] is not None],
-            "annualChoices": [dict(row) for row in annual_choices],
+            "dreamLinks": [
+                {key: choice[key] for key in ("id", "dreamId", "year", "title")}
+                for choice in annual_choices if choice["dreamId"] is not None
+            ],
+            "annualChoices": annual_choices,
             "annualGoals": [serialize_record("annual_goals", row) for row in annual_goals],
             "monthGoals": [serialize_record("month_goals", row) for row in month_goals],
             "actions": read_actions(connection, "annual.year = ? AND a.is_scheduled = 1", (year,)),

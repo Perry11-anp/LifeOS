@@ -5,6 +5,7 @@ import type { Action, DailyActions } from '../api'
 import ActionRow from '../components/ActionRow.vue'
 import HomeSummaries from '../components/HomeSummaries.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
+import TaskProgress from '../components/TaskProgress.vue'
 import type { HealthActivity } from '../health'
 import { monthNumber, wealthMonthLink } from '../wealth'
 
@@ -154,12 +155,14 @@ onUnmounted(() => {
   </div>
 
   <section v-if="day && !loading && !loadError" class="panel day-panel" :aria-label="selectedDate ? '每日事项' : '今日事项'">
-    <div v-if="totalCount" class="action-list">
-      <div class="action-list-header">
-        <h2>事项</h2>
-        <p>{{ totalCount - completedCount }} 项待完成 · {{ completedCount }} 项已完成</p>
-      </div>
-      <ul>
+    <div class="action-list">
+      <h2>事项</h2>
+      <TaskProgress
+        :label="selectedDate ? '每日事项完成进度' : '今日事项完成进度'"
+        :completed="completedCount" :total="totalCount"
+        :empty="selectedDate ? '这一天还没有事项。' : '今天还没有事项。'"
+      />
+      <ul v-if="totalCount">
         <li v-if="day.wealthReview" class="action-row wealth-reminder">
           <div>
             <p class="action-title" :class="{ completed: day.wealthReview.completed }">
@@ -183,7 +186,6 @@ onUnmounted(() => {
         />
       </ul>
     </div>
-    <p v-else class="empty-message">{{ selectedDate ? '这一天还没有事项。' : '今天还没有事项。' }}</p>
   </section>
 
   <section v-if="day && !selectedDate" class="panel home-shortcuts" aria-labelledby="home-shortcuts">
@@ -216,7 +218,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.day-panel > :first-child { border-top: 0; }
 .home-shortcuts { margin-top: 16px; }
 .home-shortcuts h2 { margin-bottom: 13px; font-size: 19px; }
 .wealth-reminder {

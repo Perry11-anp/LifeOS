@@ -171,7 +171,7 @@ a {
   box-shadow: 0 5px 16px #253d2a08;
 }
 
-.add-form, .action-list, .empty-message, .module-status {
+.add-form, .action-list, .module-status {
   padding: 25px 26px;
 }
 
@@ -243,38 +243,19 @@ a {
   color: var(--muted);
 }
 
-.action-list, .empty-message {
-  border-top: 1px solid var(--line);
-}
-
 .action-list {
   padding-bottom: 8px;
 }
 
-.empty-message, .loading, .module-status p {
+.loading, .module-status p {
   color: var(--muted);
   font-size: 15px;
   line-height: 1.6;
 }
 
-.action-list-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 7px 14px;
-  padding-bottom: 10px;
-}
-
-.action-list-header h2 {
+.action-list h2 {
   font-size: 17px;
   font-weight: 700;
-}
-
-.action-list-header p {
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
 }
 
 .action-list ul {
@@ -459,7 +440,7 @@ a {
     padding: 34px 18px;
   }
 
-  .add-form, .action-list, .empty-message, .module-status {
+  .add-form, .action-list, .module-status {
     padding: 18px;
   }
 

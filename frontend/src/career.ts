@@ -1,4 +1,5 @@
 import { request } from './api'
+import type { Action } from './api'
 import { saveRecord } from './planning'
 
 export const projectStages = [
@@ -43,6 +44,9 @@ export interface ProjectTodo {
   completed: boolean
 }
 
+export type ProjectAction = Pick<Action, 'id' | 'title' | 'date' | 'completed'> & { kind: 'project'; projectId: number }
+type ContactAction = Pick<Action, 'id' | 'title' | 'date' | 'completed'> & { kind: 'contact'; contactId: number }
+
 export function createProjectTodo(projectId: number, title: string) {
   return saveRecord<ProjectTodo>('/api/career-todos', { projectId, title })
 }
@@ -59,6 +63,7 @@ interface CareerData {
   today: string
   projects: Project[]
   todos: ProjectTodo[]
+  actions: Array<ProjectAction | ContactAction>
   contacts: Contact[]
   communications: Communication[]
 }

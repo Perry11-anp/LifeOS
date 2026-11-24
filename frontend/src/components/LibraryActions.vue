@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import type { Action } from '../api'
 import { saveLibraryAction } from '../library'
 import ActionRow from './ActionRow.vue'
 import ActionLinkPicker from './ActionLinkPicker.vue'
+import TaskProgress from './TaskProgress.vue'
 
 const props = defineProps<{
   today: string; source: Parameters<typeof saveLibraryAction>[0]; actions: Action[]; label: string
@@ -12,6 +13,7 @@ const emit = defineEmits<{ updated: [] }>()
 const draft = ref<{ title: string; date: string }>()
 const saving = ref(false)
 const error = ref('')
+const completedActions = computed(() => props.actions.filter((action) => action.completed).length)
 
 async function submit() {
   const entry = draft.value
@@ -36,6 +38,7 @@ async function submit() {
       <h4>行动安排</h4>
       <button class="secondary-button" type="button" @click="draft = { title: '', date: today }; error = ''">{{ label }}</button>
     </div>
+    <TaskProgress label="行动完成进度" :completed="completedActions" :total="actions.length" empty="还没有安排的行动。" />
     <form v-if="draft" class="planning-form" @submit.prevent="submit">
       <label>行动名称<input v-model="draft.title" maxlength="200" required /></label>
       <label>执行日期<input v-model="draft.date" type="date" required /></label>

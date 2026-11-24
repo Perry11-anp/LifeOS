@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
+import TaskProgress from '../components/TaskProgress.vue'
 import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, useLibraryRecords } from '../library'
 import type { Collection, LearningResource } from '../library'
 
@@ -15,6 +16,8 @@ const direction = computed(() => data.value?.directions.find((item) =>
   resource.value ? item.id === resource.value.directionId : String(item.id) === route.query.direction,
 ))
 const resources = computed(() => data.value?.resources.filter((item) => item.directionId === direction.value?.id) ?? [])
+const progressResources = computed(() => direction.value ? resources.value : data.value?.resources ?? [])
+const completedResources = computed(() => progressResources.value.filter((item) => item.status === 'completed').length)
 const otherResources = computed(() => data.value?.resources.filter((item) => item.directionId !== direction.value?.id)
   .map((item) => ({ id: item.id, label: `${item.name} · ${data.value?.directions.find(({ id }) => id === item.directionId)?.name ?? ''}` })) ?? [])
 const directionForm = ref<Omit<Collection, 'id'> & { id?: number }>()
@@ -102,6 +105,10 @@ async function resourceDeleted(id: number, directionId: number) {
         </li>
       </ul>
       <p v-else-if="!directionForm" class="planning-empty">创建学习方向后，可以在名下保存资料和笔记。</p>
+      <TaskProgress
+        v-if="!direction && data.directions.length" label="全部学习资料完成进度"
+        :completed="completedResources" :total="progressResources.length" unit="份" empty="还没有学习资料。"
+      />
       <form v-if="directionForm" class="planning-form planning-subsection" @submit.prevent="submitDirection">
         <label>方向名称<input v-model="directionForm.name" maxlength="200" required /></label>
         <label class="planning-wide">方向说明<textarea v-model="directionForm.description" rows="2" maxlength="2000" /></label>
@@ -125,6 +132,10 @@ async function resourceDeleted(id: number, directionId: number) {
         </div>
       </div>
       <p v-if="direction.description" class="planning-empty">{{ direction.description }}</p>
+      <TaskProgress
+        label="本方向学习资料完成进度" :completed="completedResources" :total="resources.length"
+        unit="份" empty="此方向还没有学习资料。"
+      />
       <MoveRecordForm
         v-if="!resourceForm" :key="direction.id" label="其他方向的资料" button="移入现有资料"
         :choices="otherResources" :saving="saving" @move="moveResource"

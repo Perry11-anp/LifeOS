@@ -2,10 +2,11 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Action } from '../api'
-import { actionDetailLink, readPlanning } from '../planning'
+import { actionDetailLink, annualPlanCards, readPlanning } from '../planning'
 import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import TaskProgress from '../components/TaskProgress.vue'
 import AnnualGoalBoard from '../components/planning/AnnualGoalBoard.vue'
 import AnnualGoalForm from '../components/planning/AnnualGoalForm.vue'
 import AnnualMomentLinks from '../components/planning/AnnualMomentLinks.vue'
@@ -29,21 +30,19 @@ const requestedYear = computed(() => {
   return Number.isInteger(year) && year >= 1 && year <= 9999 ? year : undefined
 })
 const linkedDream = computed(() => data.value?.dreams.find((dream) => dream.id === Number(route.query.dream)))
-const selectedGoal = computed(() => {
-  const goals = data.value?.annualGoals ?? []
+const cards = computed(() => data.value ? annualPlanCards(data.value) : [])
+const completedGoals = computed(() => cards.value.filter(({ goal }) => goal.completed).length)
+const selectedCard = computed(() => {
   const linkedGoalId = data.value?.monthGoals.find((month) => month.id === Number(route.query.month))?.annualGoalId
   const selectedId = linkedGoalId ?? Number(route.query.goal)
-  return goals.find((goal) => goal.id === selectedId) ?? goals[0]
+  return cards.value.find(({ goal }) => goal.id === selectedId) ?? cards.value[0]
 })
-const monthGoals = computed(() => (data.value?.monthGoals ?? [])
-  .filter((month) => month.annualGoalId === selectedGoal.value?.id)
-  .sort((first, second) => first.month.localeCompare(second.month) || first.id - second.id))
-const selectedMonth = computed(() => monthGoals.value.find((month) => month.id === Number(route.query.month)) ?? monthGoals.value[0])
-const monthActions = computed(() => (data.value?.actions ?? [])
-  .filter((action) => action.monthGoalId === selectedMonth.value?.id)
-  .sort((first, second) => first.date.localeCompare(second.date) || first.id - second.id))
+const selectedGoal = computed(() => selectedCard.value?.goal)
+const monthGoals = computed(() => selectedCard.value?.months ?? [])
+const selectedMonthCard = computed(() => monthGoals.value.find(({ month }) => month.id === Number(route.query.month)) ?? monthGoals.value[0])
+const selectedMonth = computed(() => selectedMonthCard.value?.month)
+const monthActions = computed(() => selectedMonthCard.value?.actions ?? [])
 const selectedAction = computed(() => monthActions.value.find((action) => action.id === Number(route.query.action)))
-const completedActions = computed(() => monthActions.value.filter((action) => action.completed).length)
 const defaultActionDate = computed(() => {
   const month = selectedMonth.value?.month
   const today = data.value?.today ?? ''
@@ -173,7 +172,11 @@ function actionDeleted(id: number) {
         <datalist id="plan-years"><option v-for="year in data.years" :key="year" :value="year"></option></datalist>
         <button type="submit" class="secondary-button">切换年份</button>
       </form>
-      <p v-if="data.annualGoals.length === 0 && annualForm !== 'new'" class="planning-empty">本年还没有年度目标。</p>
+      <TaskProgress
+        class="annual-plan-progress"
+        label="年度目标完成进度" :completed="completedGoals" :total="cards.length" unit="项目标"
+        empty="本年还没有年度目标。"
+      />
       <ul v-if="data.annualGoals.length" class="planning-menu">
         <li v-for="goal in data.annualGoals" :key="goal.id">
           <RouterLink
@@ -187,7 +190,7 @@ function actionDeleted(id: number) {
       </ul>
     </section>
 
-    <AnnualGoalBoard v-if="data.annualGoals.length" :data="data" />
+    <AnnualGoalBoard v-if="cards.length" :cards="cards" />
 
     <section v-if="annualForm === 'new'" class="panel planning-panel" aria-label="新建年度目标">
       <h2>新建年度目标</h2>
@@ -222,9 +225,16 @@ function actionDeleted(id: number) {
             {{ selectedGoal.achieved }}/{{ selectedGoal.target }} {{ selectedGoal.unit }}
             <progress aria-label="年度成果进度" :max="selectedGoal.target" :value="selectedGoal.achieved ?? 0"></progress>
           </dd>
-          <dd v-else>{{ selectedGoal.completed ? '已完成' : '进行中' }}</dd>
+          <dd v-else>
+            {{ selectedGoal.completed ? '已完成' : '进行中' }}
+            <progress aria-label="年度成果进度" max="1" :value="Number(selectedGoal.completed)"></progress>
+          </dd>
           <template v-if="selectedGoal.progress"><dt>阶段成果</dt><dd>{{ selectedGoal.progress }}</dd></template>
         </dl>
+        <TaskProgress
+          v-if="selectedCard" class="annual-plan-progress"
+          label="关联行动进度" v-bind="selectedCard.progress" unit="项行动" empty="还没有关联行动。"
+        />
         <RouterLink v-if="selectedGoal.dreamId" class="text-link" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
           查看关联理想
         </RouterLink>
@@ -237,7 +247,7 @@ function actionDeleted(id: number) {
           </div>
           <p v-if="monthGoals.length === 0 && !monthForm" class="planning-empty">还没有月目标。</p>
           <ul v-if="monthGoals.length" class="planning-menu">
-            <li v-for="month in monthGoals" :key="month.id">
+            <li v-for="{ month } in monthGoals" :key="month.id">
               <RouterLink
                 :to="{ name: 'annual-plan', query: { year: data.year, goal: selectedGoal.id, month: month.id } }"
                 :aria-current="month.id === selectedMonth?.id ? 'true' : undefined"
@@ -262,7 +272,7 @@ function actionDeleted(id: number) {
             />
           </div>
 
-          <article v-else-if="selectedMonth" class="planning-month" aria-label="月计划详情">
+          <article v-else-if="selectedMonth && selectedMonthCard" class="planning-month" aria-label="月计划详情">
             <div class="planning-header">
               <h4>{{ selectedMonth.title }}</h4>
               <div class="planning-actions">
@@ -276,10 +286,11 @@ function actionDeleted(id: number) {
               <template v-if="selectedMonth.review"><dt>月度回顾</dt><dd>{{ selectedMonth.review }}</dd></template>
             </dl>
             <div class="planning-subsection">
-              <div class="planning-header">
-                <h4>每日行动</h4>
-                <p class="planning-meta">已完成 {{ completedActions }} / {{ monthActions.length }} 项行动</p>
-              </div>
+              <h4>每日行动</h4>
+              <TaskProgress
+                class="annual-plan-progress" label="月目标行动完成进度" v-bind="selectedMonthCard.progress"
+                unit="项行动" empty="还没有关联行动。"
+              />
               <div class="planning-controls">
                 <button type="button" class="secondary-button" @click="actionForm = 'new'">安排每日行动</button>
                 <RouterLink class="text-link" :to="{ name: 'practice', query: { month: selectedMonth.id, year: data.year } }">安排练习</RouterLink>
@@ -336,3 +347,10 @@ function actionDeleted(id: number) {
     </section>
   </div>
 </template>
+
+<style scoped>
+.annual-plan-progress {
+  max-width: 320px;
+  margin-top: 10px;
+}
+</style>

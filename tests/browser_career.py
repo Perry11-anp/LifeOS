@@ -14,6 +14,70 @@ TODAY = "2026-11-22"
 
 
 class CareerBrowserTest(unittest.TestCase):
+    def test_project_progress_counts_linked_todos_and_current_and_historical_actions(self):
+        directory = self.enterContext(TemporaryDirectory())
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC,
+                               today=lambda: date.fromisoformat(TODAY))
+        with serving(server) as origin, isolated_browser() as browser:
+            page, _ = local_page(browser, origin)
+
+            def create(endpoint, values):
+                response = page.request.post(f"{origin}/api/{endpoint}", data=values)
+                self.assertTrue(response.ok, response.text())
+                return response.json()["id"]
+
+            project = create("career-projects", {
+                "name": "报告", "status": "active", "nextStep": "更新目录", "actionDate": TODAY,
+            })
+            create("career-projects", {"name": "资料库", "status": "completed", "nextStep": "未排期的想法"})
+            create("career-todos", {"projectId": project, "title": "整理图表"})
+            page.goto(f"{origin}/#/career?project={project}")
+            overall = page.get_by_role("progressbar", name="项目阶段完成进度")
+            board = page.get_by_role("progressbar", name="报告的任务进度")
+            details = page.get_by_role("progressbar", name="项目任务进度", exact=True)
+            expect(overall).to_have_attribute("max", "2")
+            expect(overall).to_have_attribute("value", "1")
+            expect(board).to_have_attribute("max", "2")
+            expect(board).to_have_attribute("value", "0")
+            expect(details).to_have_attribute("max", "2")
+            expect(page.get_by_role("progressbar", name="资料库的任务进度")).to_have_attribute(
+                "aria-valuetext", "暂无 To Do 或每日行动",
+            )
+
+            page.get_by_role("checkbox", name="整理图表").click()
+            expect(board).to_have_attribute("value", "1")
+            expect(details).to_have_attribute("value", "1")
+            page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
+            page.get_by_role("checkbox", name="为「更新目录」标记完成").click()
+            old_action = page.get_by_role("listitem").filter(has_text="更新目录")
+            expect(old_action.get_by_role("checkbox")).to_be_checked()
+            old_action.get_by_role("link", name="查看来源").click()
+            expect(board).to_have_attribute("value", "2")
+            expect(overall).to_have_attribute("value", "1")
+
+            page.get_by_role("button", name="编辑项目").click()
+            page.get_by_label("下一步", exact=True).fill("提交审稿")
+            page.get_by_label("下一步执行日期").fill("2026-11-23")
+            page.get_by_role("button", name="保存项目").click()
+            expect(board).to_have_attribute("max", "3")
+            expect(details).to_have_attribute("value", "2")
+            history = page.get_by_role("region", name="其他每日行动")
+            expect(history).to_contain_text("更新目录")
+            expect(history).to_contain_text("已完成")
+            page.reload()
+            expect(board).to_have_attribute("max", "3")
+            expect(details).to_have_attribute("value", "2")
+
+            page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
+            old_action.get_by_role("button", name="设置关联").click()
+            old_action.get_by_role("combobox", name="事项来源").select_option(label="资料库")
+            old_action.get_by_role("button", name="保存事项关联").click()
+            old_action.get_by_role("link", name="查看来源").click()
+            expect(page.get_by_role("progressbar", name="资料库的任务进度")).to_have_attribute("value", "1")
+            expect(board).to_have_attribute("max", "2")
+            expect(board).to_have_attribute("value", "1")
+            expect(overall).to_have_attribute("value", "1")
+
     def test_career_deletions_confirm_and_persist_across_reload(self):
         directory = self.enterContext(TemporaryDirectory())
         server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC,
@@ -120,7 +184,7 @@ class CareerBrowserTest(unittest.TestCase):
             page.get_by_role("button", name="保存项目").click()
             expect(page.get_by_role("region", name="待开始")).to_contain_text("可评审初稿")
             page.get_by_role("button", name="编辑项目").click()
-            page.get_by_label("项目阶段").select_option("active")
+            page.get_by_role("combobox", name="项目阶段").select_option("active")
             page.get_by_label("下一步执行日期").fill(TODAY)
             page.get_by_role("button", name="保存项目").click()
             active = page.get_by_role("region", name="进行中")
@@ -132,8 +196,8 @@ class CareerBrowserTest(unittest.TestCase):
                 todos.get_by_label("To Do 名称").fill(title)
                 todos.get_by_role("button", name="添加 To Do").click()
                 expect(todos.get_by_role("checkbox", name=title)).to_be_visible()
-            progress = active.get_by_role("progressbar", name="交付研究报告的 To Do 进度")
-            expect(progress).to_have_attribute("max", "2")
+            progress = active.get_by_role("progressbar", name="交付研究报告的任务进度")
+            expect(progress).to_have_attribute("max", "3")
             expect(progress).to_have_attribute("value", "0")
             todos.get_by_role("checkbox", name="拟定章节").click()
             expect(progress).to_have_attribute("value", "1")
@@ -155,6 +219,9 @@ class CareerBrowserTest(unittest.TestCase):
             page.get_by_label("安排下次跟进").fill(TODAY)
             page.get_by_role("button", name="保存沟通").click()
             expect(page.get_by_text("约好看初稿")).to_be_visible()
+            followup_progress = page.get_by_role("progressbar", name="跟进事项进度")
+            expect(followup_progress).to_have_attribute("max", "1")
+            expect(followup_progress).to_have_attribute("value", "0")
             nav.get_by_role("link", name="首页总览").click()
             expect(page.get_by_text("核对图表", exact=True)).to_have_count(1)
             expect(page.get_by_text("交付研究报告", exact=True)).to_have_count(0)
@@ -169,6 +236,8 @@ class CareerBrowserTest(unittest.TestCase):
             expect(page.get_by_label("安排下次跟进")).to_have_value("2026-12-06")
             page.get_by_role("button", name="保存沟通").click()
             expect(page.get_by_text("确认收到初稿")).to_be_visible()
+            expect(followup_progress).to_have_attribute("max", "2")
+            expect(followup_progress).to_have_attribute("value", "1")
             nav.get_by_role("link", name="首页总览").click()
             expect(page.get_by_role("checkbox", name="将「联系周宁」恢复为待完成")).to_be_checked()
             page.get_by_label("查看日期").fill("2026-12-06")

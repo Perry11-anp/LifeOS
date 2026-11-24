@@ -4,7 +4,7 @@ from functools import partial
 from pathlib import Path
 
 from .api_validation import boolean, calendar_date, identifier, invalid, nullable, read_fields, text, title
-from .database import connect, require_reference
+from .database import connect, read_actions, require_reference
 
 
 def project_status(value: object) -> str:
@@ -70,6 +70,9 @@ def career_snapshot(path: Path, today: date) -> dict:
             "todos": [todo_data(row) for row in connection.execute(
                 "SELECT id, project_id AS projectId, title, completed FROM career_todos ORDER BY id",
             )],
+            "actions": read_actions(
+                connection, "a.is_scheduled = 1 AND (a.kind = 'project' OR a.kind = 'contact')",
+            ),
             "contacts": [dict(row) for row in connection.execute(f"{CONTACT_SELECT} ORDER BY c.id")],
             "communications": [dict(row) for row in connection.execute(
                 f"{COMMUNICATION_SELECT} ORDER BY occurred_on DESC, id DESC",

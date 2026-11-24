@@ -42,10 +42,15 @@ class CareerTests(unittest.TestCase):
         next_step = self.write("career-projects", {"nextStep": "提交审核", "actionDate": "2026-11-24"}, project["id"])
         self.assertNotEqual(next_step["actionId"], action["id"])
         self.assertTrue(self.read(f"actions/{action['id']}")["completed"])
+        self.assertEqual(
+            [(record["id"], record["projectId"], record["completed"]) for record in self.read("career")["actions"]],
+            [(action["id"], project["id"], True), (next_step["actionId"], project["id"], False)],
+        )
         unscheduled = self.write("career-projects", {"actionDate": None}, project["id"])
         self.assertIsNone(unscheduled["actionId"])
         self.assertEqual(unscheduled["nextStep"], "提交审核")
         self.assertEqual(self.read("actions", "date=2026-11-24")["actions"], [])
+        self.assertEqual([record["id"] for record in self.read("career")["actions"]], [action["id"]])
 
     def test_followup_uses_one_action_and_preserves_communication_on_correction(self):
         contact = self.write("career-contacts", {
@@ -71,6 +76,10 @@ class CareerTests(unittest.TestCase):
         later, = self.read("actions", "date=2026-12-06")["actions"]
         self.assertFalse(later["completed"])
         self.assertEqual(later["contactId"], contact["id"])
+        self.assertEqual(
+            [(record["id"], record["contactId"], record["completed"]) for record in self.read("career")["actions"]],
+            [(action["id"], contact["id"], True), (later["id"], contact["id"], False)],
+        )
         self.assertEqual([item["notes"] for item in self.read("career")["communications"]], ["对方已读完", "约好看初稿"])
         self.assertEqual(self.read("career")["communications"][0]["contactId"], contact["id"])
 
@@ -108,7 +117,7 @@ class CareerTests(unittest.TestCase):
         self.assertTrue(delete_career_record(self.path, "career-projects", project["id"]))
         self.assertTrue(delete_career_record(self.path, "career-contacts", contact["id"]))
         self.assertFalse(delete_career_record(self.path, "career-contacts", contact["id"]))
-        for collection in ("projects", "todos", "contacts", "communications"):
+        for collection in ("projects", "todos", "actions", "contacts", "communications"):
             self.assertEqual(self.read("career")[collection], [])
         for owner, completed in ((project, False), (contact, True)):
             action = self.read(f"actions/{owner['actionId']}")

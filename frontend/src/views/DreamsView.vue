@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import TaskProgress from '../components/TaskProgress.vue'
 import { linkAnnualGoal, readPlanning, saveDream } from '../planning'
 import type { Dream, PlanningData } from '../planning'
 
@@ -20,15 +21,27 @@ const selected = computed(() => {
 })
 const goalToLink = ref<number | null>(null)
 const availableGoals = computed(() => data.value?.annualChoices.filter((goal) => goal.dreamId !== selected.value?.id) ?? [])
+const goalsByDream = computed(() => {
+  const groups = new Map<number, PlanningData['annualChoices']>()
+  for (const goal of data.value?.annualChoices ?? []) {
+    if (goal.dreamId === null) continue
+    const goals = groups.get(goal.dreamId) ?? []
+    goals.push(goal)
+    groups.set(goal.dreamId, goals)
+  }
+  return groups
+})
+const linkedGoals = computed(() => goalsByDream.value.get(selected.value?.id ?? 0) ?? [])
 const dreamColumns = computed(() => {
-  const dreams = data.value?.dreams ?? []
-  const linkedIds = new Set(data.value?.dreamLinks.map((goal) => goal.dreamId))
+  const cards = (data.value?.dreams ?? []).map((dream) => {
+    const goals = goalsByDream.value.get(dream.id) ?? []
+    return { dream, total: goals.length, completed: goals.filter((goal) => goal.completed).length }
+  })
   return [
-    { name: '待关联年度目标', items: dreams.filter((dream) => !linkedIds.has(dream.id)) },
-    { name: '已有年度目标', items: dreams.filter((dream) => linkedIds.has(dream.id)) },
+    { name: '待关联年度目标', items: cards.filter((card) => !card.total) },
+    { name: '已有年度目标', items: cards.filter((card) => card.total) },
   ]
 })
-const linkedGoals = computed(() => data.value?.dreamLinks.filter((goal) => goal.dreamId === selected.value?.id) ?? [])
 
 function goalOption(goal: PlanningData['annualChoices'][number]) {
   const owner = data.value?.dreams.find((dream) => dream.id === goal.dreamId)
@@ -40,12 +53,9 @@ async function updateGoalLink(goalId: number, dreamId: number | null) {
   saving.value = true
   saveError.value = ''
   try {
-    const { id, dreamId: savedDreamId, year, title } = await linkAnnualGoal(goalId, dreamId)
-    const choice = data.value.annualChoices.find((goal) => goal.id === id)
-    if (choice) choice.dreamId = savedDreamId
-    const links = data.value.dreamLinks.filter((goal) => goal.id !== id)
-    if (savedDreamId !== null) links.push({ id, dreamId: savedDreamId, year, title })
-    data.value.dreamLinks = links.sort((first, second) => second.year - first.year || first.id - second.id)
+    const { id, dreamId: savedDreamId, year, title, completed } = await linkAnnualGoal(goalId, dreamId)
+    const index = data.value.annualChoices.findIndex((goal) => goal.id === id)
+    if (index !== -1) data.value.annualChoices[index] = { id, dreamId: savedDreamId, year, title, completed }
     goalToLink.value = null
   } catch (error) {
     saveError.value = (error as Error).message
@@ -127,7 +137,7 @@ onMounted(loadDreams)
           <h3>{{ column.name }}</h3>
           <p v-if="!column.items.length" class="planning-meta">暂无理想</p>
           <ul v-else class="planning-menu">
-            <li v-for="dream in column.items" :key="dream.id">
+            <li v-for="{ dream, completed, total } in column.items" :key="dream.id">
               <RouterLink
                 :to="{ name: 'dreams', query: { dream: dream.id } }"
                 :aria-current="dream.id === selected?.id ? 'true' : undefined"
@@ -136,6 +146,8 @@ onMounted(loadDreams)
                 {{ dream.title }}
                 <time v-if="dream.targetDate" class="planning-meta" :datetime="dream.targetDate">{{ dream.targetDate }}</time>
               </RouterLink>
+              <TaskProgress v-if="total" :label="dream.title + '的目标完成进度'"
+                :completed="completed" :total="total" unit="项目标" />
             </li>
           </ul>
         </section>
@@ -173,11 +185,12 @@ onMounted(loadDreams)
       </dl>
       <div class="planning-subsection">
         <h3>关联年度目标</h3>
-        <p v-if="linkedGoals.length === 0" class="planning-empty">还没有关联年度目标。</p>
-        <ul v-else class="planning-menu">
+        <TaskProgress label="关联年度目标完成进度" :completed="linkedGoals.filter((goal) => goal.completed).length"
+          :total="linkedGoals.length" unit="项目标" empty="还没有关联年度目标。" />
+        <ul v-if="linkedGoals.length" class="planning-menu">
           <li v-for="goal in linkedGoals" :key="goal.id" class="dream-link-row">
             <RouterLink :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }">
-              {{ goal.title }} <span class="planning-meta">{{ goal.year }} 年</span>
+              {{ goal.title }} <span class="planning-meta">{{ goal.year }} 年 · {{ goal.completed ? '已完成' : '进行中' }}</span>
             </RouterLink>
             <button class="secondary-button" type="button" :disabled="saving"
               :aria-label="'解除关联：' + goal.title" @click="updateGoalLink(goal.id, null)">解除关联</button>

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
 import HealthTrend from '../components/HealthTrend.vue'
+import TaskProgress from '../components/TaskProgress.vue'
 import { deleteOccurrence, healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
 import type { HealthRecord } from '../health'
 
@@ -24,12 +25,13 @@ const selectedDate = computed(() => {
   return typeof value === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) ? value : undefined
 })
 const history = computed(() => data.value?.records.filter((record) => filter.value === 'all' || filter.value === record.kind))
+const completedActivities = computed(() => (data.value?.activities ?? []).filter((activity) => activity.performedOn))
 
 const activityColumns = computed(() => {
   const activities = data.value?.activities ?? []
   return [
     { label: '待完成运动', items: activities.filter((activity) => !activity.performedOn) },
-    { label: '已完成运动', items: activities.filter((activity) => activity.performedOn) },
+    { label: '已完成运动', items: completedActivities.value },
   ]
 })
 
@@ -175,6 +177,10 @@ watch([data, () => route.query.record], ([loaded, query]) => {
         <label for="health-date">查看安排日期</label>
         <input id="health-date" type="date" :value="data.date" @change="changeDate" />
       </div>
+      <TaskProgress
+        label="当日运动完成进度" :completed="completedActivities.length" :total="data.activities.length"
+        unit="次" empty="所选日期没有运动安排。"
+      />
       <div v-if="data.activities.length" class="record-board health-board" aria-label="当日运动看板" role="group">
         <section v-for="column in activityColumns" :key="column.label" class="record-board-column" :aria-label="column.label">
           <h3>{{ column.label }}</h3>
@@ -188,7 +194,6 @@ watch([data, () => route.query.record], ([loaded, query]) => {
           </ul>
         </section>
       </div>
-      <p v-else class="planning-empty">所选日期没有运动安排。</p>
       <details v-if="data.schedules.length" class="planning-subsection">
         <summary>全部运动安排</summary>
         <ul class="planning-action-list">

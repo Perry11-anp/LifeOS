@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import TaskProgress from '../components/TaskProgress.vue'
 import WealthMonthEditor from '../components/WealthMonthEditor.vue'
 import { money, monthLabel, monthNumber, readWealth, wealthMonthLink } from '../wealth'
 import type { WealthItem, WealthMonth, WealthYear } from '../wealth'
@@ -31,6 +32,7 @@ const groups = computed(() => [
   { name: '资产', items: data.value?.items.filter((item) => item.kind === 'asset') ?? [] },
   { name: '负债', items: data.value?.items.filter((item) => item.kind === 'liability') ?? [] },
 ].filter((group) => group.items.length))
+const confirmedMonths = computed(() => data.value?.months.filter((month) => month.confirmed).length ?? 0)
 
 const reviewColumns = computed(() => {
   const months = data.value?.months ?? []
@@ -96,7 +98,10 @@ watch(year, () => {
     <section class="panel planning-panel" aria-labelledby="wealth-year-summary">
       <div class="planning-header">
         <h2 id="wealth-year-summary">{{ data.year }} 年汇总</h2>
-        <p class="planning-meta">已记 {{ data.cashFlow.recorded }}/12 个月</p>
+      </div>
+      <div class="record-board">
+        <TaskProgress label="年度收支录入进度" :completed="data.cashFlow.recorded" :total="data.months.length" unit="个月" />
+        <TaskProgress label="年度盘点确认进度" :completed="confirmedMonths" :total="data.months.length" unit="个月" />
       </div>
       <h3 class="wealth-subheading">{{ data.cashFlow.recorded === 12 ? '年度收支' : '截至目前合计' }}</h3>
       <dl class="wealth-totals">

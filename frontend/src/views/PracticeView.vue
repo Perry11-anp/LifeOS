@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Action, PracticeResult } from '../api'
+import TaskProgress from '../components/TaskProgress.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import PracticeResultFields from '../components/PracticeResultFields.vue'
 import PracticeResultForm from '../components/PracticeResultForm.vue'
@@ -353,6 +354,10 @@ onMounted(loadPractice)
             <button type="button" class="primary-button" :disabled="busy" @click="openEditor('record')">记录练习</button>
           </div>
         </div>
+        <TaskProgress
+          label="练习完成进度" :completed="recorded.length" :total="selectedActions.length" unit="次"
+          empty="该技能还没有安排或记录练习。"
+        />
         <dl v-if="lastFeedback && (lastFeedback.feedback || lastFeedback.nextStep)" class="last-feedback">
           <template v-if="lastFeedback.feedback">
             <dt>上次反馈</dt>

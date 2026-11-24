@@ -5,11 +5,12 @@ import { updateAction } from '../api'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
+import TaskProgress from '../components/TaskProgress.vue'
 import {
   createProjectTodo, moveCommunication, projectStages, readCareer, saveCommunication, saveContact, saveProject,
   setProjectTodoCompleted, updateProjectTodo,
 } from '../career'
-import type { Communication, Contact, Project, ProjectTodo } from '../career'
+import type { Communication, Contact, Project, ProjectAction, ProjectTodo } from '../career'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,32 +19,42 @@ const loadError = ref('')
 const saving = ref(false)
 const error = ref('')
 
+const projectCards = computed(() => {
+  const cards = (data.value?.projects ?? []).map((project) => ({
+    ...project, todos: [] as ProjectTodo[], actions: [] as ProjectAction[],
+  }))
+  const byId = new Map(cards.map((project) => [project.id, project]))
+  for (const todo of data.value?.todos ?? []) byId.get(todo.projectId)?.todos.push(todo)
+  for (const action of data.value?.actions ?? []) {
+    if (action.kind === 'project') byId.get(action.projectId)?.actions.push(action)
+  }
+  return cards.map((project) => {
+    const completedTodos = project.todos.filter((todo) => todo.completed).length
+    const completedActions = project.actions.filter((action) => action.completed).length
+    return {
+      ...project, completedTodos, completedActions, completedTasks: completedTodos + completedActions,
+      totalTasks: project.todos.length + project.actions.length,
+    }
+  })
+})
 const projects = computed(() => projectStages.map((stage) => ({
-  ...stage, projects: data.value?.projects.filter((project) => project.status === stage.id) ?? [],
+  ...stage, projects: projectCards.value.filter((project) => project.status === stage.id),
 })))
-const selectedProject = computed(() => data.value?.projects.find((item) => String(item.id) === route.query.project))
+const completedProjects = computed(() => projectCards.value.filter((project) => project.status === 'completed').length)
+const selectedProject = computed(() => projectCards.value.find((item) => String(item.id) === route.query.project))
+const otherProjectActions = computed(() => selectedProject.value?.actions.filter(
+  (action) => action.id !== selectedProject.value?.actionId,
+).reverse() ?? [])
 const todoTitle = ref('')
 const todoProjectId = ref<number>()
 const editingTodoId = ref<number>()
 const otherTodos = computed(() => data.value?.todos.filter((item) => item.projectId !== selectedProject.value?.id)
   .map((item) => ({ id: item.id, label: `${item.title} · ${data.value?.projects.find(({ id }) => id === item.projectId)?.name ?? ''}` })) ?? [])
-const todosByProject = computed(() => {
-  const grouped = new Map<number, ProjectTodo[]>()
-  for (const todo of data.value?.todos ?? []) {
-    const items = grouped.get(todo.projectId) ?? []
-    items.push(todo)
-    grouped.set(todo.projectId, items)
-  }
-  return grouped
-})
-
-function projectProgress(projectId: number) {
-  const todos = todosByProject.value.get(projectId) ?? []
-  return { todos, completed: todos.filter((todo) => todo.completed).length }
-}
-
-const selectedProgress = computed(() => projectProgress(selectedProject.value?.id ?? 0))
 const selectedContact = computed(() => data.value?.contacts.find((item) => String(item.id) === route.query.contact))
+const followUps = computed(() => (data.value?.actions ?? []).filter(
+  (action) => action.kind === 'contact' && action.contactId === selectedContact.value?.id,
+))
+const completedFollowUps = computed(() => followUps.value.filter((action) => action.completed).length)
 const communications = computed(() => data.value?.communications.filter(
   (item) => item.contactId === selectedContact.value?.id,
 ) ?? [])
@@ -265,6 +276,10 @@ onMounted(() => {
         <h2 id="project-board">项目看板</h2>
         <button class="primary-button" type="button" @click="startProject">新建项目</button>
       </div>
+      <TaskProgress
+        class="career-progress" label="项目阶段完成进度" :completed="completedProjects"
+        :total="projectCards.length" unit="个项目" empty="暂无项目"
+      />
       <div class="career-board">
         <section v-for="stage in projects" :key="stage.id" class="career-column" :aria-label="stage.label">
           <h3>{{ stage.label }}</h3>
@@ -275,15 +290,10 @@ onMounted(() => {
                 <span v-if="project.delivery">{{ project.delivery }}</span>
                 <time v-if="project.deadline" :datetime="project.deadline">截止 {{ project.deadline }}</time>
               </RouterLink>
-              <div v-if="projectProgress(project.id).todos.length" class="project-progress">
-                <progress
-                  :aria-label="project.name + '的 To Do 进度'"
-                  :value="projectProgress(project.id).completed"
-                  :max="projectProgress(project.id).todos.length"
-                ></progress>
-                {{ projectProgress(project.id).completed }} / {{ projectProgress(project.id).todos.length }} 项 To Do
-              </div>
-              <p v-else class="planning-meta">暂无 To Do</p>
+              <TaskProgress
+                class="career-progress" :label="project.name + '的任务进度'" :completed="project.completedTasks"
+                :total="project.totalTasks" unit="项任务" empty="暂无 To Do 或每日行动"
+              />
             </li>
           </ul>
           <p v-else class="planning-empty">暂无项目</p>
@@ -302,6 +312,14 @@ onMounted(() => {
             />
           </div>
         </div>
+        <TaskProgress
+          class="career-progress" label="项目任务进度" :completed="selectedProject.completedTasks"
+          :total="selectedProject.totalTasks" unit="项任务" empty="暂无 To Do 或每日行动"
+        />
+        <p v-if="selectedProject.totalTasks" class="planning-meta">
+          To Do {{ selectedProject.completedTodos }} / {{ selectedProject.todos.length }} ·
+          每日行动 {{ selectedProject.completedActions }} / {{ selectedProject.actions.length }}
+        </p>
         <dl class="planning-facts">
           <dt>交付成果</dt><dd>{{ selectedProject.delivery || '待填写' }}</dd>
           <dt>截止日期</dt><dd>{{ selectedProject.deadline || '待定' }}</dd>
@@ -323,11 +341,20 @@ onMounted(() => {
           :disabled="saving"
           @updated="load"
         />
+        <section v-if="otherProjectActions.length" class="planning-subsection" aria-label="其他每日行动">
+          <h4>其他每日行动</h4>
+          <ul class="planning-action-list">
+            <li v-for="action in otherProjectActions" :key="action.id">
+              {{ action.title }}
+              <p class="planning-meta"><time :datetime="action.date">{{ action.date }}</time> · {{ action.completed ? '已完成' : '待完成' }}</p>
+            </li>
+          </ul>
+        </section>
         <section class="planning-subsection" aria-label="项目 To Do">
           <h4>项目 To Do</h4>
-          <p>已完成 {{ selectedProgress.completed }} / {{ selectedProgress.todos.length }} 项</p>
-          <ul v-if="selectedProgress.todos.length">
-            <li v-for="todo in selectedProgress.todos" :key="todo.id">
+          <p>已完成 {{ selectedProject.completedTodos }} / {{ selectedProject.todos.length }} 项</p>
+          <ul v-if="selectedProject.todos.length">
+            <li v-for="todo in selectedProject.todos" :key="todo.id">
               <label>
                 <input
                   type="checkbox"
@@ -424,6 +451,10 @@ onMounted(() => {
           <template v-if="selectedContact.frequency"><dt>联系频率</dt><dd>每 {{ selectedContact.frequency }} 天</dd></template>
           <template v-if="selectedContact.nextDate"><dt>下次跟进</dt><dd>{{ selectedContact.nextDate }}</dd></template>
         </dl>
+        <TaskProgress
+          class="career-progress" label="跟进事项进度" :completed="completedFollowUps"
+          :total="followUps.length" unit="项跟进" empty="暂无跟进事项"
+        />
         <ActionLinkPicker
           :key="selectedContact.id"
           :source="{ kind: 'contact', sourceId: selectedContact.id }"
@@ -482,18 +513,7 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.project-progress {
-  display: grid;
-  gap: 4px;
-  padding: 6px 0 10px;
-  color: var(--muted);
-  font-size: 0.85rem;
-}
-
-.project-progress progress {
-  width: 100%;
-  accent-color: var(--green);
-}
+.career-progress { margin-top: 10px; }
 
 .career-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
 .career-column { border: 1px solid var(--line); border-radius: 10px; background: #f8faf7; padding: 12px; }

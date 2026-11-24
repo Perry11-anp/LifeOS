@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
+import TaskProgress from './TaskProgress.vue'
 import {
   createWealthItem, deleteWealthReview, money, moneyInput, monthLabel, parseAmount, renameWealthItem, saveCashFlow, saveReview,
 } from '../wealth'
@@ -17,6 +18,8 @@ const notice = ref('')
 const error = ref('')
 
 const savedBalances = computed(() => props.record.draft ?? props.record.confirmed?.balances ?? {})
+const completedSteps = computed(() => Number(props.record.income !== null)
+  + Number(props.record.expenses !== null) + Number(props.record.confirmed !== null))
 const sections = computed(() => [
   { name: '资产余额', items: props.items.filter((item) => item.kind === 'asset') },
   { name: '剩余欠款', items: props.items.filter((item) => item.kind === 'liability') },
@@ -108,6 +111,8 @@ function itemDeleted(id: number) {
 <template>
   <section class="panel planning-panel wealth-editor" aria-labelledby="wealth-month-heading">
     <h2 id="wealth-month-heading">{{ monthLabel(record.month) }} · 月度录入</h2>
+    <TaskProgress label="本月财务事项进度" :completed="completedSteps" :total="3" />
+    <p class="planning-meta">录入收入、录入支出和确认盘点各计一项。</p>
     <section class="planning-subsection" aria-labelledby="wealth-cash-flow">
       <div class="planning-header">
         <h3 id="wealth-cash-flow">月度收支</h3>
