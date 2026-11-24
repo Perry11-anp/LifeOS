@@ -37,7 +37,7 @@ const model = defineModel<PracticeResultDraft>({ required: true })
 .result-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 label {
@@ -45,7 +45,7 @@ label {
   align-content: start;
   gap: 6px;
   color: var(--green);
-  font-size: 14px;
+  font-size: var(--text-small);
   font-weight: 650;
 }
 
@@ -54,10 +54,10 @@ input, textarea {
   min-height: 40px;
   width: 100%;
   padding: 8px 11px;
-  border: 1px solid #bdccbf;
-  border-radius: 8px;
-  background: #fcfdfa;
-  color: #202b23;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field-surface);
+  color: var(--ink);
   font: inherit;
   font-weight: 400;
 }

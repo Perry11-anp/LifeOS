@@ -137,39 +137,84 @@ onMounted(loadSummaries)
 
 <style scoped>
 .home-summaries {
-  margin-top: 25px;
+  margin-top: 28px;
 }
 
 .home-summaries h2 {
-  margin-bottom: 12px;
-  font-size: 19px;
+  margin-bottom: var(--space-3);
+  font-size: var(--heading-size);
+  line-height: 1.35;
+}
+
+.home-summaries > .planning-meta {
+  margin-bottom: var(--space-3);
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: var(--space-3);
 }
 
 .summary-card {
-  display: block;
-  color: var(--green);
-  padding: 16px;
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: var(--space-4);
+  border-radius: var(--radius-card);
+  background-color: var(--surface-subtle);
+  background-image: linear-gradient(145deg, rgb(255 255 255 / 65%), transparent 78%);
+  box-shadow: var(--glass-highlight), var(--shadow-glass);
+  color: var(--ink);
   text-decoration: none;
 }
 
+.summary-card::after {
+  content: '';
+  position: absolute;
+  inset: 22px 17px auto auto;
+  width: 6px;
+  height: 6px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  color: var(--green);
+  transform: rotate(45deg);
+}
+
+.summary-card:hover,
+.summary-card:focus-visible {
+  border-color: var(--line-strong);
+}
+
 .summary-card:hover {
-  background: #f5faf4;
+  background-color: var(--surface-hover);
 }
 
 .summary-card h3 {
-  margin: 0 0 8px;
-  font-size: 15px;
+  margin: 0;
+  padding-inline-end: var(--space-4);
+  font-size: var(--subheading-size);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .summary-card p {
   color: var(--muted);
   overflow-wrap: anywhere;
-  font-size: 14px;
+  font-size: var(--text-small);
+  line-height: 1.55;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .summary-card {
+    background-color: rgb(246 252 248 / 58%);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
+
+  .summary-card:hover {
+    background-color: rgb(234 246 238 / 86%);
+  }
 }
 </style>

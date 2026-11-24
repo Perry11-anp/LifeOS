@@ -208,23 +208,23 @@ watch(year, () => {
 </template>
 
 <style scoped>
-.wealth-subheading { margin-top: 16px; }
+.wealth-subheading { margin-top: var(--space-4); }
 .wealth-totals {
   display: flex;
-  gap: 12px 22px;
+  gap: var(--space-3) 22px;
   flex-wrap: wrap;
   margin: 10px 0;
 }
 
-.wealth-totals dt { color: var(--muted); font-size: 13px; }
+.wealth-totals dt { color: var(--muted); font-size: var(--text-caption); }
 .wealth-totals dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
 .wealth-totals dd.planning-meta { font-weight: 400; }
 .month-control select {
   min-height: 38px;
   padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field-surface);
   color: inherit;
   font: inherit;
 }
@@ -233,15 +233,25 @@ watch(year, () => {
   margin-top: 14px;
   overflow-x: auto;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-card);
+  background: var(--surface);
 }
 
-table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: 14px; }
+table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: var(--text-small); }
 th, td { min-width: 94px; padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th:first-child { position: sticky; left: 0; min-width: 130px; max-width: 160px; background: var(--surface); text-align: left; white-space: normal; overflow-wrap: anywhere; }
-thead th, thead th:first-child, .wealth-group > * { background: #eef4ed; }
-.wealth-group > th:first-child { background: #eef4ed; }
-thead a { color: var(--green); text-underline-offset: 3px; }
-thead a[aria-current="true"] { text-decoration-thickness: 2px; }
+thead th, thead th:first-child, .wealth-group > *, .wealth-group > th:first-child { background: var(--surface-subtle); }
+thead a {
+  display: inline-block;
+  padding: 3px 6px;
+  color: var(--green);
+  text-underline-offset: 3px;
+}
+thead a[aria-current="true"] {
+  border-radius: var(--radius-control);
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px var(--active-line);
+  text-decoration-thickness: 2px;
+}
 tbody:last-child tr:last-child > * { border-bottom: 0; }
 </style>

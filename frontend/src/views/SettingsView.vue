@@ -268,8 +268,38 @@ onMounted(loadSettings)
 <style scoped>
 .backup-picker {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   margin-top: 10px;
+}
+
+.backup-picker input {
+  width: 100%;
+  min-width: 0;
+}
+
+.backup-picker input::file-selector-button {
+  min-height: 38px;
+  margin-inline-end: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--green);
+  font: inherit;
+  font-size: var(--text-small);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.backup-picker input:enabled::file-selector-button:hover {
+  background: var(--surface-hover);
+}
+
+.backup-picker input:disabled::file-selector-button {
+  background: var(--disabled-surface);
+  color: var(--disabled-ink);
+  cursor: default;
 }
 
 .backup-control, .reset-control {
@@ -277,9 +307,10 @@ onMounted(loadSettings)
 }
 
 .reset-warning {
-  padding: 12px;
+  padding: var(--space-3);
   border-left: 3px solid var(--error);
-  background: #fff1ee;
+  border-radius: var(--radius-control);
+  background: var(--error-surface);
   color: var(--error);
   line-height: 1.6;
 }

@@ -10,7 +10,7 @@ const samples = computed(() => props.records
   .reverse())
 const label = computed(() => props.kind === 'weight' ? '体重趋势' : '睡眠趋势')
 
-watchEffect(() => {
+watchEffect((onCleanup) => {
   const canvas = chart.value
   const context = canvas?.getContext('2d')
   if (!canvas || !context || samples.value.length < 2) return
@@ -22,40 +22,53 @@ watchEffect(() => {
   const last = points[points.length - 1]!
   const low = Math.min(...points.map(({ value }) => value))
   const high = Math.max(...points.map(({ value }) => value))
-  const left = 48
-  const right = canvas.width - 14
-  const top = 17
-  const bottom = canvas.height - 20
-  const coordinates = points.map(({ day, value }, index) => ({
-    x: left + (right - left) * (first.day === last.day ? index / (points.length - 1) : (day - first.day) / (last.day - first.day)),
-    y: low === high ? (top + bottom) / 2 : bottom - (value - low) * (bottom - top) / (high - low),
-  }))
-  context.clearRect(0, 0, canvas.width, canvas.height)
-  context.fillStyle = '#526257'
-  context.font = '13px "Segoe UI", sans-serif'
-  context.fillText(String(high), 3, top + 4)
-  if (high !== low) context.fillText(String(low), 3, bottom + 4)
-  context.strokeStyle = '#dce4d9'
-  context.beginPath()
-  context.moveTo(left, top)
-  context.lineTo(left, bottom)
-  context.lineTo(right, bottom)
-  context.stroke()
-  context.beginPath()
-  coordinates.forEach(({ x, y }, index) => {
-    if (index) context.lineTo(x, y)
-    else context.moveTo(x, y)
-  })
-  context.lineWidth = 2
-  context.strokeStyle = '#264d3a'
-  context.stroke()
-  context.lineWidth = 1
-  context.fillStyle = '#264d3a'
-  for (const { x, y } of coordinates) {
+  const observer = new ResizeObserver(([entry]) => {
+    if (!entry) return
+    const { width, height } = entry.contentRect
+    if (!width || !height) return
+
+    const scale = window.devicePixelRatio
+    canvas.width = Math.round(width * scale)
+    canvas.height = Math.round(height * scale)
+    context.scale(scale, scale)
+
+    const left = 48
+    const right = width - 14
+    const top = 17
+    const bottom = height - 20
+    const coordinates = points.map(({ day, value }, index) => ({
+      x: left + (right - left) * (first.day === last.day ? index / (points.length - 1) : (day - first.day) / (last.day - first.day)),
+      y: low === high ? (top + bottom) / 2 : bottom - (value - low) * (bottom - top) / (high - low),
+    }))
+    const theme = getComputedStyle(canvas)
+    const green = theme.getPropertyValue('--green').trim()
+    context.fillStyle = theme.getPropertyValue('--muted').trim()
+    context.font = `${theme.getPropertyValue('--text-caption').trim()} ${theme.fontFamily}`
+    context.fillText(String(high), 3, top + 4)
+    if (high !== low) context.fillText(String(low), 3, bottom + 4)
+    context.strokeStyle = theme.getPropertyValue('--line-strong').trim()
     context.beginPath()
-    context.arc(x, y, 3, 0, 2 * Math.PI)
-    context.fill()
-  }
+    context.moveTo(left, top)
+    context.lineTo(left, bottom)
+    context.lineTo(right, bottom)
+    context.stroke()
+    context.beginPath()
+    coordinates.forEach(({ x, y }, index) => {
+      if (index) context.lineTo(x, y)
+      else context.moveTo(x, y)
+    })
+    context.lineWidth = 2
+    context.strokeStyle = green
+    context.stroke()
+    context.fillStyle = green
+    for (const { x, y } of coordinates) {
+      context.beginPath()
+      context.arc(x, y, 3, 0, 2 * Math.PI)
+      context.fill()
+    }
+  })
+  observer.observe(canvas)
+  onCleanup(() => observer.disconnect())
 })
 </script>
 
@@ -71,8 +84,26 @@ watchEffect(() => {
 </template>
 
 <style scoped>
-.health-trend { margin: 12px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
-.health-trend figcaption { font-size: 14px; font-weight: 650; }
-.health-trend canvas { display: block; width: 100%; height: auto; }
-.chart-dates { display: flex; justify-content: space-between; padding-left: 7%; gap: 10px; }
+.health-trend {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--surface-subtle);
+}
+.health-trend figcaption { font-size: var(--text-small); font-weight: 650; }
+.health-trend canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 100px;
+  aspect-ratio: 31 / 7;
+}
+.chart-dates {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-inline: 48px 14px;
+  gap: 4px 10px;
+}
 </style>

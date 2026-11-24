@@ -299,9 +299,9 @@ watch([data, () => route.query.record], ([loaded, query]) => {
 .health-filter select {
   min-height: 38px;
   padding: 6px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field-surface);
   color: inherit;
   font: inherit;
 }

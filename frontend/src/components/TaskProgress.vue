@@ -27,7 +27,7 @@ const summary = computed(() => props.total === 0 && props.empty
 <style scoped>
 .task-progress {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
   margin-block: 8px;
 }
@@ -38,7 +38,9 @@ const summary = computed(() => props.total === 0 && props.empty
   justify-content: space-between;
   gap: 2px 10px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -50,7 +52,32 @@ const summary = computed(() => props.total === 0 && props.empty
 progress {
   display: block;
   width: 100%;
-  height: 14px;
+  height: 8px;
   accent-color: var(--green);
+}
+
+@media (forced-colors: none) {
+  progress {
+    appearance: none;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background: var(--line);
+    color: var(--green);
+  }
+
+  progress::-webkit-progress-bar {
+    background: transparent;
+  }
+
+  progress::-webkit-progress-value {
+    border-radius: 999px;
+    background: currentColor;
+  }
+
+  progress::-moz-progress-bar {
+    border-radius: 999px;
+    background: currentColor;
+  }
 }
 </style>

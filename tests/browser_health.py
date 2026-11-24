@@ -82,6 +82,15 @@ class HealthBrowserTest(unittest.TestCase):
                 page.get_by_role("button", name="保存健康记录").click()
                 expect(page.get_by_text(f"{day} · {value} 公斤")).to_be_visible()
             expect(page.get_by_role("img", name="体重趋势")).to_be_visible()
+            desktop = page.viewport_size
+            page.set_viewport_size({"width": 320, "height": 720})
+            page.wait_for_function("""() => {
+                const canvas = document.querySelector('canvas[aria-label="体重趋势"]')
+                const bounds = canvas.getBoundingClientRect()
+                return Math.abs(canvas.width / devicePixelRatio - bounds.width) <= 1
+                    && Math.abs(canvas.height / devicePixelRatio - bounds.height) <= 1
+            }""")
+            page.set_viewport_size(desktop)
             page.get_by_role("button", name="安排运动").click()
             page.get_by_label("安排的运动项目").fill("慢跑")
             page.get_by_label("重复频率").select_option("7")

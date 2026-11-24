@@ -88,31 +88,59 @@ async function submit() {
   margin: auto;
   width: min(440px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
-  padding: 22px;
+  padding: var(--panel-padding);
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  color: inherit;
-  background: var(--surface);
-  box-shadow: 0 18px 64px #202b2340;
+  border: 1px solid #e2eee6;
+  border-radius: var(--radius-panel);
+  color: var(--ink);
+  background-color: var(--surface-subtle);
+  background-image: linear-gradient(145deg, rgb(255 255 255 / 80%), transparent 72%);
+  box-shadow: var(--glass-highlight), var(--shadow-float);
   overflow-wrap: anywhere;
 }
 
 .record-delete-dialog::backdrop {
-  background: #202b2370;
+  background: rgb(24 48 42 / 46%);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .record-delete-dialog {
+    background-color: rgb(247 251 248 / 91%);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
 }
 
 .record-delete-content,
 .record-delete-description {
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .record-delete-content > h2 {
-  font-size: 1.2rem;
+  font-size: var(--heading-size);
+  line-height: 1.35;
+}
+
+.record-delete-description {
+  color: var(--muted);
+  font-size: var(--text-small);
+  line-height: 1.6;
 }
 
 .record-delete-content .planning-actions {
+  margin-top: 4px;
   justify-content: flex-end;
+}
+
+.record-delete-dialog .danger-button:enabled {
+  border-color: var(--error);
+  background: var(--error);
+  color: #fff;
+}
+
+.record-delete-dialog .danger-button:hover:enabled {
+  border-color: var(--error-strong);
+  background: var(--error-strong);
 }
 </style>

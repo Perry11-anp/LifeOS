@@ -84,5 +84,10 @@ async function removeActivity() {
 <style scoped>
 .health-action { display: flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; }
 .health-action .text-link { margin: 0 7px 0 0; }
-[aria-current="true"] { background: #edf4eb; border-radius: 8px; padding-inline: 10px; }
+[aria-current="true"] {
+  padding-inline: 10px;
+  border-radius: var(--radius-control);
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px var(--active-line);
+}
 </style>

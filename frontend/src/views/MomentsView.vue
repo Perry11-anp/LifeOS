@@ -140,8 +140,15 @@ function submitMoment() {
 </template>
 
 <style scoped>
-.year-select select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+.year-select select {
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field-surface);
+  color: inherit;
+  font: inherit;
+}
 .timeline { border-left: 2px solid var(--active); padding-left: 8px; }
-.timeline [aria-current="true"] { border-color: var(--green); }
 .significance { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

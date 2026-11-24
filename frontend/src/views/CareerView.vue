@@ -285,7 +285,11 @@ onMounted(() => {
           <h3>{{ stage.label }}</h3>
           <ul v-if="stage.projects.length">
             <li v-for="project in stage.projects" :key="project.id">
-              <RouterLink :to="{ name: 'career', query: { project: project.id } }" class="career-card">
+              <RouterLink
+                :to="{ name: 'career', query: { project: project.id } }"
+                :aria-current="project.id === selectedProject?.id ? 'true' : undefined"
+                class="career-card"
+              >
                 <strong>{{ project.name }}</strong>
                 <span v-if="project.delivery">{{ project.delivery }}</span>
                 <time v-if="project.deadline" :datetime="project.deadline">截止 {{ project.deadline }}</time>
@@ -515,12 +519,13 @@ onMounted(() => {
 <style scoped>
 .career-progress { margin-top: 10px; }
 
-.career-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 14px; }
-.career-column { border: 1px solid var(--line); border-radius: 10px; background: #f8faf7; padding: 12px; }
+.career-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-top: 14px; }
+.career-column { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-subtle); padding: var(--space-3); }
 .career-column ul { padding: 0; list-style: none; margin-top: 10px; display: grid; gap: 8px; }
-.career-card { display: grid; gap: 6px; padding: 9px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); text-decoration: none; overflow-wrap: anywhere; }
-.career-card:hover { background: #edf3ec; }
-.career-card :is(span, time) { color: var(--muted); font-size: 13px; }
+.career-card { display: grid; gap: 6px; padding: 9px; border-radius: var(--radius-control); background: var(--surface); border: 1px solid var(--line); text-decoration: none; overflow-wrap: anywhere; }
+.career-card:hover { background: var(--surface-hover); }
+.career-card[aria-current="true"] { border-color: var(--active-line); background: var(--active); }
+.career-card :is(span, time) { color: var(--muted); font-size: var(--text-caption); }
 .communication-note p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 540px) {
   .career-board { grid-template-columns: minmax(0, 1fr); }

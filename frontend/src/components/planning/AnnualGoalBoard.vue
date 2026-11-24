@@ -55,8 +55,8 @@ defineProps<{ cards: AnnualPlanCard[] }>()
 .annual-board {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 12px;
-  margin-top: 16px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .annual-card {
@@ -65,7 +65,8 @@ defineProps<{ cards: AnnualPlanCard[] }>()
   gap: 8px;
   padding: 14px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-card);
+  background: var(--surface-subtle);
   overflow-wrap: anywhere;
 }
 

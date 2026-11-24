@@ -218,8 +218,27 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.home-shortcuts { margin-top: 16px; }
-.home-shortcuts h2 { margin-bottom: 13px; font-size: 19px; }
+.day-panel .action-list {
+  padding-bottom: var(--space-4);
+}
+
+.home-shortcuts h2 {
+  font-size: var(--heading-size);
+  line-height: 1.35;
+}
+
+.home-shortcuts {
+  margin-top: var(--space-4);
+}
+
+.home-shortcuts h2 {
+  margin-bottom: var(--space-3);
+}
+
+.home-shortcuts .planning-controls {
+  column-gap: var(--space-4);
+}
+
 .wealth-reminder {
   display: flex;
   justify-content: space-between;

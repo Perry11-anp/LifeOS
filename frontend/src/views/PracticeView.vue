@@ -492,8 +492,8 @@ onMounted(loadPractice)
 }
 
 .practice-panel {
-  margin-bottom: 16px;
-  padding: 22px 24px;
+  margin-bottom: var(--space-4);
+  padding: var(--panel-padding);
 }
 
 .practice-heading {
@@ -501,7 +501,7 @@ onMounted(loadPractice)
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
+  gap: 10px var(--space-4);
 }
 
 .practice-heading > div:first-child {
@@ -509,26 +509,26 @@ onMounted(loadPractice)
 }
 
 h2 {
-  font-size: 19px;
+  font-size: var(--heading-size);
   overflow-wrap: anywhere;
 }
 
 h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--subheading-size);
   overflow-wrap: anywhere;
 }
 
 .practice-muted, .practice-notice {
   margin-top: 6px;
   color: var(--muted);
-  font-size: 14px;
+  font-size: var(--text-small);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
 
 .practice-notice {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   color: var(--green);
 }
 
@@ -537,7 +537,7 @@ h3 {
   align-items: end;
   flex-wrap: wrap;
   gap: 9px;
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 .selected-skill > label, .skill-form > label {
@@ -558,7 +558,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-width: 0;
-  gap: 12px;
+  gap: var(--space-3);
   margin: 14px 0 0;
   padding: 0;
   border: 0;
@@ -574,7 +574,7 @@ label {
   min-width: 0;
   gap: 6px;
   color: var(--green);
-  font-size: 14px;
+  font-size: var(--text-small);
   font-weight: 650;
 }
 
@@ -583,10 +583,10 @@ input, select, textarea {
   min-height: 40px;
   width: 100%;
   padding: 8px 11px;
-  border: 1px solid #bdccbf;
-  border-radius: 8px;
-  background: #fcfdfa;
-  color: #202b23;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--field-surface);
+  color: var(--ink);
   font: inherit;
   font-weight: 400;
 }
@@ -598,9 +598,9 @@ textarea {
 .last-feedback, .record-details {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px 12px;
-  margin: 12px 0 0;
-  font-size: 14px;
+  gap: 6px var(--space-3);
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-small);
   line-height: 1.5;
 }
 
@@ -625,22 +625,18 @@ dd {
 
 .practice-record {
   min-width: 0;
-  padding: 14px 12px;
+  padding: 14px var(--space-3);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   scroll-margin-block: 18px;
 }
 
 .highlighted {
-  border-color: #82a48b;
-  background: #f5faf4;
+  border-color: var(--active-line);
+  background: var(--active);
 }
 
 @media (max-width: 520px) {
-  .practice-panel {
-    padding: 17px;
-  }
-
   .practice-fields {
     grid-template-columns: 1fr;
   }

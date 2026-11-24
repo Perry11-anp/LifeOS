@@ -208,6 +208,6 @@ function pictureDeleted(id: number) {
 <style scoped>
 .entry-field { display: grid; gap: 5px; }
 .entry-notes { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.work-image { display: inline-block; margin-top: 12px; max-width: 100%; }
-.work-image img { display: block; max-width: 100%; max-height: 330px; border-radius: 8px; }
+.work-image { display: inline-block; margin-top: var(--space-3); max-width: 100%; }
+.work-image img { display: block; max-width: 100%; max-height: 330px; border-radius: var(--radius-control); }
 </style>
