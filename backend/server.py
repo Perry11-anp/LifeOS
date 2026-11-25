@@ -33,10 +33,14 @@ LOGGER = logging.getLogger(__name__)
 class LifeOSServer(ThreadingHTTPServer):
     allow_reuse_address = os.name != "nt"
 
-    def __init__(self, host: str, port: int, data_dir: Path, static_dir: Path, today: Callable[[], date]):
+    def __init__(
+        self, host: str, port: int, data_dir: Path, static_dir: Path,
+        today: Callable[[], date], public_origin: str | None,
+    ):
         self.data_dir = data_dir.resolve()
         self.static_dir = static_dir.resolve()
         self.today = today
+        self.public_origin = public_origin
         self.backup_key = secrets.token_bytes(32)
         super().__init__((host, port), LifeOSHandler)
         try:
@@ -63,10 +67,11 @@ def create_server(
     data_dir: Path,
     static_dir: Path,
     today: Callable[[], date] = date.today,
+    public_origin: str | None = None,
 ) -> LifeOSServer:
     if host != LOOPBACK:
         raise ValueError("LifeOS 只能监听 127.0.0.1。")
-    return LifeOSServer(host, port, Path(data_dir), Path(static_dir), today)
+    return LifeOSServer(host, port, Path(data_dir), Path(static_dir), today, public_origin)
 
 
 class LifeOSHandler(BaseHTTPRequestHandler):
@@ -113,8 +118,10 @@ class LifeOSHandler(BaseHTTPRequestHandler):
 
     def handle_api(self, path: str, query: str):
         if self.command in ("POST", "PATCH", "DELETE"):
-            origin = self.headers.get("Origin")
-            if origin is not None and origin != f"http://{self.server.authority}":
+            origins = self.headers.get_all("Origin", [])
+            public_origin = self.server.public_origin
+            expected_origin = public_origin or f"http://{self.server.authority}"
+            if (public_origin is not None or origins) and origins != [expected_origin]:
                 raise ApiError(HTTPStatus.FORBIDDEN, "请从 LifeOS 页面保存数据。")
 
         try:

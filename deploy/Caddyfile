@@ -1,0 +1,41 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+http://:{$PORT} {
+	bind {$LIFEOS_BIND_ADDRESS}
+
+	@health {
+		host {$LIFEOS_DOMAIN} healthcheck.railway.app
+		method GET HEAD
+		path /healthz
+	}
+	handle @health {
+		reverse_proxy {$LIFEOS_UPSTREAM} {
+			rewrite /api/health
+			header_up Host {$LIFEOS_UPSTREAM}
+			@ready status 200
+			handle_response @ready {
+				respond 204
+			}
+		}
+	}
+
+	@site host {$LIFEOS_DOMAIN}
+	handle @site {
+		header Strict-Transport-Security "max-age=31536000"
+		basic_auth {
+			lifeos {$LIFEOS_PASSWORD_HASH}
+		}
+		reverse_proxy {$LIFEOS_UPSTREAM} {
+			header_up Host {$LIFEOS_UPSTREAM}
+			header_up -Authorization
+		}
+	}
+
+	handle {
+		respond 403
+	}
+}

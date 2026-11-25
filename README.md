@@ -1,10 +1,32 @@
 # LifeOS
 
-LifeOS 是 Windows 上离线运行的个人生活管理工具。浏览器中的「今日计划」汇集当天事项、运动安排和月底盘点，首页「板块入口」可直达年度计划、事业、健康、财富等模块。
+LifeOS 是个人生活管理工具，支持 Windows 离线使用和手机、电脑共用的云端部署。浏览器中的「今日计划」汇集当天事项、运动安排和月底盘点，首页「板块入口」可直达年度计划、事业、健康、财富等模块。
 
 ## 使用发布包
 
 保留整个 `LifeOS` 文件夹，双击 `LifeOS.exe`。默认浏览器会打开 `http://127.0.0.1:8765/`。资料保存在当前 Windows 用户的 `%LOCALAPPDATA%\LifeOS\lifeos.sqlite3`。更新、备份、恢复和重置步骤见 [Windows 使用说明](USER_GUIDE.txt)。
+
+## 云端部署
+
+Railway 可以直接构建仓库里的 Docker 镜像。手机和电脑通过平台提供的 HTTPS 地址登录，共用持久卷上的 SQLite 数据库。
+
+1. 安装 Railway CLI 和 Caddy CLI。在仓库根目录运行以下命令，登录后创建服务、挂载持久卷并生成 HTTPS 地址。源码直接从本地上传，无需 Git 远端。[Railway CLI](https://docs.railway.com/cli) · [Caddy 安装](https://caddyserver.com/docs/install)
+
+   ```powershell
+   railway login
+   railway init --name LifeOS
+   railway add --service lifeos
+   railway volume add --mount-path /data
+   railway domain --port 8080
+   ```
+
+2. 运行 `caddy hash-password`，按提示输入用于登录 LifeOS 的密码。在 Railway 服务的 **Variables** 中把生成的哈希填入 `LIFEOS_PASSWORD_HASH`，并设置 `PORT=8080`。密码和哈希都应保存在仓库之外。[Caddy 密码哈希](https://caddyserver.com/docs/command-line#caddy-hash-password)
+
+3. 在服务的 **Settings** 中将副本数保持为 1，健康检查路径设为 `/healthz`。运行 `railway up` 部署。容器从 `RAILWAY_PUBLIC_DOMAIN` 和 `RAILWAY_VOLUME_MOUNT_PATH` 获取站点域名和数据目录。时区默认是 `Asia/Shanghai`，可用 `TZ` 调整。其他 Docker 平台可设置 `LIFEOS_PUBLIC_DOMAIN`（不带 `https://`）和 `LIFEOS_DATA_DIR`（容器内的持久卷路径），由平台提供 HTTPS。
+
+4. 用手机和电脑打开生成的 HTTPS 地址。确认未登录时站点要求身份验证，再以 `lifeos` 和刚设置的密码登录。在手机新增一条测试记录，刷新电脑页面确认可见，再重启云服务核对记录仍在。迁移旧资料时，先在 Windows 版「数据与设置」导出 `.lifeos`，然后在云端预览并确认恢复。
+
+Railway 免费计划有 0.5 GB 持久卷和每月 1 美元用量额度，空闲时服务会休眠，额度用完会暂停。需要常驻时可用每月 5 美元的 Hobby 计划，含 5 美元用量，超额另计。[Railway 计划说明](https://docs.railway.com/pricing/free-plan)
 
 ## 开发与验证
 
@@ -18,7 +40,7 @@ LifeOS 是 Windows 上离线运行的个人生活管理工具。浏览器中的�
 
 首次创建 `.venv` 时，可用 `.\scripts\setup.ps1 -Python <解释器路径>` 指定 Python。浏览器测试依次尝试 Chrome、Edge 和 Playwright Chromium。可用 `.\.venv\Scripts\python.exe -m playwright install chromium` 安装 Chromium。
 
-- [test.ps1](scripts/test.ps1) 运行类型检查、Python 测试、前端构建和浏览器测试。
+- [test.ps1](scripts/test.ps1) 运行类型检查、前端构建、Python 测试和浏览器测试。安装 Caddy 并加入 `PATH` 后，Python 测试也会验证真实的网页入口。
 - [build.ps1](scripts/build.ps1) 生成 `dist/LifeOS/LifeOS.exe`，复制使用说明，并在隔离资料目录和仅允许本地请求的浏览器中验证发布包。若默认成品正在运行，可用 `-Milestone M7` 等 `M1` 至 `M8` 的值输出到 `dist/<里程碑>/LifeOS/`。
 
 构建前端后，从源码启动也可使用独立的资料目录和端口。
