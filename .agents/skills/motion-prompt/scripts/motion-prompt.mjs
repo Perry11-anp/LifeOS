@@ -61,7 +61,7 @@ Usage: node motion-prompt.mjs <command> [options]
   list                  packs, categories and counts
   list --pack <pack>    every element in one pack (or in several: --pack camera,camera2)
   get <id> [<id>...]    code + spec for up to ${MAX_GET} elements (accepts 12, 012, #012 or a demo URL)
-  prompt <id> [...]     the copy-paste prompt for an element
+  prompt <id> [...]     copy-paste prompts for up to ${MAX_GET} elements (same ID forms as get)
   kit <pack>            shared constants and helpers the pack's elements need
   info                  data source, counts, version, cache folder
 
@@ -69,9 +69,9 @@ Options:
   --lang ja|en          language of names and text (default en; Japanese search words switch to ja)
   --pack <pack[,pack]>  pick, search, list: one pack, or several joined by commas (a field's part 1 and part 2 together)
   --out <dir>           write files into <dir> instead of printing (get, prompt, kit)
-  --refresh             ignore the disk cache
-  --no-open             pick: print the gallery URL instead of opening a browser
-  --local               pick: serve the gallery from this clone of the repository instead of the public site
+  --refresh             try data sources first, falling back to the disk cache
+  --no-open             pick: print the gallery URL and wait without opening a browser
+  --local               pick: serve the gallery from a full upstream clone containing this script
 Environment:
   MOTION_PROMPT_BASE    comma-separated data sources (folder path or URL) used instead of the defaults
   MOTION_PROMPT_CACHE   cache folder (default ~/.cache/motion-prompt, then the temp folder)

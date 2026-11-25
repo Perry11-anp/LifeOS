@@ -1,16 +1,14 @@
 # LifeOS
 
-LifeOS 是在 Windows 上通过浏览器离线使用的本地生活管理工具。首页汇集当天事项，可从事项返回目标、项目、联系人、练习或运动。在各模块可以维护年度计划、月度财富、健康、学习、爱好和重要时刻。
+LifeOS 是 Windows 上离线运行的个人生活管理工具。浏览器中的「今日计划」汇集当天事项、运动安排和月底盘点，首页「板块入口」可直达年度计划、事业、健康、财富等模块。
 
-## 本地使用
+## 使用发布包
 
-保留 `LifeOS.exe` 所在的整个发布目录，双击其中的 `LifeOS.exe`。启动器会在默认浏览器打开 `http://127.0.0.1:8765`。再次双击会打开同一个本地服务。关闭浏览器后服务仍会运行，如需结束服务可在任务管理器中结束 `LifeOS.exe` 进程。更新成品前请先结束上一版本的服务。记录保存在当前 Windows 用户的 `%LOCALAPPDATA%\LifeOS\lifeos.sqlite3`。
-
-在「数据与设置」可导出和恢复 `.lifeos` 备份。恢复前会显示导出时间，确认后替换当前资料。详细操作见 [发布包使用说明](USER_GUIDE.txt)。
+保留整个 `LifeOS` 文件夹，双击 `LifeOS.exe`。默认浏览器会打开 `http://127.0.0.1:8765/`。资料保存在当前 Windows 用户的 `%LOCALAPPDATA%\LifeOS\lifeos.sqlite3`。更新、备份、恢复和重置步骤见 [Windows 使用说明](USER_GUIDE.txt)。
 
 ## 开发与验证
 
-在仓库根目录使用 PowerShell。开发机需要 Python 3.12 或更新版本，以及 Node.js 22.12 或更新版本。
+在 Windows 上打开 PowerShell 并进入仓库根目录。需要 Python 3.12 或更新版本，以及 Node.js 20.x（至少 20.19）或 22.12 及以上版本。
 
 ```powershell
 .\scripts\setup.ps1
@@ -18,10 +16,23 @@ LifeOS 是在 Windows 上通过浏览器离线使用的本地生活管理工具�
 .\scripts\build.ps1
 ```
 
-若 PATH 中的 `python` 是较旧版本，可通过 `setup.ps1 -Python <新版 Python 路径>` 指定解释器。浏览器测试会尝试使用本机 Chrome 或 Edge，也可用 `.\.venv\Scripts\python.exe -m playwright install chromium` 安装测试浏览器。
+首次创建 `.venv` 时，可用 `.\scripts\setup.ps1 -Python <解释器路径>` 指定 Python。浏览器测试依次尝试 Chrome、Edge 和 Playwright Chromium。可用 `.\.venv\Scripts\python.exe -m playwright install chromium` 安装 Chromium。
 
-测试使用临时数据目录。测试脚本运行类型检查、SQLite 和 HTTP 测试以及浏览器流程。构建脚本生成 Windows 成品，并限制测试浏览器只访问本地服务，验证两个启动进程复用一个实例、刷新和重开后可继续编辑同一条记录。
+- [test.ps1](scripts/test.ps1) 运行类型检查、Python 测试、前端构建和浏览器测试。
+- [build.ps1](scripts/build.ps1) 生成 `dist/LifeOS/LifeOS.exe`，复制使用说明，并在隔离资料目录和仅允许本地请求的浏览器中验证发布包。若默认成品正在运行，可用 `-Milestone M7` 等 `M1` 至 `M8` 的值输出到 `dist/<里程碑>/LifeOS/`。
 
-可用 `.\scripts\build.ps1 -Milestone M2` 将成品输出到 `dist/M2/LifeOS/`，适合当前成品仍在运行时构建下一版。
+构建前端后，从源码启动也可使用独立的资料目录和端口。
 
-后续功能和验收顺序见 [开发计划](DEVELOPMENT_PLAN.md) 和 [产品需求](PRD.md)。
+```powershell
+npm.cmd --prefix frontend run build
+.\.venv\Scripts\python.exe launcher.py --port 8875 --data-dir .\build\dev-data
+```
+
+代码入口、协作规则和组件规范见 [AGENTS.md](AGENTS.md)。
+
+## Windows 发布验收
+
+以下脚本使用 `dist/LifeOS/LifeOS.exe`，先执行默认构建。
+
+- 断开 Windows 的所有网络适配器后运行 `.\scripts\verify-offline.ps1`。传入 `-WaitSeconds` 可在断网前启动并等待。[verify-offline.ps1](scripts/verify-offline.ps1)
+- 运行 `.\scripts\verify-reboot.ps1 -Mode Prepare`，重启 Windows 后运行 `.\scripts\verify-reboot.ps1 -Mode Verify`。重复验收时，用 `-StateDir` 选一个新目录，两步使用同一路径。[verify-reboot.ps1](scripts/verify-reboot.ps1)

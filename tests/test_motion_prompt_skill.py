@@ -49,3 +49,38 @@ class MotionPromptSkillTests(unittest.TestCase):
         self.assertIn("#001", result.stdout)
         self.assertIn("Fade Menu", result.stdout)
         self.assertNotIn("#002", result.stdout)
+
+    def test_prompt_writes_multiple_selected_elements_to_output_directory(self):
+        catalog = {"elements": [{"id": "012"}, {"id": "045"}]}
+        prompts = {
+            "012": "Reveal the title one character at a time.\n",
+            "045": "Move the camera steadily toward the subject.\n",
+        }
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "catalog.json").write_text(json.dumps(catalog), encoding="utf-8")
+            prompt_source = root / "en" / "p"
+            prompt_source.mkdir(parents=True)
+            for element_id, prompt in prompts.items():
+                (prompt_source / f"{element_id}.txt").write_text(prompt, encoding="utf-8")
+            output = root / "output"
+
+            result = subprocess.run(
+                [
+                    NODE, str(CLI), "prompt", "https://showheyohtaki.github.io/motion-prompt/#045",
+                    "#012", "--lang", "en", "--out", str(output),
+                ],
+                cwd=root,
+                env={**os.environ, "MOTION_PROMPT_BASE": "."},
+                capture_output=True,
+                encoding="utf-8",
+                timeout=10,
+            )
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(
+                [Path(line).name for line in result.stdout.splitlines()],
+                ["045-prompt.txt", "012-prompt.txt"],
+            )
+            for element_id, prompt in prompts.items():
+                self.assertEqual((output / f"{element_id}-prompt.txt").read_text(encoding="utf-8"), prompt)

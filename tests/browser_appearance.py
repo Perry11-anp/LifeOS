@@ -109,7 +109,7 @@ class AppearanceBrowserTest(unittest.TestCase):
         dreams = nav.get_by_role("link", name="人生理想")
         expect(dreams).to_be_focused()
         page.keyboard.press("Enter")
-        expect(page.get_by_role("heading", name="人生理想", exact=True)).to_be_visible()
+        expect(page.get_by_role("heading", name="人生理想", exact=True, level=1)).to_be_visible()
         expect(toggle).to_have_attribute("aria-expanded", "false")
         expect(nav).to_be_hidden()
         expect(toggle).to_be_focused()

@@ -17,7 +17,8 @@ from playwright.sync_api import expect
 from e2e_support import isolated_browser, local_page
 
 
-RELEASE = Path(__file__).resolve().parents[1] / "dist" / "LifeOS" / "LifeOS.exe"
+ROOT = Path(__file__).resolve().parents[1]
+RELEASE = ROOT / "dist" / "LifeOS" / "LifeOS.exe"
 HTTP = build_opener(ProxyHandler({}))
 
 
@@ -271,9 +272,8 @@ class WindowsReleaseTest(unittest.TestCase):
                         expect(nav).to_be_hidden()
 
     def test_complete_backup_restored_into_blank_profile(self):
-        guide = RELEASE.with_name("USER_GUIDE.txt").read_text(encoding="utf-8")
-        self.assertIn("导出完整备份", guide)
-        self.assertIn("确认替换", guide)
+        guide = RELEASE.with_name("USER_GUIDE.txt")
+        self.assertEqual(guide.read_bytes(), (ROOT / guide.name).read_bytes())
         port = available_port()
         with TemporaryDirectory(prefix="lifeos-full-") as directory:
             root = Path(directory)
