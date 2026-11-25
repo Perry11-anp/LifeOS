@@ -155,7 +155,8 @@ class WealthBrowserTest(unittest.TestCase):
             expect(page.get_by_text("月末盘点已确认。")).to_be_visible()
 
             navigate(page, "首页总览")
-            expect(page.get_by_text("11 月月底盘点")).to_have_count(1)
+            daily = page.get_by_role("region", name="今日事项", exact=True)
+            expect(daily.get_by_text("11 月月底盘点", exact=True)).to_have_count(1)
             page.get_by_role("link", name="打开月度盘点").click()
             expect(page.get_by_label("录入月份")).to_have_value("2026-11")
             page.get_by_label("储蓄（元）").fill("98000")

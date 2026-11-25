@@ -144,7 +144,8 @@ def state_across_reboot(state_dir, boot_time, *, verification):
             verify_acceptance_profile(page, state["sample"])
             add_home_action(page, "实际重启后保存")
             page.reload()
-            expect(page.get_by_text("实际重启后保存", exact=True)).to_be_visible()
+            daily = page.get_by_role("region", name="今日事项", exact=True)
+            expect(daily.get_by_text("实际重启后保存", exact=True)).to_be_visible()
         print(f"Verified Windows reboot: {state['boot']} -> {boot_time}")
         return
     state_dir.mkdir(parents=True, exist_ok=False)
@@ -244,19 +245,26 @@ class WindowsReleaseTest(unittest.TestCase):
             "重要时刻": "/moments", "数据与设置": "/settings",
         }
         with TemporaryDirectory() as directory, release_page(Path(directory), available_port()) as (page, origin):
-            toggle = page.get_by_role("button", name="主导航")
+            toggle = page.locator('button[aria-controls="main-navigation"]')
             nav = page.get_by_role("navigation", name="主导航")
             for width in (1280, 701, 700, 390):
                 with self.subTest(width=width):
                     page.set_viewport_size({"width": width, "height": 560})
                     narrow = width <= 700
+                    expect(toggle).to_be_visible()
+                    if not narrow:
+                        expect(nav).to_be_visible()
+                        toggle.click()
+                        expect(toggle).to_have_attribute("aria-expanded", "false")
+                        expect(nav).to_be_hidden()
+                        toggle.click()
                     for label, path in routes.items():
                         if narrow:
                             expect(nav).to_be_hidden()
                             toggle.click()
                             expect(toggle).to_have_attribute("aria-expanded", "true")
                         else:
-                            expect(toggle).to_be_hidden()
+                            expect(toggle).to_have_attribute("aria-expanded", "true")
                         nav.get_by_role("link", name=label, exact=True).click()
                         expect(page).to_have_url(f"{origin}/#{path}")
                     if narrow:
@@ -340,7 +348,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 for path, records in expected.items():
                     self.assertEqual(page.request.get(f"{origin}/api/{path}").json(), records, path)
                 navigate(page, "健康管理")
-                expect(page.get_by_role("region", name="活动安排")).to_have_css("padding-top", "21px")
+                expect(page.get_by_role("region", name="活动安排")).to_have_css("padding-top", "24px")
                 navigate(page, "首页总览")
                 verify_acceptance_profile(page, sample)
                 navigate(page, "财富管理")
@@ -464,7 +472,8 @@ class WindowsReleaseTest(unittest.TestCase):
                 nav.get_by_role("link", name="首页总览", exact=True).click()
                 page.get_by_role("textbox", name="事项名称", exact=True).fill("备份后添加")
                 page.get_by_role("button", name="添加事项", exact=True).click()
-                expect(page.get_by_text("备份后添加", exact=True)).to_be_visible()
+                daily = page.get_by_role("region", name="今日事项", exact=True)
+                expect(daily.get_by_text("备份后添加", exact=True)).to_be_visible()
                 nav.get_by_role("link", name="数据与设置", exact=True).click()
                 page.get_by_label("选择本地备份").set_input_files(backup)
                 page.get_by_role("group", name="确认替换当前数据").get_by_role(

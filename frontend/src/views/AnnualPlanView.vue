@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Action } from '../api'
 import { actionDetailLink, annualPlanCards, readPlanning } from '../planning'
@@ -13,6 +13,7 @@ import AnnualMomentLinks from '../components/planning/AnnualMomentLinks.vue'
 import MonthGoalForm from '../components/planning/MonthGoalForm.vue'
 import MonthPracticeLinks from '../components/planning/MonthPracticeLinks.vue'
 import PlanActionForm from '../components/planning/PlanActionForm.vue'
+import { focusInitialDashboardRecord } from '../home-source'
 
 const route = useRoute()
 const router = useRouter()
@@ -43,6 +44,11 @@ const selectedMonthCard = computed(() => monthGoals.value.find(({ month }) => mo
 const selectedMonth = computed(() => selectedMonthCard.value?.month)
 const monthActions = computed(() => selectedMonthCard.value?.actions ?? [])
 const selectedAction = computed(() => monthActions.value.find((action) => action.id === Number(route.query.action)))
+const selectedMonthHeading = useTemplateRef<HTMLElement>('selected-month')
+focusInitialDashboardRecord(() =>
+  selectedMonth.value && String(selectedMonth.value.id) === route.query.month && !selectedAction.value
+    ? selectedMonthHeading.value : null,
+)
 const defaultActionDate = computed(() => {
   const month = selectedMonth.value?.month
   const today = data.value?.today ?? ''
@@ -274,7 +280,7 @@ function actionDeleted(id: number) {
 
           <article v-else-if="selectedMonth && selectedMonthCard" class="planning-month" aria-label="月计划详情">
             <div class="planning-header">
-              <h4>{{ selectedMonth.title }}</h4>
+              <h4 ref="selected-month" tabindex="-1">{{ selectedMonth.title }}</h4>
               <div class="planning-actions">
                 <button type="button" class="secondary-button" @click="monthForm = 'edit'">编辑月目标</button>
                 <DeleteRecordButton :key="selectedMonth.id" resource="month-goals" :id="selectedMonth.id" label="删除月目标"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import LibraryActions from '../components/LibraryActions.vue'
@@ -7,9 +7,12 @@ import MoveRecordForm from '../components/MoveRecordForm.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, useLibraryRecords } from '../library'
 import type { Collection, LearningResource } from '../library'
+import { focusInitialDashboardRecord } from '../home-source'
 
 const route = useRoute()
 const router = useRouter()
+const resourceHeading = useTemplateRef<HTMLElement>('resource-heading')
+focusInitialDashboardRecord(() => resourceHeading.value)
 const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readLearning)
 const resource = computed(() => data.value?.resources.find((item) => String(item.id) === route.query.resource))
 const direction = computed(() => data.value?.directions.find((item) =>
@@ -171,7 +174,7 @@ async function resourceDeleted(id: number, directionId: number) {
       </form>
       <article v-if="resource && !resourceForm" class="planning-subsection">
         <div class="planning-header">
-          <h3>{{ resource.name }}</h3>
+          <h3 ref="resource-heading" tabindex="-1">{{ resource.name }}</h3>
           <div class="planning-actions">
             <button class="secondary-button" type="button" @click="openResource(resource)">编辑资料</button>
             <DeleteRecordButton

@@ -4,6 +4,7 @@
   color: var(--ink);
   background: #edf3ee;
   color-scheme: light;
+  scroll-padding-top: calc(var(--app-header-height) + 12px);
 
   --ink: #20352d;
   --muted: #4c6359;
@@ -36,6 +37,7 @@
   --subheading-size: 17px;
   --text-small: 14px;
   --text-caption: 13px;
+  --app-header-height: 64px;
 
   --shadow-panel: 0 2px 4px rgb(32 53 45 / 4%), 0 8px 22px rgb(32 53 45 / 6%);
   --shadow-glass: 0 3px 8px rgb(32 65 54 / 6%), 0 12px 24px rgb(32 65 54 / 9%);
@@ -114,29 +116,51 @@ a {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
+  grid-template-columns: clamp(188px, 18vw, 224px) minmax(0, 1fr);
+  grid-template-rows: var(--app-header-height) 1fr;
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.app-shell.sidebar-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 16px;
+  padding-inline: clamp(16px, 3vw, 30px);
+  background-color: var(--chrome-surface);
+  background-image: var(--chrome-highlight);
+  border-bottom: 1px solid var(--line);
 }
 
 .sidebar {
   position: sticky;
-  top: 0;
+  top: var(--app-header-height);
   align-self: start;
-  height: 100vh;
+  height: calc(100vh - var(--app-header-height));
+  height: calc(100dvh - var(--app-header-height));
   overflow: auto;
-  padding: 36px 20px 28px;
+  overscroll-behavior: contain;
+  padding: 16px 12px 24px;
   background-color: var(--chrome-surface);
   background-image: var(--chrome-highlight);
   border-right: 1px solid rgb(255 255 255 / 72%);
-  box-shadow: 5px 0 24px rgb(32 65 54 / 5%), inset -1px 0 0 rgb(42 88 71 / 12%);
+  box-shadow: inset -1px 0 0 rgb(42 88 71 / 12%);
 }
 
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 11px;
-  margin: 0 12px 37px;
-  font-size: 23px;
+  gap: 9px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: -0.04em;
   text-decoration: none;
@@ -164,7 +188,43 @@ a {
 }
 
 .navigation-toggle {
-  display: none;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 7px 10px;
+  color: var(--green);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  font-size: var(--text-small);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.navigation-toggle:hover {
+  background: var(--surface-hover);
+}
+
+.navigation-toggle[aria-expanded="true"] {
+  border-color: var(--active-line);
+  background: var(--active);
+}
+
+.navigation-icon {
+  position: relative;
+  width: 16px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.navigation-icon::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 4px;
+  border-left: 1.5px solid currentColor;
 }
 
 .sidebar nav {
@@ -173,8 +233,8 @@ a {
 }
 
 .navigation-link {
-  min-height: 39px;
-  padding: 8px 11px;
+  min-height: 44px;
+  padding: 10px 11px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   color: var(--muted);
@@ -199,8 +259,14 @@ a {
 
 .workspace {
   width: min(100%, 996px);
-  padding: 64px clamp(26px, 6.2vw, 98px) 56px;
+  min-width: 0;
+  padding: 36px clamp(24px, 4vw, 68px) 56px;
   margin-inline: auto;
+}
+
+.workspace-home {
+  width: 100%;
+  padding-inline: clamp(20px, 3.8vw, 56px);
 }
 
 .page-header {
@@ -463,67 +529,45 @@ a {
 
 @media (max-width: 700px) {
   .app-shell {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .sidebar {
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    height: auto;
-    overflow: visible;
-    padding: 12px 14px;
-    border-right: 0;
-    border-bottom: 1px solid rgb(255 255 255 / 78%);
-    box-shadow: 0 2px 14px rgb(32 65 54 / 9%), inset 0 -1px 0 rgb(42 88 71 / 12%);
+  :root:has(.mobile-navigation-open) {
+    overflow: hidden;
   }
 
-  .brand {
-    margin: 0;
+  .app-header {
+    gap: 8px;
+  }
+
+  .app-header .brand {
+    font-size: 19px;
+    gap: 7px;
   }
 
   .navigation-toggle {
-    display: block;
-    padding: 8px 12px;
-    color: var(--green);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    font-size: var(--text-small);
-    font-weight: 650;
+    margin-inline-start: auto;
+    padding-inline: 8px;
   }
 
-  .navigation-toggle:hover {
-    background: var(--surface-hover);
+  .navigation-backdrop {
+    position: fixed;
+    z-index: 2;
+    inset: var(--app-header-height) 0 0;
+    background: rgb(25 47 38 / 28%);
+    touch-action: none;
   }
 
-  .navigation-toggle[aria-expanded="true"] {
-    border-color: var(--active-line);
-    background: var(--active);
+  .sidebar {
+    position: fixed;
+    z-index: 3;
+    inset-inline-start: 0;
+    width: min(272px, 84%);
+    box-shadow: 8px 0 24px rgb(32 65 54 / 14%);
   }
 
-  .sidebar nav {
-    display: none;
-    position: absolute;
-    inset: calc(100% + 6px) auto auto 8px;
-    width: min(248px, calc(100% - 16px));
-    max-height: calc(100dvh - 76px);
-    overflow: auto;
-    padding: 12px;
-    background: var(--chrome-surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    box-shadow: var(--glass-highlight), var(--shadow-float);
-  }
-
-  .sidebar nav.navigation-open {
-    display: grid;
-  }
-
-  .workspace {
-    padding: 34px 18px;
+  .workspace, .workspace-home {
+    padding: 24px 16px 38px;
   }
 
   .edit-form .form-controls {
@@ -541,36 +585,14 @@ a {
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .sidebar {
+  .app-header, .sidebar {
     background-color: rgb(239 249 244 / 66%);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
   }
 
   @media (max-width: 700px) {
-    /* Keep the bar and dropdown on separate backdrop layers. */
     .sidebar {
-      background: none;
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-
-    .sidebar::before {
-      content: "";
-      position: absolute;
-      z-index: -1;
-      inset: 0;
-      background: var(--chrome-highlight), rgb(239 249 244 / 72%);
-      pointer-events: none;
-    }
-
-    .sidebar::before,
-    .sidebar nav {
-      -webkit-backdrop-filter: var(--frost);
-      backdrop-filter: var(--frost);
-    }
-
-    .sidebar nav {
       background-color: rgb(243 249 246 / 94%);
     }
   }

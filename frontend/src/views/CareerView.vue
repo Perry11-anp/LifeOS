@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { updateAction } from '../api'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
@@ -11,6 +11,7 @@ import {
   setProjectTodoCompleted, updateProjectTodo,
 } from '../career'
 import type { Communication, Contact, Project, ProjectAction, ProjectTodo } from '../career'
+import { focusInitialDashboardRecord } from '../home-source'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,6 +19,9 @@ const data = ref<Awaited<ReturnType<typeof readCareer>>>()
 const loadError = ref('')
 const saving = ref(false)
 const error = ref('')
+const selectedProjectHeading = useTemplateRef<HTMLElement>('selected-project')
+const selectedContactHeading = useTemplateRef<HTMLElement>('selected-contact')
+focusInitialDashboardRecord(() => selectedProjectHeading.value ?? selectedContactHeading.value)
 
 const projectCards = computed(() => {
   const cards = (data.value?.projects ?? []).map((project) => ({
@@ -306,7 +310,7 @@ onMounted(() => {
 
       <section v-if="selectedProject && !projectForm" class="planning-subsection" aria-labelledby="selected-project">
         <div class="planning-header">
-          <h3 id="selected-project">{{ selectedProject.name }}</h3>
+          <h3 id="selected-project" ref="selected-project" tabindex="-1">{{ selectedProject.name }}</h3>
           <div class="planning-actions">
             <button class="secondary-button" type="button" @click="editProject(selectedProject)">编辑项目</button>
             <DeleteRecordButton
@@ -439,7 +443,7 @@ onMounted(() => {
 
       <section v-if="selectedContact" class="planning-subsection" aria-labelledby="selected-contact">
         <div class="planning-header">
-          <h3 id="selected-contact">{{ selectedContact.name }}</h3>
+          <h3 id="selected-contact" ref="selected-contact" tabindex="-1">{{ selectedContact.name }}</h3>
           <div class="planning-actions">
             <button class="secondary-button" type="button" @click="editContact(selectedContact)">编辑联系人</button>
             <DeleteRecordButton

@@ -162,7 +162,7 @@ export function patchPlannedAction(id: number, draft: PlannedActionUpdate) {
   return saveRecord<Action>('/api/actions', draft, id)
 }
 
-export function monthGoalLink(monthGoalId: number, annualYear?: number | null, actionId?: number): RouteLocationRaw {
+export function monthGoalLink(monthGoalId: number, annualYear?: number | null, actionId?: number) {
   return { name: 'annual-plan', query: { year: annualYear, month: monthGoalId, action: actionId } }
 }
 

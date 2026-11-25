@@ -4,8 +4,11 @@ import { RouterLink } from 'vue-router'
 import { activityLink, deleteOccurrence, saveOccurrence } from '../health'
 import type { HealthActivity } from '../health'
 import DeleteRecordButton from './DeleteRecordButton.vue'
+import HomeSourceLink from './HomeSourceLink.vue'
 
-const props = defineProps<{ activity: HealthActivity; showLink?: boolean; selected?: boolean }>()
+const props = defineProps<{
+  activity: HealthActivity; showLink?: boolean; selected?: boolean; returnToPlan?: boolean; planDate?: string
+}>()
 const emit = defineEmits<{ updated: [activity: HealthActivity] }>()
 const editing = ref<'result' | 'date'>()
 const date = ref('')
@@ -55,7 +58,14 @@ async function removeActivity() {
         </p>
       </div>
       <div class="action-buttons">
-        <RouterLink v-if="showLink" class="text-link" :to="activityLink(activity)">查看来源</RouterLink>
+        <HomeSourceLink
+          v-if="showLink && returnToPlan"
+          :id="`daily-source-health-${activity.scheduleId}-${activity.originalDate}`"
+          class="text-link"
+          :to="activityLink(activity)"
+          :plan-date="planDate"
+        >查看来源</HomeSourceLink>
+        <RouterLink v-else-if="showLink" class="text-link" :to="activityLink(activity)">查看来源</RouterLink>
         <button class="secondary-button" type="button" :disabled="saving" @click="open('date')">改期</button>
         <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
           {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}

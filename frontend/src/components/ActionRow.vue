@@ -7,9 +7,11 @@ import { actionDetailLink, patchPlannedAction } from '../planning'
 import PracticeResultForm from './PracticeResultForm.vue'
 import ActionSourceEditor from './ActionSourceEditor.vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
+import HomeSourceLink from './HomeSourceLink.vue'
 
 const props = defineProps<{
   action: Action; hideSource?: boolean; showDate?: boolean; canEditSource?: boolean; canUnlink?: boolean
+  returnToPlan?: boolean; planDate?: string
 }>()
 const emit = defineEmits<{ updated: [action: Action]; deleted: [id: number] }>()
 
@@ -192,7 +194,14 @@ async function unlink() {
           <span v-if="action.result"> · {{ action.result.minutes }} 分钟</span>
           <span v-if="showDate"> · <time :datetime="action.date">{{ action.date }}</time></span>
         </p>
-        <RouterLink v-if="detailLink && !hideSource" class="text-link action-detail-link" :to="detailLink">
+        <HomeSourceLink
+          v-if="detailLink && !hideSource && returnToPlan"
+          :id="`daily-source-action-${action.id}`"
+          class="text-link action-detail-link"
+          :to="detailLink"
+          :plan-date="planDate"
+        >查看来源</HomeSourceLink>
+        <RouterLink v-else-if="detailLink && !hideSource" class="text-link action-detail-link" :to="detailLink">
           查看来源
         </RouterLink>
       </div>

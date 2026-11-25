@@ -25,7 +25,7 @@ def navigate(page, label):
 def add_action(page, title):
     page.get_by_role("textbox", name="事项名称", exact=True).fill(title)
     page.get_by_role("button", name="添加事项", exact=True).click()
-    expect(page.get_by_text(title, exact=True)).to_be_visible()
+    expect(page.get_by_role("region", name="今日事项", exact=True).get_by_text(title, exact=True)).to_be_visible()
 
 
 class BackupBrowserTest(unittest.TestCase):
@@ -51,13 +51,14 @@ class BackupBrowserTest(unittest.TestCase):
                 add_action(page, "保留至确认")
                 home = page.context.new_page()
                 home.goto(origin)
-                expect(home.get_by_text("保留至确认", exact=True)).to_be_visible()
+                original_action = home.get_by_role("region", name="今日事项", exact=True).get_by_text("保留至确认", exact=True)
+                expect(original_action).to_be_visible()
                 navigate(page, "数据与设置")
 
                 picker = page.get_by_label("选择本地备份")
                 picker.set_input_files({"name": "bad.lifeos", "mimeType": "application/octet-stream", "buffer": b"invalid"})
                 expect(page.get_by_role("alert")).to_contain_text("损坏")
-                expect(home.get_by_text("保留至确认", exact=True)).to_be_visible()
+                expect(original_action).to_be_visible()
 
                 picker.set_input_files(file_path)
                 confirmation = page.get_by_role("group", name="确认替换当前数据")
@@ -65,7 +66,7 @@ class BackupBrowserTest(unittest.TestCase):
                 confirmation.get_by_role("button", name="取消恢复").click()
                 expect(confirmation).to_have_count(0)
                 expect(page.get_by_text("已取消恢复。")).to_be_visible()
-                expect(home.get_by_text("保留至确认", exact=True)).to_be_visible()
+                expect(original_action).to_be_visible()
 
                 picker.set_input_files(file_path)
                 confirmation.get_by_role("button", name="确认替换").click()

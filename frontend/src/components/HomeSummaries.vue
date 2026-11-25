@@ -1,17 +1,31 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import { readCareer } from '../career'
+import type { Contact } from '../career'
 import { healthKinds, healthValue, readHealth } from '../health'
-import { readHobbies, readLearning, readMoments } from '../library'
-import { readPlanning, readPractice } from '../planning'
+import { dashboardRecordKey } from '../home-source'
+import { readHobbies, readLearning, readMoments, resourceKinds } from '../library'
+import { monthGoalLink, readPlanning, readPractice } from '../planning'
 import type { PlanningData, PracticeData } from '../planning'
 import { readSettings, summaryModules } from '../settings'
 import type { SummaryModule } from '../settings'
 import { money, monthLabel, readWealthSummary, wealthMonthLink } from '../wealth'
 import type { WealthSummary } from '../wealth'
 
+interface ModuleSummary {
+  description: string
+  to?: RouteLocationRaw
+  action?: string
+  caption?: string
+  headline?: string
+  progress?: { label: string; completed: number; total: number }
+  followUp?: { date: string; overdue: boolean }
+}
+
+const emit = defineEmits<{ availability: [available: boolean]; settled: [] }>()
+const featuredNames = new Set<SummaryModule>(['annual-plan', 'career', 'learning'])
 const visible = ref<SummaryModule[]>([])
 const planning = ref<PlanningData>()
 const practice = ref<PracticeData>()
@@ -21,39 +35,68 @@ const health = ref<Awaited<ReturnType<typeof readHealth>>>()
 const learning = ref<Awaited<ReturnType<typeof readLearning>>>()
 const hobbies = ref<Awaited<ReturnType<typeof readHobbies>>>()
 const moments = ref<Awaited<ReturnType<typeof readMoments>>>()
+const loading = ref(true)
 const error = ref('')
 
-const summaries = computed<Record<SummaryModule, { description: string; to?: RouteLocationRaw }>>(() => {
+const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
   const goals = planning.value
   const month = goals?.today.slice(0, 7)
   const monthGoals = goals?.monthGoals.filter((goal) => goal.month === month) ?? []
   const monthActions = goals?.actions.filter((action) => action.date.slice(0, 7) === month) ?? []
+  const completedGoals = goals?.annualGoals.filter((goal) => goal.completed).length ?? 0
+  const totalGoals = goals?.annualGoals.length ?? 0
+  const firstMonthGoal = monthGoals[0]
   const practiceData = practice.value
   const mostRecent = practiceData?.actions.reduce<(typeof practiceData.actions)[number] | undefined>((latest, action) => {
     if (!action.result) return latest
     if (!latest?.result || action.result.practicedOn > latest.result.practicedOn) return action
     return action.result.practicedOn === latest.result.practicedOn && action.id > latest.id ? action : latest
   }, undefined)
-  const activeProjects = career.value?.projects.filter((project) => project.status === 'active').length ?? 0
-  const nextContact = career.value?.contacts.filter((contact) => contact.nextDate)
-    .sort((first, second) => first.nextDate!.localeCompare(second.nextDate!))[0]
+  const careerData = career.value
+  const activeProjects = careerData?.projects.filter((project) => project.status === 'active').length ?? 0
+  const followUps = careerData?.contacts
+    .filter((contact): contact is Contact & { nextDate: string } => contact.nextDate !== null)
+    .sort((first, second) => first.nextDate.localeCompare(second.nextDate) || first.id - second.id) ?? []
+  const nextContact = followUps[0]
+  const overdue = Boolean(nextContact && careerData && nextContact.nextDate < careerData.today)
   const lastHealth = health.value?.records[0]
-  const studying = learning.value?.resources.filter((resource) => resource.status === 'active') ?? []
+  const resources = learning.value?.resources ?? []
+  const studying = resources.filter((resource) => resource.status === 'active')
+  const ongoingResource = studying[0]
+  const learned = resources.filter((resource) => resource.status === 'completed').length
   const lastHobby = hobbies.value?.entries[0]
   const lastMoment = moments.value?.moments[0]
+
   return {
     dreams: { description: goals?.dreams.length ? `已记录 ${goals.dreams.length} 项理想` : '记录一项人生理想' },
-    'annual-plan': {
-      description: monthGoals.length
-        ? `本月 ${monthGoals.length} 项月目标 · 已完成 ${monthActions.filter((action) => action.completed).length}/${monthActions.length} 项行动`
-        : goals?.annualGoals.length ? '为本月安排目标与行动' : '建立本年度的第一个目标',
-      to: monthGoals.length ? { name: 'annual-plan', query: { year: goals?.year, month: monthGoals[0]?.id } } : undefined,
-    },
-    career: {
-      description: nextContact ? `${activeProjects} 项进行中 · ${nextContact.nextDate} 跟进${nextContact.name}`
-        : activeProjects ? `${activeProjects} 项项目进行中` : '新建项目或记录一位联系人',
-      to: nextContact ? { name: 'career', query: { contact: nextContact.id } } : undefined,
-    },
+    'annual-plan': goals ? {
+      caption: '本年目标',
+      headline: totalGoals ? undefined : '还没有年度目标',
+      description: firstMonthGoal
+        ? `本月 ${monthGoals.length} 项月目标` +
+          (monthActions.length ? ` · ${monthActions.filter((action) => action.completed).length}/${monthActions.length} 项行动已完成` : '')
+        : totalGoals ? '本月还没有月目标' : '从今年想完成的事开始',
+      progress: totalGoals ? { label: '年度目标完成进度', completed: completedGoals, total: totalGoals } : undefined,
+      action: firstMonthGoal ? '查看本月目标' : totalGoals ? '查看本年目标' : '新建年度目标',
+      to: firstMonthGoal ? {
+        ...monthGoalLink(firstMonthGoal.id, goals.year), state: { [dashboardRecordKey]: true },
+      }
+        : { name: 'annual-plan', query: { year: goals.year, new: totalGoals ? undefined : 'goal' } },
+    } : { description: '目标进度暂不可用' },
+    career: careerData ? {
+      caption: overdue ? '跟进已逾期' : '待跟进',
+      headline: nextContact?.name ?? '暂无跟进安排',
+      description: nextContact ? `${followUps.length} 项待跟进 · ${activeProjects} 个项目进行中`
+        : activeProjects ? `${activeProjects} 个项目进行中` : '管理项目和联系人',
+      followUp: nextContact ? { date: nextContact.nextDate, overdue } : undefined,
+      action: nextContact ? '查看跟进' : '打开事业看板',
+      to: nextContact
+        ? {
+          name: 'career', query: { contact: nextContact.id, action: nextContact.actionId ?? undefined },
+          state: { [dashboardRecordKey]: true },
+        }
+        : undefined,
+    } : { description: '跟进安排暂不可用' },
     health: {
       description: lastHealth ? `${lastHealth.date} · ${lastHealth.name || healthKinds[lastHealth.kind]} ${healthValue(lastHealth)}` : '记录第一条健康数据',
       to: lastHealth ? undefined : { name: 'health', query: { record: 'new' } },
@@ -66,11 +109,17 @@ const summaries = computed<Record<SummaryModule, { description: string; to?: Rou
       description: mostRecent?.result ? mostRecent.result.feedback || `${mostRecent.title} · ${mostRecent.result.minutes} 分钟` : '记录第一次练习',
       to: mostRecent ? { name: 'practice', query: { action: mostRecent.id } } : { name: 'practice', query: { record: 'new' } },
     },
-    learning: {
-      description: studying.length ? `${studying.length} 项资料在学`
-        : learning.value?.directions.length ? `${learning.value.directions.length} 个学习方向` : '建立第一个学习方向',
-      to: studying[0] ? { name: 'learning', query: { resource: studying[0].id } } : undefined,
-    },
+    learning: learning.value ? {
+      caption: ongoingResource ? `在学 · ${resourceKinds[ongoingResource.kind]}` : '学习进度',
+      headline: ongoingResource?.name ?? '暂无在学资料',
+      description: resources.length ? `在学 ${studying.length} 项 · 已学完 ${learned}/${resources.length} 项`
+        : learning.value.directions.length ? `${learning.value.directions.length} 个学习方向` : '建立第一个学习方向',
+      progress: resources.length ? { label: '学习资料完成进度', completed: learned, total: resources.length } : undefined,
+      action: ongoingResource ? '继续学习' : '打开学习看板',
+      to: ongoingResource ? {
+        name: 'learning', query: { resource: ongoingResource.id }, state: { [dashboardRecordKey]: true },
+      } : undefined,
+    } : { description: '学习进度暂不可用' },
     hobbies: {
       description: lastHobby ? `${lastHobby.date} · ${lastHobby.name}` : '收藏作品或记录一次活动',
       to: lastHobby ? { name: 'hobbies', query: { hobby: lastHobby.hobbyId } } : undefined,
@@ -85,9 +134,15 @@ const summaries = computed<Record<SummaryModule, { description: string; to?: Rou
 const cards = computed(() => summaryModules.flatMap((module) => {
   const name = module.name
   if (!visible.value.includes(name)) return []
-  const { description, to = { name } } = summaries.value[name]
-  return [{ ...module, description, to }]
+  const { to = { name }, action = '打开板块', ...summary } = summaries.value[name]
+  return [{ ...module, ...summary, to, action, featured: featuredNames.has(name) }]
 }))
+const rows = computed(() => [
+  cards.value.filter((card) => card.featured),
+  cards.value.filter((card) => !card.featured),
+].filter((row) => row.length))
+const available = computed(() => !loading.value && (cards.value.length > 0 || Boolean(error.value)))
+watch(available, (value) => emit('availability', value), { immediate: true })
 
 async function loadSummaries() {
   error.value = ''
@@ -116,6 +171,9 @@ async function loadSummaries() {
     if (failed) error.value = (failed.reason as Error).message
   } catch (cause) {
     error.value = (cause as Error).message
+  } finally {
+    loading.value = false
+    emit('settled')
   }
 }
 
@@ -123,13 +181,37 @@ onMounted(loadSummaries)
 </script>
 
 <template>
-  <section v-if="cards.length || error" class="home-summaries" aria-label="模块摘要">
-    <h2>模块摘要</h2>
-    <p v-if="error" class="planning-meta">{{ error }}</p>
-    <div class="summary-grid">
-      <RouterLink v-for="card in cards" :key="card.name" :to="card.to" class="panel summary-card">
+  <section
+    v-if="loading || available" id="home-module-summary" class="home-summaries"
+    aria-label="模块摘要" tabindex="-1"
+  >
+    <h2>板块入口</h2>
+    <p v-if="loading" class="loading" role="status">正在读取板块摘要…</p>
+    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <div v-for="row in loading ? [] : rows" :key="row[0]?.name" class="summary-grid" :class="{ featured: row[0]?.featured }">
+      <RouterLink v-for="card in row" :key="card.name" :to="card.to" class="panel summary-card" :data-module="card.name">
         <h3>{{ card.label }}</h3>
-        <p>{{ card.description }}</p>
+        <div class="summary-body">
+          <div class="summary-copy">
+            <p v-if="card.caption" class="summary-caption">{{ card.caption }}</p>
+            <p v-if="card.name === 'annual-plan' && card.progress" class="summary-metric">
+              <strong>{{ card.progress.completed }}<span> / {{ card.progress.total }}</span></strong>
+              <span>项目标已完成</span>
+            </p>
+            <p v-else-if="card.headline" class="summary-headline">{{ card.headline }}</p>
+            <p class="summary-description">{{ card.description }}</p>
+          </div>
+          <time v-if="card.followUp" :datetime="card.followUp.date" class="follow-up-date" :class="{ overdue: card.followUp.overdue }">
+            <span class="sr-only">{{ card.followUp.date }}</span>
+            <span aria-hidden="true">{{ Number(card.followUp.date.slice(5, 7)) }} 月</span>
+            <strong aria-hidden="true">{{ card.followUp.date.slice(8, 10) }}</strong>
+          </time>
+        </div>
+        <progress
+          v-if="card.progress" class="summary-progress"
+          :aria-label="card.progress.label" :value="card.progress.completed" :max="card.progress.total"
+        />
+        <span class="summary-action">{{ card.action }} <span aria-hidden="true">→</span></span>
       </RouterLink>
     </div>
   </section>
@@ -137,7 +219,8 @@ onMounted(loadSummaries)
 
 <style scoped>
 .home-summaries {
-  margin-top: 28px;
+  margin-top: var(--space-5);
+  scroll-margin-top: 84px;
 }
 
 .home-summaries h2 {
@@ -146,21 +229,28 @@ onMounted(loadSummaries)
   line-height: 1.35;
 }
 
-.home-summaries > .planning-meta {
+.home-summaries > .error-message {
   margin-bottom: var(--space-3);
 }
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
   gap: var(--space-3);
 }
 
+.summary-grid + .summary-grid {
+  margin-top: var(--space-3);
+}
+
+.summary-grid.featured {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+
 .summary-card {
-  position: relative;
   display: grid;
-  align-content: start;
-  gap: 6px;
+  grid-template-rows: auto 1fr auto;
+  gap: 9px;
   padding: var(--space-4);
   border-radius: var(--radius-card);
   background-color: var(--surface-subtle);
@@ -170,16 +260,9 @@ onMounted(loadSummaries)
   text-decoration: none;
 }
 
-.summary-card::after {
-  content: '';
-  position: absolute;
-  inset: 22px 17px auto auto;
-  width: 6px;
-  height: 6px;
-  border-top: 1.5px solid currentColor;
-  border-right: 1.5px solid currentColor;
-  color: var(--green);
-  transform: rotate(45deg);
+.featured .summary-card {
+  grid-template-rows: auto 1fr auto auto;
+  padding: clamp(15px, 2vw, 21px);
 }
 
 .summary-card:hover,
@@ -193,17 +276,120 @@ onMounted(loadSummaries)
 
 .summary-card h3 {
   margin: 0;
-  padding-inline-end: var(--space-4);
   font-size: var(--subheading-size);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
-.summary-card p {
-  color: var(--muted);
+.summary-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+}
+
+.summary-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.summary-caption,
+.summary-description {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+}
+
+.summary-headline {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--subheading-size);
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.summary-metric {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 7px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+}
+
+.summary-metric strong {
+  color: var(--ink);
+  font-size: 27px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.summary-metric strong span {
+  color: var(--muted);
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.summary-progress {
+  width: 100%;
+  height: 5px;
+  align-self: end;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--green);
+  background: var(--line);
+}
+
+.summary-progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.summary-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--green);
+}
+
+.summary-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--green);
+}
+
+.follow-up-date {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 48px;
+  padding: 6px;
+  border-radius: var(--radius-control);
+  color: var(--green);
+  background: var(--active);
+  font-size: var(--text-caption);
+  line-height: 1.2;
+}
+
+.follow-up-date strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.follow-up-date.overdue {
+  color: var(--error);
+  background: var(--error-surface);
+}
+
+.summary-action {
+  grid-row: -2 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--green);
   font-size: var(--text-small);
-  line-height: 1.55;
+  font-weight: 650;
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

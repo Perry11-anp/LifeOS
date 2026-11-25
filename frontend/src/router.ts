@@ -1,5 +1,6 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { clearDailyPlanOrigin, readDailyPlanOrigin } from './home-source'
 import HomeView from './views/HomeView.vue'
 import ModuleView from './views/ModuleView.vue'
 
@@ -42,7 +43,14 @@ export const router = createRouter({
     })),
     { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
   ],
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior: (to) => to.name === 'home' && readDailyPlanOrigin() ? false : { top: 0 },
+})
+
+router.beforeEach((to, from) => {
+  if (from.name === 'home' && window.history.state?.current === from.fullPath
+    && readDailyPlanOrigin()?.destination !== to.fullPath) {
+    clearDailyPlanOrigin()
+  }
 })
 
 router.afterEach((route) => {

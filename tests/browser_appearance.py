@@ -99,8 +99,9 @@ class AppearanceBrowserTest(unittest.TestCase):
         page.keyboard.press("Enter")
         expect(toggle).to_have_attribute("aria-expanded", "true")
         expect(nav).to_be_visible()
+        expect(page.locator("main.workspace")).to_have_attribute("inert", "")
         if page.evaluate("CSS.supports('backdrop-filter', 'blur(1px)')"):
-            self.assertIn("blur(", nav.evaluate(SURFACE_STYLE)["backdrop"])
+            self.assertIn("blur(", page.locator(".sidebar").evaluate(SURFACE_STYLE)["backdrop"])
 
         page.keyboard.press("Tab")
         expect(nav.get_by_role("link", name="首页总览")).to_be_focused()
@@ -111,8 +112,54 @@ class AppearanceBrowserTest(unittest.TestCase):
         expect(page.get_by_role("heading", name="人生理想", exact=True)).to_be_visible()
         expect(toggle).to_have_attribute("aria-expanded", "false")
         expect(nav).to_be_hidden()
+        expect(toggle).to_be_focused()
         toggle.press("Enter")
         expect(dreams).to_have_attribute("aria-current", "page")
+
+        dreams.focus()
+        page.keyboard.press("Escape")
+        expect(nav).to_be_hidden()
+        expect(toggle).to_be_focused()
+        toggle.click()
+        page.locator(".navigation-backdrop").click(position={"x": 365, "y": 20})
+        expect(nav).to_be_hidden()
+        expect(toggle).to_be_focused()
+        expect(page.locator("main.workspace")).not_to_have_attribute("inert", "")
+
+    def test_desktop_sidebar_expands_workspace_and_preserves_draft(self):
+        page = self.page
+        page.set_viewport_size({"width": 1440, "height": 900})
+        page.goto(self.origin)
+        toggle = page.locator('button[aria-controls="main-navigation"]')
+        nav = page.get_by_role("navigation", name="主导航")
+        workspace = page.locator("main.workspace")
+        draft = page.get_by_role("textbox", name="事项名称")
+        draft.fill("侧栏切换时保留的草稿")
+
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(toggle).to_have_text("收起侧栏")
+        expect(nav).to_be_visible()
+        expanded_nav = workspace.bounding_box()
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(toggle).to_have_text("展开侧栏")
+        expect(nav).to_be_hidden()
+        collapsed_nav = workspace.bounding_box()
+        self.assertLess(collapsed_nav["x"], expanded_nav["x"])
+        self.assertGreater(collapsed_nav["width"], expanded_nav["width"])
+        self.assertEqual(collapsed_nav["x"], 0)
+        self.assertEqual(collapsed_nav["width"], page.evaluate("document.documentElement.clientWidth"))
+        expect(draft).to_have_value("侧栏切换时保留的草稿")
+
+        page.set_viewport_size({"width": 390, "height": 720})
+        toggle.click()
+        expect(nav).to_be_visible()
+        page.set_viewport_size({"width": 1440, "height": 900})
+        expect(nav).to_be_hidden()
+        toggle.click()
+        expect(nav).to_be_visible()
+        self.assertEqual(workspace.bounding_box(), expanded_nav)
+        expect(draft).to_have_value("侧栏切换时保留的草稿")
 
     def test_decorative_glass_keeps_daily_work_surfaces_opaque(self):
         page = self.page
