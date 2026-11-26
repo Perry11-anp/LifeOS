@@ -2,10 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import CloudWorkImage from '../components/CloudWorkImage.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import { encodeImage, moveHobbyEntry, readHobbies, saveCollection, saveHobbyEntry, useLibraryRecords } from '../library'
 import type { Collection, HobbyEntry } from '../library'
+import { cloudMode } from '../transport'
 
 const route = useRoute()
 const router = useRouter()
@@ -185,7 +187,8 @@ function pictureDeleted(id: number) {
               <span v-if="entry.location"> · {{ entry.location }}</span><span v-if="entry.rating"> · {{ entry.rating }}/10 分</span>
             </p>
             <p v-if="entry.notes" class="entry-notes">{{ entry.notes }}</p>
-            <a v-if="entry.attachmentId" class="work-image" :href="`/api/attachments/${entry.attachmentId}`" target="_blank" rel="noopener">
+            <CloudWorkImage v-if="cloudMode && entry.attachmentId" :key="entry.attachmentId" :attachment-id="entry.attachmentId" :name="entry.name" />
+            <a v-else-if="entry.attachmentId" class="work-image" :href="`/api/attachments/${entry.attachmentId}`" target="_blank" rel="noopener">
               <img :src="`/api/attachments/${entry.attachmentId}`" :alt="entry.name" loading="lazy" />
             </a>
             <DeleteRecordButton

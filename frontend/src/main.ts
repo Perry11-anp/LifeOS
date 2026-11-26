@@ -4,4 +4,8 @@ import { router } from './router'
 import './styles.css'
 import './planning.css'
 
-createApp(App).use(router).mount('#app')
+if (import.meta.env.VITE_LIFEOS_CLOUD === '1') {
+  void import('./CloudGate.vue').then(({ default: CloudGate }) => createApp(CloudGate).use(router).mount('#app'))
+} else {
+  createApp(App).use(router).mount('#app')
+}

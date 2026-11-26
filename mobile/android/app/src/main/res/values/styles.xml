@@ -1,0 +1,15 @@
+<resources>
+    <string name="retry">重试</string>
+    <string name="load_error">暂时无法连接 LifeOS</string>
+    <string name="file_picker_error">无法打开文件选择器。</string>
+    <string name="preparing_backup">正在准备备份…</string>
+    <string name="backup_failure">备份保存失败，请重试。</string>
+    <string name="backup_saved">备份已保存。</string>
+
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#3A6654</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#F1F5F0</item>
+    </style>
+</resources>

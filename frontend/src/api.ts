@@ -1,4 +1,5 @@
 import type { HealthActivity } from './health'
+import { lifeosFetch } from './transport'
 
 export interface PracticeResult {
   minutes: number
@@ -84,7 +85,7 @@ export async function request<T>(
 ): Promise<T> {
   let message = fallbackError
   try {
-    const response = await fetch(path, init)
+    const response = await lifeosFetch(path, init)
     if (response.ok) return (await response.json()) as T
     if (showServerError) {
       const body = await response.json() as { error?: unknown }

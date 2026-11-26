@@ -49,11 +49,11 @@ def file_digest(path: Path) -> str:
         return hashlib.file_digest(data, "sha256").hexdigest()
 
 
-def unpack_backup(archive_path: Path, database_path: Path) -> dict:
+def unpack_backup(archive_path: Path, database_path: Path, *, database_limit: int = MAX_BACKUP_SIZE) -> dict:
     with zipfile.ZipFile(archive_path) as archive:
         if sorted(archive.namelist()) != sorted([MANIFEST, DATABASE]):
             raise BackupError("备份文件内容不完整。")
-        if archive.getinfo(MANIFEST).file_size > 4096 or archive.getinfo(DATABASE).file_size > MAX_BACKUP_SIZE:
+        if archive.getinfo(MANIFEST).file_size > 4096 or archive.getinfo(DATABASE).file_size > database_limit:
             raise BackupError("备份文件过大。")
         metadata = json.loads(archive.read(MANIFEST))
         if not isinstance(metadata, dict) or metadata.get("application") != "LifeOS":
@@ -168,11 +168,11 @@ def validate_settings_and_attachments(connection: sqlite3.Connection):
 
 
 @contextmanager
-def verified_backup(archive_path: Path):
+def verified_backup(archive_path: Path, *, database_limit: int = MAX_BACKUP_SIZE):
     with TemporaryDirectory(prefix="lifeos-backup-check-") as directory:
         database_path = Path(directory) / DATABASE
         try:
-            metadata = unpack_backup(archive_path, database_path)
+            metadata = unpack_backup(archive_path, database_path, database_limit=database_limit)
             with closing(connect(database_path)) as source:
                 source.execute("PRAGMA trusted_schema = OFF")
                 validate_database(source, metadata["databaseVersion"])

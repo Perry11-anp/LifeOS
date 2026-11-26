@@ -1,12 +1,33 @@
 # LifeOS
 
-LifeOS 是个人生活管理工具，支持 Windows 离线使用和手机、电脑共用的云端部署。浏览器中的「今日计划」汇集当天事项、运动安排和月底盘点，首页「板块入口」可直达年度计划、事业、健康、财富等模块。
+LifeOS 是个人生活管理工具，支持 Windows 离线使用，也支持 Android App 和电脑共用的云端部署。「今日计划」汇集当天事项、运动安排和月底盘点，首页「板块入口」可直达年度计划、事业、健康、财富等模块。
 
 ## 使用发布包
 
 保留整个 `LifeOS` 文件夹，双击 `LifeOS.exe`。默认浏览器会打开 `http://127.0.0.1:8765/`。资料保存在当前 Windows 用户的 `%LOCALAPPDATA%\LifeOS\lifeos.sqlite3`。更新、备份、恢复和重置步骤见 [Windows 使用说明](USER_GUIDE.txt)。
 
-## 云端部署
+## Vercel 和 Supabase 云端部署
+
+GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供邮箱密码登录和持久数据库。个人使用可选 Vercel Hobby 和 Supabase Free。Android App 从手机桌面启动，和电脑端使用同一个项目及账户。[Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Supabase Free](https://supabase.com/pricing)
+
+1. 在 Supabase 创建 Free 项目，按文件名顺序应用 [数据库迁移](supabase/migrations)。关闭公开注册并在 Authentication 的 Users 页面创建一个邮箱已验证的用户，记下用户 UUID。创建只供 LifeOS 使用的数据库登录角色，授予 `lifeos_private` 的 `USAGE` 和其两张表的 `SELECT`、`INSERT`、`UPDATE`、`DELETE`。云端函数通过 Supabase 的 Transaction pooler 连接这个角色。[连接 PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
+2. 在个人 Vercel Hobby 空间导入 GitHub 私有仓库，生产分支选 `main`。仓库的 [Vercel 配置](vercel.json) 构建 Vue 并启动 Python API。设置下表生产环境变量后部署。
+3. 在 GitHub 仓库设置 `LIFEOS_SITE_URL` 为实际生产 HTTPS 地址，并按 [Android 构建说明](mobile/android/README.md) 配置签名。运行 **Android APK** 工作流，下载并安装 Release APK。日常业务更新推送到 `main` 后交给 Vercel 部署，重新打开 App 即可加载新版。改动 Android 工程时需要重新安装签名一致的 APK。
+4. 在 App 新增一条测试事项，刷新电脑端确认显示同一记录。在「数据与设置」下载 `.lifeos` 备份，并定期验证能打开预览。迁移旧资料时，从现有版本导出，随后在云端预览并确认恢复。
+
+| Vercel 生产环境变量 | 取值 |
+| --- | --- |
+| `SUPABASE_URL` | Supabase 项目的 HTTPS URL |
+| `SUPABASE_PUBLISHABLE_KEY` | 该项目的 Publishable key |
+| `LIFEOS_DATABASE_URL` | 专用角色的 Supabase Transaction pooler 连接串，使用 TLS |
+| `LIFEOS_OWNER_ID` | 应用所有者在 Supabase Auth 中的用户 UUID |
+| `LIFEOS_SESSION_SECRET` | 至少 32 字节的随机密钥，保存在 Vercel；更换时需要重新登录 |
+| `LIFEOS_ORIGIN` | App 实际访问的生产 HTTPS 地址，不带末尾 `/`。省略时使用 Vercel 的生产域名 |
+| `LIFEOS_TIME_ZONE` | 应用日历时区，默认 `Asia/Shanghai` |
+
+云端沿用 `.lifeos` 备份格式和 SQLite 业务逻辑，将 SQLite 快照按事务保存在 Supabase。受 Vercel 临时空间约束，云端数据库上限为 64 MiB，备份传输上限为 65 MiB。免费项目长期低活跃时可能暂停，数据和备份保留期限以平台为准。[Supabase 暂停说明](https://supabase.com/docs/guides/platform/free-project-pausing)
+
+## Railway 云端部署
 
 Railway 可以直接构建仓库里的 Docker 镜像。手机和电脑通过平台提供的 HTTPS 地址登录，共用持久卷上的 SQLite 数据库。
 

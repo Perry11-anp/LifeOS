@@ -1,5 +1,7 @@
+-r requirements.txt
 altgraph==0.17.5
 greenlet==3.5.6
+httpx>=0.28,<1
 packaging==26.3
 pefile==2024.8.26
 playwright==1.60.0

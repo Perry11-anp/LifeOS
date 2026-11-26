@@ -18,7 +18,7 @@ from typing import Callable
 from urllib.parse import unquote, urlsplit
 
 from .api_validation import ApiError, invalid
-from .backup import BackupError, MAX_ARCHIVE_SIZE, export_backup, file_digest, replace_records, reset_records, verified_backup
+from .backup import BackupError, MAX_ARCHIVE_SIZE, MAX_BACKUP_SIZE, export_backup, file_digest, replace_records, reset_records, verified_backup
 from .database import RecordValidationError, initialize_database
 from .library import IMAGE_TYPES, MAX_IMAGE_BYTES, read_attachment
 from .plan_api import delete_resource, not_found, read_resource, resource_path, write_resource
@@ -77,6 +77,7 @@ def create_server(
 class LifeOSHandler(BaseHTTPRequestHandler):
     server: LifeOSServer
     timeout = 10
+    backup_database_limit = MAX_BACKUP_SIZE
 
     def log_message(self, format, *args):
         LOGGER.debug(format, *args)
@@ -245,7 +246,7 @@ class LifeOSHandler(BaseHTTPRequestHandler):
                 token = hmac.digest(self.server.backup_key, bytes.fromhex(digest), "sha256").hex()
                 if restore and not hmac.compare_digest(confirmation, token):
                     raise BackupError("备份内容已变化，请重新验证。")
-                with verified_backup(archive) as (source, metadata):
+                with verified_backup(archive, database_limit=self.backup_database_limit) as (source, metadata):
                     if restore:
                         replace_records(self.server.database_path, source)
                 return {**metadata, "confirmation": token}

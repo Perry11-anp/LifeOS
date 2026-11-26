@@ -4,6 +4,7 @@ import {
   notifyDataReplaced, previewBackup, readSettings, resetAllData, resetConfirmation, restoreBackup, saveSettings, summaryModules,
 } from '../settings'
 import type { SummaryModule } from '../settings'
+import { androidApp, cloudMode, lifeosFetch } from '../transport'
 
 const summaries = ref<SummaryModule[]>()
 const loading = ref(true)
@@ -63,7 +64,15 @@ async function downloadBackup() {
   backupError.value = ''
   backupNotice.value = ''
   try {
-    const response = await fetch('/api/backup')
+    if (cloudMode && androidApp) {
+      const session = await lifeosFetch('/api/health')
+      if (!session.ok) throw new Error('无法验证登录状态，请重试。')
+      const link = document.createElement('a')
+      link.href = '/api/backup?native=1'
+      link.click()
+      return
+    }
+    const response = await lifeosFetch('/api/backup')
     if (!response.ok) {
       const payload = await response.json() as { error?: string }
       throw new Error(payload.error ?? '备份导出失败，请重试。')

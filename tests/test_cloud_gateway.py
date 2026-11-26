@@ -1,0 +1,135 @@
+from base64 import b64decode, b64encode
+from contextlib import contextmanager
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from fastapi.testclient import TestClient
+
+from app import app
+from backend.database import initialize_database
+from cloud.gateway import CHUNK_BYTES
+
+
+ORIGIN = "https://lifeos.example.test"
+PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWU0AAAAASUVORK5CYII=")
+
+
+class CloudGatewayTest(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.database = initialize_database(Path(temporary.name))
+        self.uploads = {}
+        self.downloads = {}
+        self.config = SimpleNamespace(
+            origin=ORIGIN,
+            auth=SimpleNamespace(owner=lambda headers: "owner" if headers.get("cookie") == "session=test" else None),
+            snapshots=SimpleNamespace(workspace=self.workspace),
+            transfers=SimpleNamespace(put_upload=self.put_part, take_upload=self.take_upload,
+                                      stage_download=self.stage_download, get_download=self.get_download,
+                                      release_download=self.release_download),
+            backup_key=b"test-only-confirmation-key",
+            time_zone=ZoneInfo("Asia/Shanghai"),
+        )
+        configuration = patch("cloud.gateway.configuration", return_value=self.config)
+        configuration.start()
+        self.addCleanup(configuration.stop)
+        self.client = TestClient(app, base_url=ORIGIN)
+        self.client.cookies.set("session", "test")
+        self.addCleanup(self.client.close)
+
+    @contextmanager
+    def workspace(self, owner, *, write):
+        self.assertEqual(owner, "owner")
+        yield SimpleNamespace(path=self.database, save=lambda: self.assertTrue(write))
+
+    def put_part(self, owner, transfer, index, body):
+        self.uploads[owner, transfer, index] = body
+
+    def take_upload(self, owner, transfer, parts, output):
+        for index in range(parts):
+            output.write(self.uploads.pop((owner, transfer, index)))
+        return output.tell()
+
+    def stage_download(self, owner, body):
+        identity = str(uuid4())
+        parts = 0
+        while part := body.read(CHUNK_BYTES):
+            self.downloads[owner, identity, parts] = part
+            parts += 1
+        return identity, parts
+
+    def get_download(self, owner, transfer, index):
+        return self.downloads.get((owner, transfer, index))
+
+    def release_download(self, owner, transfer):
+        self.downloads = {key: content for key, content in self.downloads.items() if key[:2] != (owner, transfer)}
+
+    def test_shared_api_requires_login_and_exact_write_origin(self):
+        client = TestClient(app, base_url=ORIGIN)
+        self.addCleanup(client.close)
+        self.assertEqual(client.get("/api/actions").status_code, 401)
+        for origin in (None, "https://other.example.test"):
+            headers = {} if origin is None else {"Origin": origin}
+            with self.subTest(origin=origin):
+                self.assertEqual(self.client.post("/api/actions", json={"title": "blocked"}, headers=headers).status_code, 403)
+        result = self.client.post("/api/actions", json={"title": "手机和电脑共用"}, headers={"Origin": ORIGIN})
+        self.assertEqual(result.status_code, 201, result.text)
+        saved = self.client.get("/api/actions", params={"date": result.json()["date"]}).json()["actions"]
+        self.assertEqual(saved, [result.json()])
+
+    def test_large_image_uses_chunks_in_both_directions(self):
+        origin = {"Origin": ORIGIN}
+        hobby = self.client.post("/api/hobbies", json={"name": "摄影"}, headers=origin)
+        self.assertEqual(hobby.status_code, 201, hobby.text)
+        image = PNG + b"\0" * CHUNK_BYTES
+        body = json.dumps({"hobbyId": hobby.json()["id"], "name": "作品", "kind": "work", "date": "2026-11-26",
+                           "image": {"name": "example.png", "data": b64encode(image).decode()}}).encode()
+        self.assertEqual(self.client.post("/api/hobby-entries", content=body, headers=origin).status_code, 413)
+        transfer = str(uuid4())
+        parts = 0
+        for start in range(0, len(body), CHUNK_BYTES):
+            upload = self.client.put(f"/api/_transfers/{transfer}/{parts}", content=body[start:start + CHUNK_BYTES], headers=origin)
+            self.assertEqual(upload.status_code, 204, upload.text)
+            parts += 1
+        created = self.client.post("/api/hobby-entries", headers={
+            **origin, "Content-Type": "application/json", "X-LifeOS-Upload": f"{transfer}/{parts}",
+        })
+        self.assertEqual(created.status_code, 201, created.text)
+        self.assertFalse(self.uploads)
+        manifest = self.client.get(f"/api/attachments/{created.json()['attachmentId']}")
+        self.assertEqual(manifest.headers["X-LifeOS-Download"], "chunked")
+        data = manifest.json()
+        self.assertEqual(data["mediaType"], "image/png")
+        downloaded = []
+        for index in range(data["parts"]):
+            part = self.client.get(f"/api/_transfers/{data['transferId']}/{index}")
+            self.assertEqual(part.status_code, 200)
+            downloaded.append(part.content)
+        self.assertEqual(b"".join(downloaded), image)
+        first = f"/api/_transfers/{data['transferId']}/0"
+        self.assertEqual(self.client.delete(first).status_code, 403)
+        self.assertEqual(self.client.delete(first, headers=origin).status_code, 204)
+        self.assertEqual(self.client.get(first).status_code, 404)
+
+    def test_android_only_download_start_is_small_and_full_backup_still_downloads(self):
+        trigger = self.client.get("/api/backup?native=1")
+        self.assertEqual(trigger.content, b"\0")
+        self.assertIn(".lifeos", trigger.headers["Content-Disposition"])
+        archive = self.client.get("/api/backup")
+        self.assertTrue(archive.content.startswith(b"PK"))
+        preview = self.client.post("/api/backup/preview", content=archive.content,
+                                   headers={"Origin": ORIGIN, "Content-Type": "application/octet-stream"})
+        self.assertEqual(preview.status_code, 200, preview.text)
+        self.assertIn("confirmation", preview.json())
+        with patch("cloud.gateway.CapturedRequest.backup_database_limit", 1024):
+            rejected = self.client.post("/api/backup/preview", content=archive.content,
+                                         headers={"Origin": ORIGIN, "Content-Type": "application/octet-stream"})
+        self.assertEqual(rejected.status_code, 400, rejected.text)
+        self.assertIn("过大", rejected.json()["error"])

@@ -93,6 +93,7 @@ onUnmounted(() => {
           {{ page.label }}
         </RouterLink>
       </nav>
+      <slot name="account" />
     </aside>
     <main class="workspace" :class="{ 'workspace-home': route.name === 'home' }" :inert="showMobileDrawer">
       <RouterView />

@@ -1,0 +1,72 @@
+plugins {
+    id 'com.android.application' version '8.9.3'
+}
+
+def siteUrl = providers.environmentVariable('LIFEOS_SITE_URL').getOrElse('').trim()
+def site = siteUrl ? new URI(siteUrl) : null
+if (site == null || site.scheme != 'https' || site.host == null || site.rawUserInfo != null ||
+        !(site.port in [-1, 443]) || !(site.rawPath in ['', '/']) ||
+        site.rawQuery != null || site.rawFragment != null) {
+    throw new GradleException('LIFEOS_SITE_URL must be the HTTPS origin of your LifeOS deployment.')
+}
+def canonicalUrl = "https://${site.host.toLowerCase(Locale.ROOT)}"
+def releaseNumber = providers.environmentVariable('GITHUB_RUN_NUMBER').getOrElse('1').toInteger()
+def signing = ['LIFEOS_ANDROID_KEYSTORE_PATH', 'LIFEOS_ANDROID_KEYSTORE_PASSWORD',
+               'LIFEOS_ANDROID_KEY_ALIAS', 'LIFEOS_ANDROID_KEY_PASSWORD'].collect {
+    providers.environmentVariable(it).getOrElse('')
+}
+if (signing.any { it } && !signing.every { it }) {
+    throw new GradleException('All four LIFEOS_ANDROID signing variables are required for a release APK.')
+}
+
+android {
+    namespace 'app.lifeos.mobile'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'app.lifeos.mobile'
+        minSdk 24
+        targetSdk 35
+        versionCode releaseNumber
+        versionName "1.0.${releaseNumber}"
+        buildConfigField 'String', 'SITE_URL', '"' + canonicalUrl + '"'
+        manifestPlaceholders.lifeosAppLabel = 'LifeOS'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        if (signing.every { it }) {
+            release {
+                storeFile file(signing[0])
+                storePassword signing[1]
+                keyAlias signing[2]
+                keyPassword signing[3]
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+            manifestPlaceholders.lifeosAppLabel = 'LifeOS 预览'
+        }
+        release {
+            if (signingConfigs.findByName('release')) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250107'
+}
