@@ -49,7 +49,7 @@ class AndroidLauncherIconTests(unittest.TestCase):
         self.assertEqual(len(foreground_paths), 2)
         self.assertEqual(
             foreground_paths[0].get(f"{ANDROID}pathData"),
-            "M38,72 L38,38 L72,38",
+            "M38,38 L38,72 L72,72",
         )
         self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeColor"), "#F7F4EB")
         self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeWidth"), "12")
