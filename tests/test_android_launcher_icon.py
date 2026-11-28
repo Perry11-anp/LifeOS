@@ -41,19 +41,53 @@ class AndroidLauncherIconTests(unittest.TestCase):
         monochrome = ET.parse(
             ROOT / "mobile/android/app/src/main/res/drawable/ic_lifeos_monochrome.xml"
         ).getroot()
+        foreground_paths = foreground.findall("path")
+        monochrome_paths = monochrome.findall("path")
 
         self.assertEqual(foreground.tag, "vector")
         self.assertEqual(foreground.get(f"{ANDROID}viewportWidth"), "108")
-        self.assertTrue(foreground.findall("path")[0].get(f"{ANDROID}pathData"))
+        self.assertEqual(len(foreground_paths), 2)
+        self.assertEqual(
+            foreground_paths[0].get(f"{ANDROID}pathData"),
+            "M32,72 L32,38 L62,38",
+        )
+        self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeColor"), "#F7F4EB")
+        self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeWidth"), "6")
+        self.assertEqual(
+            foreground_paths[1].get(f"{ANDROID}pathData"),
+            "M56,30 H72 V46 H56 Z",
+        )
+        self.assertEqual(foreground_paths[1].get(f"{ANDROID}fillColor"), "#83B5A6")
         self.assertEqual(monochrome.tag, "vector")
-        self.assertTrue(monochrome.findall("path")[0].get(f"{ANDROID}pathData"))
+        self.assertEqual(len(monochrome_paths), 2)
+        self.assertEqual(
+            monochrome_paths[0].get(f"{ANDROID}pathData"),
+            foreground_paths[0].get(f"{ANDROID}pathData"),
+        )
+        self.assertEqual(monochrome_paths[0].get(f"{ANDROID}strokeColor"), "#FFFFFF")
+        self.assertEqual(
+            monochrome_paths[1].get(f"{ANDROID}pathData"),
+            foreground_paths[1].get(f"{ANDROID}pathData"),
+        )
+        self.assertEqual(monochrome_paths[1].get(f"{ANDROID}fillColor"), "#FFFFFF")
+        colors = ET.parse(
+            ROOT / "mobile/android/app/src/main/res/values/colors.xml"
+        ).getroot()
+        self.assertEqual(
+            colors.find("color[@name='lifeos_launcher_background']").text,
+            "#26282A",
+        )
 
     def test_legacy_launcher_icon_keeps_a_complete_vector_fallback(self):
         icon = ET.parse(ROOT / "mobile/android/app/src/main/res/mipmap/ic_lifeos.xml").getroot()
+        paths = icon.findall("path")
 
         self.assertEqual(icon.tag, "vector")
         self.assertEqual(icon.get(f"{ANDROID}viewportWidth"), "108")
-        self.assertGreaterEqual(len(icon.findall("path")), 2)
+        self.assertEqual(len(paths), 3)
+        self.assertEqual(paths[0].get(f"{ANDROID}fillColor"), "#26282A")
+        self.assertEqual(paths[1].get(f"{ANDROID}strokeColor"), "#F7F4EB")
+        self.assertEqual(paths[2].get(f"{ANDROID}fillColor"), "#83B5A6")
 
 
 if __name__ == "__main__":

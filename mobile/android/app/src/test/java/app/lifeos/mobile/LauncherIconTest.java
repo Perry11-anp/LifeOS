@@ -1,0 +1,70 @@
+package app.lifeos.mobile;
+
+import org.junit.Test;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
+
+import javax.xml.parsers.DocumentBuilderFactory;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+public final class LauncherIconTest {
+    private static final String RES = "src/main/res/";
+
+    @Test
+    public void adaptiveIconUsesTheLifeCoordinatesDesign() throws Exception {
+        Document icon = readXml(RES + "mipmap-anydpi-v26/ic_lifeos.xml");
+        Element root = icon.getDocumentElement();
+
+        assertEquals("adaptive-icon", root.getTagName());
+        assertEquals("@color/lifeos_launcher_background",
+                root.getElementsByTagName("background").item(0).getAttributes()
+                        .getNamedItem("drawable").getNodeValue());
+        assertEquals("@drawable/ic_lifeos_foreground",
+                root.getElementsByTagName("foreground").item(0).getAttributes()
+                        .getNamedItem("drawable").getNodeValue());
+        assertEquals("@drawable/ic_lifeos_monochrome",
+                root.getElementsByTagName("monochrome").item(0).getAttributes()
+                        .getNamedItem("drawable").getNodeValue());
+
+        assertEquals("#26282A", launcherBackgroundColor());
+        assertArtwork(readXml(RES + "drawable/ic_lifeos_foreground.xml"), "#F7F4EB", "#83B5A6");
+        assertArtwork(readXml(RES + "mipmap/ic_lifeos.xml"), "#F7F4EB", "#83B5A6");
+        assertArtwork(readXml(RES + "drawable/ic_lifeos_monochrome.xml"), "#FFFFFF", "#FFFFFF");
+    }
+
+    private static String launcherBackgroundColor() throws Exception {
+        Document colors = readXml(RES + "values/colors.xml");
+        return colors.getElementsByTagName("color").item(0).getTextContent().trim();
+    }
+
+    private static void assertArtwork(Document vector, String frameColor, String targetColor) {
+        List<Element> paths = elements(vector.getElementsByTagName("path"));
+        assertEquals(2, paths.size());
+        assertEquals(frameColor, paths.get(0).getAttribute("strokeColor"));
+        assertEquals("M32,72 L32,38 L62,38", paths.get(0).getAttribute("pathData"));
+        assertEquals(targetColor, paths.get(1).getAttribute("fillColor"));
+        assertEquals("M56,30 H72 V46 H56 Z", paths.get(1).getAttribute("pathData"));
+    }
+
+    private static List<Element> elements(NodeList nodes) {
+        List<Element> elements = new ArrayList<>();
+        for (int index = 0; index < nodes.getLength(); index++) {
+            Node node = nodes.item(index);
+            if (node instanceof Element) {
+                elements.add((Element) node);
+            }
+        }
+        return elements;
+    }
+
+    private static Document readXml(String path) throws Exception {
+        return DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File(path));
+    }
+}
