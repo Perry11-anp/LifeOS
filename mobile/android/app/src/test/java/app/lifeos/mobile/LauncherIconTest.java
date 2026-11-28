@@ -60,10 +60,14 @@ public final class LauncherIconTest {
     private static void assertMarkPaths(
             List<Element> paths, int offset, String frameColor, String targetColor) {
         assertEquals(frameColor, paths.get(offset).getAttributeNS(ANDROID_NS, "strokeColor"));
-        assertEquals("M32,72 L32,38 L62,38",
+        assertEquals("M38,72 L38,38 L72,38",
                 paths.get(offset).getAttributeNS(ANDROID_NS, "pathData"));
+        assertEquals("12", paths.get(offset).getAttributeNS(ANDROID_NS, "strokeWidth"));
+        assertEquals("round", paths.get(offset).getAttributeNS(ANDROID_NS, "strokeLineCap"));
+        assertEquals("round", paths.get(offset).getAttributeNS(ANDROID_NS, "strokeLineJoin"));
         assertEquals(targetColor, paths.get(offset + 1).getAttributeNS(ANDROID_NS, "fillColor"));
-        assertEquals("M56,30 H72 V46 H56 Z",
+        assertEquals(
+                "M56,30 H70 A6,6 0,0 1,76 36 V52 A6,6 0,0 1,70 58 H56 A6,6 0,0 1,50 52 V36 A6,6 0,0 1,56 30 Z",
                 paths.get(offset + 1).getAttributeNS(ANDROID_NS, "pathData"));
     }
 

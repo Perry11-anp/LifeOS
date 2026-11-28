@@ -49,13 +49,15 @@ class AndroidLauncherIconTests(unittest.TestCase):
         self.assertEqual(len(foreground_paths), 2)
         self.assertEqual(
             foreground_paths[0].get(f"{ANDROID}pathData"),
-            "M32,72 L32,38 L62,38",
+            "M38,72 L38,38 L72,38",
         )
         self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeColor"), "#F7F4EB")
-        self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeWidth"), "6")
+        self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeWidth"), "12")
+        self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeLineCap"), "round")
+        self.assertEqual(foreground_paths[0].get(f"{ANDROID}strokeLineJoin"), "round")
         self.assertEqual(
             foreground_paths[1].get(f"{ANDROID}pathData"),
-            "M56,30 H72 V46 H56 Z",
+            "M56,30 H70 A6,6 0,0 1,76 36 V52 A6,6 0,0 1,70 58 H56 A6,6 0,0 1,50 52 V36 A6,6 0,0 1,56 30 Z",
         )
         self.assertEqual(foreground_paths[1].get(f"{ANDROID}fillColor"), "#83B5A6")
         self.assertEqual(monochrome.tag, "vector")
@@ -87,6 +89,9 @@ class AndroidLauncherIconTests(unittest.TestCase):
         self.assertEqual(len(paths), 3)
         self.assertEqual(paths[0].get(f"{ANDROID}fillColor"), "#26282A")
         self.assertEqual(paths[1].get(f"{ANDROID}strokeColor"), "#F7F4EB")
+        self.assertEqual(paths[1].get(f"{ANDROID}strokeWidth"), "12")
+        self.assertEqual(paths[1].get(f"{ANDROID}strokeLineCap"), "round")
+        self.assertEqual(paths[1].get(f"{ANDROID}strokeLineJoin"), "round")
         self.assertEqual(paths[2].get(f"{ANDROID}fillColor"), "#83B5A6")
 
 
