@@ -95,5 +95,15 @@ class AndroidLauncherIconTests(unittest.TestCase):
         self.assertEqual(paths[2].get(f"{ANDROID}fillColor"), "#83B5A6")
 
 
+class AndroidWindowInsetsTests(unittest.TestCase):
+    def test_native_container_consumes_insets_after_applying_padding(self):
+        activity = (
+            ROOT / "mobile/android/app/src/main/java/app/lifeos/mobile/MainActivity.java"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("view.setPadding(padding.left, padding.top, padding.right, padding.bottom);", activity)
+        self.assertIn("return WindowInsets.CONSUMED;", activity)
+
+
 if __name__ == "__main__":
     unittest.main()

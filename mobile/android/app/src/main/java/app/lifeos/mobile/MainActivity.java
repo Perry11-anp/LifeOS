@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
                 Insets padding = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 view.setPadding(padding.left, padding.top, padding.right, padding.bottom);
-                return insets;
+                return WindowInsets.CONSUMED;
             });
         }
 
