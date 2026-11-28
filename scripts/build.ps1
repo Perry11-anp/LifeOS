@@ -21,6 +21,7 @@ try {
 
     New-Item -ItemType Directory -Path 'build' -Force | Out-Null
     & $venvPython -m PyInstaller --noconfirm --onedir --windowed --name LifeOS `
+        --icon (Join-Path $root 'assets/lifeos.ico') `
         --distpath $dist --specpath build --paths $root --add-data "$(Join-Path $root 'frontend/dist'):frontend/dist" `
         (Join-Path $root 'launcher.py')
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

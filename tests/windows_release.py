@@ -8,6 +8,7 @@ from base64 import b64encode
 from contextlib import ExitStack, contextmanager
 from datetime import date, timedelta
 from pathlib import Path
+from struct import Struct
 from tempfile import TemporaryDirectory
 from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
@@ -160,6 +161,35 @@ def state_across_reboot(state_dir, boot_time, *, verification):
 
 
 class WindowsReleaseTest(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "win32", "Requires Windows PE resources")
+    def test_packaged_icon_matches_lifeos_artwork(self):
+        from PyInstaller.utils.win32.icon import RT_GROUP_ICON, RT_ICON
+        from PyInstaller.utils.win32.winresource import get_resources
+
+        artwork = (ROOT / "assets" / "lifeos.ico").read_bytes()
+        icon_header = Struct("<HHH")
+        file_entry = Struct("<BBBBHHII")
+        group_entry = Struct("<BBBBHHIH")
+        reserved, icon_type, image_count = icon_header.unpack_from(artwork)
+        self.assertEqual((reserved, icon_type), (0, 1))
+        self.assertGreater(image_count, 0)
+
+        resources = get_resources(str(RELEASE), (RT_GROUP_ICON, RT_ICON))
+        icon_groups = resources.get(RT_GROUP_ICON, {})
+        self.assertTrue(icon_groups, "LifeOS.exe has no Windows icon group")
+        default_group = next(iter(icon_groups.values()))
+        directory = next(iter(default_group.values()))
+        self.assertEqual(directory[:icon_header.size], artwork[:icon_header.size])
+
+        for index in range(image_count):
+            source = file_entry.unpack_from(artwork, icon_header.size + index * file_entry.size)
+            embedded = group_entry.unpack_from(directory, icon_header.size + index * group_entry.size)
+            with self.subTest(size=source[0] or 256):
+                self.assertEqual(embedded[:-1], source[:-1])
+                image_size, image_offset = source[-2:]
+                payload = artwork[image_offset:image_offset + image_size]
+                self.assertIn(payload, resources[RT_ICON][embedded[-1]].values())
+
     def test_reset_warning_cancel_and_confirm_reopen_empty_profile(self):
         endpoints = ("actions", "settings", "planning", "practice", "career", "health-records", "wealth", "learning", "hobbies", "moments")
 
