@@ -9,17 +9,18 @@ type UpdateState =
 const props = defineProps<{ refreshBlock: string }>()
 const state = ref<UpdateState>({ kind: 'idle' })
 const currentBuild = __LIFEOS_BUILD__
-const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' })
 const buildId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+const semanticVersion = /^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/i
 
 function isBuild(value: unknown): value is Build {
   return typeof value === 'object' && value !== null
     && 'id' in value && typeof value.id === 'string' && buildId.test(value.id)
+    && 'version' in value && typeof value.version === 'string' && semanticVersion.test(value.version)
     && 'builtAt' in value && typeof value.builtAt === 'string' && Number.isFinite(Date.parse(value.builtAt))
 }
 
 function formatBuild(build: Build) {
-  return `${dateFormat.format(new Date(build.builtAt))} · ${build.id.slice(0, 8)}`
+  return build.version
 }
 
 async function checkForUpdate() {

@@ -1,13 +1,17 @@
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 const backendOrigin = 'http://127.0.0.1:8765'
+const appVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string
+}).version
 
 export default defineConfig(({ command }) => {
   const build = command === 'build'
-    ? { id: randomUUID(), builtAt: new Date().toISOString() }
-    : { id: 'development', builtAt: '' }
+    ? { id: randomUUID(), version: appVersion, builtAt: new Date().toISOString() }
+    : { id: 'development', version: appVersion, builtAt: '' }
   const version = JSON.stringify(build)
 
   return {

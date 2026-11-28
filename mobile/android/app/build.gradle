@@ -11,6 +11,7 @@ if (site == null || site.scheme != 'https' || site.host == null || site.rawUserI
 }
 def canonicalUrl = "https://${site.host.toLowerCase(Locale.ROOT)}"
 def releaseNumber = providers.environmentVariable('GITHUB_RUN_NUMBER').getOrElse('1').toInteger()
+def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../../frontend/package.json')).version
 def signing = ['LIFEOS_ANDROID_KEYSTORE_PATH', 'LIFEOS_ANDROID_KEYSTORE_PASSWORD',
                'LIFEOS_ANDROID_KEY_ALIAS', 'LIFEOS_ANDROID_KEY_PASSWORD'].collect {
     providers.environmentVariable(it).getOrElse('')
@@ -28,7 +29,7 @@ android {
         minSdk 24
         targetSdk 35
         versionCode releaseNumber
-        versionName "1.0.${releaseNumber}"
+        versionName appVersion
         buildConfigField 'String', 'SITE_URL', '"' + canonicalUrl + '"'
         manifestPlaceholders.lifeosAppLabel = 'LifeOS'
     }

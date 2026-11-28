@@ -106,8 +106,11 @@ class BrowserUpdateTest(unittest.TestCase):
     def test_live_deployment_updates_web_and_android_without_losing_the_route_or_record(self):
         first = json.loads((self.first_build / "version.json").read_text(encoding="utf-8"))
         latest = json.loads((self.next_build / "version.json").read_text(encoding="utf-8"))
+        app_version = json.loads((ROOT / "frontend/package.json").read_text(encoding="utf-8"))["version"]
         for metadata in (first, latest):
             self.assertEqual(str(UUID(metadata["id"])), metadata["id"])
+            self.assertEqual(metadata["version"], app_version)
+            self.assertRegex(metadata["version"], r"^\d+\.\d+\.\d+$")
             self.assertIsNotNone(datetime.fromisoformat(metadata["builtAt"]).tzinfo)
         self.assertNotEqual(first["id"], latest["id"])
         old_assets = {asset.name for asset in (self.first_build / "assets").glob("*.js")}
@@ -130,11 +133,12 @@ class BrowserUpdateTest(unittest.TestCase):
                 self.assertEqual(page.request.get(f"{origin}/assets/{replaced_assets[0]}").status, 404)
                 self.assertEqual(page.request.get(f"{origin}/version.json").json(), latest)
                 section = self.open_settings(page, android=android)
-                expect(section.get_by_text(first["id"][:8])).to_be_visible()
+                versions = section.locator(".app-update-versions dd")
+                expect(versions.nth(0)).to_have_text(app_version)
                 check = section.get_by_role("button", name="检查更新", exact=True)
                 check.click()
                 expect(section.get_by_role("status").get_by_text(AVAILABLE, exact=True)).to_be_visible()
-                expect(section.get_by_text(latest["id"][:8])).to_be_visible()
+                expect(versions.nth(1)).to_have_text(app_version)
                 expect(page.locator("html")).to_have_attribute("data-update-test", "original")
 
                 apply = section.get_by_role("button", name="更新并刷新", exact=True)
@@ -153,8 +157,7 @@ class BrowserUpdateTest(unittest.TestCase):
                 expect(page.locator("html")).not_to_have_attribute("data-update-test", "original")
                 expect(section).to_be_visible()
                 self.assertEqual(urlsplit(page.url).fragment, "/settings")
-                expect(section.get_by_text(latest["id"][:8])).to_be_visible()
-                expect(section.get_by_text(first["id"][:8])).to_be_hidden()
+                expect(section.locator(".app-update-versions dd").nth(0)).to_have_text(app_version)
                 check.click()
                 expect(section.get_by_role("status")).to_have_text(CURRENT)
                 if not android:
