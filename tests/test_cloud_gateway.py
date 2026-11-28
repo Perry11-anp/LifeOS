@@ -5,7 +5,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -30,6 +30,7 @@ class CloudGatewayTest(unittest.TestCase):
         self.config = SimpleNamespace(
             origin=ORIGIN,
             auth=SimpleNamespace(owner=lambda headers: "owner" if headers.get("cookie") == "session=test" else None),
+            android_release=None,
             snapshots=SimpleNamespace(workspace=self.workspace),
             transfers=SimpleNamespace(put_upload=self.put_part, take_upload=self.take_upload,
                                       stage_download=self.stage_download, get_download=self.get_download,
@@ -133,3 +134,33 @@ class CloudGatewayTest(unittest.TestCase):
                                          headers={"Origin": ORIGIN, "Content-Type": "application/octet-stream"})
         self.assertEqual(rejected.status_code, 400, rejected.text)
         self.assertIn("过大", rejected.json()["error"])
+
+    def test_android_release_endpoint_requires_login_and_returns_metadata(self):
+        unauthenticated = TestClient(app, base_url=ORIGIN)
+        self.addCleanup(unauthenticated.close)
+        self.assertEqual(unauthenticated.get("/api/android/release").status_code, 401)
+
+        provider = Mock()
+        provider.latest.return_value = {"version": "1.2.3", "versionCode": 42}
+        self.config.android_release = provider
+        response = self.client.get("/api/android/release")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), {"version": "1.2.3", "versionCode": 42})
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        provider.latest.assert_called_once_with(include_download_url=False)
+
+    def test_android_release_download_url_is_returned_only_on_explicit_request(self):
+        provider = Mock()
+        provider.latest.return_value = {
+            "version": "1.2.3", "versionCode": 42, "downloadUrl": "https://release-assets.githubusercontent.com/temporary",
+        }
+        self.config.android_release = provider
+
+        response = self.client.get("/api/android/release?download=1")
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn("downloadUrl", response.json())
+        provider.latest.assert_called_once_with(include_download_url=True)
+        self.assertEqual(self.client.get("/api/android/release?download=0").status_code, 400)
+        self.assertEqual(self.client.get("/api/android/release?download=1&download=0").status_code, 400)

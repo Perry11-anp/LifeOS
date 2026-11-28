@@ -5,11 +5,9 @@ on:
     branches: [main]
     paths:
       - 'mobile/android/**'
+      - 'frontend/package.json'
       - '.github/workflows/android.yml'
   workflow_dispatch:
-
-permissions:
-  contents: read
 
 concurrency:
   group: android-${{ github.ref }}
@@ -18,6 +16,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     env:
       LIFEOS_SITE_URL: ${{ vars.LIFEOS_SITE_URL }}
     steps:
@@ -46,6 +46,7 @@ jobs:
             gradle --no-daemon :app:assembleDebug
             echo 'path=mobile/android/app/build/outputs/apk/debug/app-debug.apk' >> "$GITHUB_OUTPUT"
             echo 'name=LifeOS-Android-preview' >> "$GITHUB_OUTPUT"
+            echo 'signed=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$LIFEOS_ANDROID_KEYSTORE_PASSWORD" ] || \
@@ -60,6 +61,7 @@ jobs:
           gradle --no-daemon :app:assembleRelease
           echo 'path=mobile/android/app/build/outputs/apk/release/app-release.apk' >> "$GITHUB_OUTPUT"
           echo 'name=LifeOS-Android' >> "$GITHUB_OUTPUT"
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: steps.apk.outputs.path != ''
         with:
@@ -67,3 +69,16 @@ jobs:
           path: ${{ steps.apk.outputs.path }}
           if-no-files-found: error
           retention-days: 30
+      - name: Publish signed APK release
+        if: steps.apk.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ steps.apk.outputs.path }}
+        run: |
+          APP_VERSION="$(node -p 'require("./frontend/package.json").version')"
+          TAG="lifeos-android-v${APP_VERSION}-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$APK_PATH#LifeOS-Android.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "LifeOS Android ${APP_VERSION} (${GITHUB_RUN_NUMBER})" \
+            --notes "Signed Android application release."

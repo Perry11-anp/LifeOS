@@ -55,13 +55,21 @@ class BrowserUpdateTest(unittest.TestCase):
             "viewport": {"width": 390, "height": 844},
             "is_mobile": True,
             "has_touch": True,
-            "user_agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 LifeOSAndroid/1.0.2",
+            "user_agent": "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 LifeOSAndroid/1.0.2+1",
         } if android else {}
         page, external = local_page(self.browser, origin, **options)
         self.addCleanup(self.assertEqual, external, [])
         self.addCleanup(page.context.close)
         if cloud:
             page.route(f"{origin}/api/auth/session", lambda route: route.fulfill(status=200, json={}))
+            if android:
+                page.route(
+                    f"{origin}/api/android/release*",
+                    lambda route: route.fulfill(
+                        status=200, json={"version": "1.0.2", "versionCode": 1, "size": 1024,
+                                          "sha256": "a" * 64},
+                    ),
+                )
         self.assertEqual(page.goto(origin).status, 200)
         expect(page.get_by_role("heading", name="今日计划", exact=True)).to_be_visible()
         return page, server, origin
@@ -138,6 +146,10 @@ class BrowserUpdateTest(unittest.TestCase):
                 check = section.get_by_role("button", name="检查更新", exact=True)
                 check.click()
                 expect(section.get_by_role("status").get_by_text(AVAILABLE, exact=True)).to_be_visible()
+                if android:
+                    expect(section.get_by_role("status").get_by_text(
+                        "Android App 已是最新版本。", exact=True,
+                    )).to_be_visible()
                 expect(versions.nth(1)).to_have_text(app_version)
                 expect(page.locator("html")).to_have_attribute("data-update-test", "original")
 
@@ -159,7 +171,11 @@ class BrowserUpdateTest(unittest.TestCase):
                 self.assertEqual(urlsplit(page.url).fragment, "/settings")
                 expect(section.locator(".app-update-versions dd").nth(0)).to_have_text(app_version)
                 check.click()
-                expect(section.get_by_role("status")).to_have_text(CURRENT)
+                expect(section.get_by_role("status").get_by_text(CURRENT, exact=True)).to_be_visible()
+                if android:
+                    expect(section.get_by_role("status").get_by_text(
+                        "Android App 已是最新版本。", exact=True,
+                    )).to_be_visible()
                 if not android:
                     expect(summary).to_be_checked(checked=changed)
 
@@ -172,3 +188,24 @@ class BrowserUpdateTest(unittest.TestCase):
         section = self.open_settings(page)
         expect(section).to_be_hidden()
         expect(page.get_by_role("button", name="检查更新", exact=True)).to_be_hidden()
+
+    def test_android_update_check_shows_apk_version_and_download_action(self):
+        page, _, _ = self.open(android=True)
+        section = self.open_settings(page, android=True)
+        check = section.get_by_role("button", name="检查更新", exact=True)
+
+        page.route(
+            "**/api/android/release*",
+            lambda route: route.fulfill(
+                status=200, json={"version": "1.0.3", "versionCode": 2, "size": 1024,
+                                  "sha256": "a" * 64},
+            ),
+        )
+        check.click()
+
+        expect(section.get_by_text("发现 Android App 新版本。", exact=True)).to_be_visible()
+        expect(section.get_by_text("1.0.3", exact=True)).to_be_visible()
+        update = section.get_by_role("button", name="下载并安装 APK", exact=True)
+        expect(update).to_be_visible()
+        update.click()
+        expect(section.get_by_role("alert")).to_have_text("无法获取或安装 Android 更新，请检查网络与安装权限后重试。")

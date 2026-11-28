@@ -35,6 +35,13 @@ public final class SiteOriginTest {
                 site.transferPart("00000000-0000-4000-8000-000000000000", 2));
     }
 
+    @Test
+    public void androidReleaseEndpointUsesTheConfiguredOrigin() {
+        assertEquals("https://lifeos.example/api/android/release", site.androidReleaseUrl(false));
+        assertEquals("https://lifeos.example/api/android/release?download=1",
+                site.androidReleaseUrl(true));
+    }
+
     @Test(expected = IllegalArgumentException.class)
     public void rejectsAPathInTheConfiguredOrigin() {
         new SiteOrigin("https://lifeos.example/settings");

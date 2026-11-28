@@ -1,6 +1,7 @@
 <resources>
     <string name="retry">重试</string>
     <string name="load_error">暂时无法连接 LifeOS</string>
+    <string name="update_failure">Android 更新失败，请检查网络和安装权限后重试。</string>
     <string name="file_picker_error">无法打开文件选择器。</string>
     <string name="preparing_backup">正在准备备份…</string>
     <string name="backup_failure">备份保存失败，请重试。</string>

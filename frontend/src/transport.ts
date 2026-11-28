@@ -1,5 +1,8 @@
 export const cloudMode = import.meta.env.VITE_LIFEOS_CLOUD === '1'
+const androidBuild = /\bLifeOSAndroid\/([0-9.]+)\+(\d+)\b/.exec(navigator.userAgent)
 export const androidApp = /\bLifeOSAndroid\//.test(navigator.userAgent)
+export const androidVersion = androidBuild?.[1] ?? ''
+export const androidVersionCode = Number(androidBuild?.[2] ?? 0)
 
 const partSize = 2 * 1024 * 1024
 const transferLimit = 65 * 1024 * 1024

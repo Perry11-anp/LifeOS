@@ -49,6 +49,10 @@ final class SiteOrigin {
         return origin + "/api/_transfers/" + transferId + "/" + part;
     }
 
+    String androidReleaseUrl(boolean includeDownloadUrl) {
+        return origin + "/api/android/release" + (includeDownloadUrl ? "?download=1" : "");
+    }
+
     private static boolean isHttps(URI uri) {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
                 && uri.getRawUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 443);

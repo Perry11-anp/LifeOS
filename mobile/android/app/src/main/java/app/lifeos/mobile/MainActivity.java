@@ -8,10 +8,12 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
@@ -45,6 +47,8 @@ import java.util.zip.ZipFile;
 public final class MainActivity extends Activity {
     private static final int OPEN_DOCUMENT = 1;
     private static final int SAVE_BACKUP = 2;
+    private static final int ALLOW_INSTALL_SOURCE = 3;
+    private static final int INSTALL_APK = 4;
     private static final Pattern BACKUP_NAME = Pattern.compile(
             "filename=\"(LifeOS(?:-[0-9]{4}-[0-9]{2}-[0-9]{2})?\\.lifeos)\"");
     private static final Pattern STAGED_NAME = Pattern.compile("lifeos-export-[0-9]+\\.lifeos");
@@ -56,8 +60,10 @@ public final class MainActivity extends Activity {
     private String retryUrl;
     private ValueCallback<Uri[]> openFile;
     private File stagedBackup;
+    private File pendingUpdateApk;
     private String stagedTransfer;
     private boolean backupPending;
+    private boolean androidUpdatePending;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -119,7 +125,9 @@ public final class MainActivity extends Activity {
         settings.setGeolocationEnabled(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
-        settings.setUserAgentString(settings.getUserAgentString() + " LifeOSAndroid/" + BuildConfig.VERSION_NAME);
+        settings.setUserAgentString(settings.getUserAgentString() + " LifeOSAndroid/"
+                + BuildConfig.VERSION_NAME + "+" + BuildConfig.VERSION_CODE);
+        webView.addJavascriptInterface(new AndroidUpdateBridge(), "LifeOSAndroidUpdate");
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -234,6 +242,102 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private final class AndroidUpdateBridge {
+        @JavascriptInterface
+        public void install() {
+            runOnUiThread(this::beginAndroidUpdate);
+        }
+
+        private void beginAndroidUpdate() {
+            if (androidUpdatePending || !site.contains(webView.getUrl())) return;
+            androidUpdatePending = true;
+            reportAndroidUpdate("downloading");
+            String cookie = CookieManager.getInstance().getCookie(site.home());
+            String userAgent = webView.getSettings().getUserAgentString();
+            files.execute(() -> {
+                try {
+                    File apk = AndroidUpdateInstaller.download(MainActivity.this, site, cookie, userAgent);
+                    runOnUiThread(() -> {
+                        if (isDestroyed() || isFinishing()) {
+                            apk.delete();
+                            androidUpdatePending = false;
+                            return;
+                        }
+                        pendingUpdateApk = apk;
+                        requestInstallPermissionOrLaunch();
+                    });
+                } catch (IOException error) {
+                    runOnUiThread(() -> {
+                        androidUpdatePending = false;
+                        reportAndroidUpdate("error");
+                        message(R.string.update_failure);
+                    });
+                }
+            });
+        }
+    }
+
+    private void requestInstallPermissionOrLaunch() {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            reportAndroidUpdate("permission");
+            Intent settings = new Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()));
+            try {
+                startActivityForResult(settings, ALLOW_INSTALL_SOURCE);
+            } catch (ActivityNotFoundException error) {
+                finishUpdate(false);
+            }
+            return;
+        }
+        launchInstaller();
+    }
+
+    private void launchInstaller() {
+        if (pendingUpdateApk == null || !pendingUpdateApk.isFile()) {
+            finishUpdate(false);
+            return;
+        }
+        Uri packageUri = UpdateFileProvider.uri(this, pendingUpdateApk);
+        Intent installer = new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                .setDataAndType(packageUri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        installer.putExtra(Intent.EXTRA_RETURN_RESULT, true);
+        try {
+            reportAndroidUpdate("ready");
+            startActivityForResult(installer, INSTALL_APK);
+        } catch (ActivityNotFoundException | SecurityException error) {
+            finishUpdate(false);
+        }
+    }
+
+    private void finishUpdate(boolean success) {
+        if (pendingUpdateApk != null) pendingUpdateApk.delete();
+        pendingUpdateApk = null;
+        androidUpdatePending = false;
+        reportAndroidUpdate(success ? "current" : "error");
+        if (!success) message(R.string.update_failure);
+    }
+
+    private long installedVersionCode() {
+        try {
+            if (Build.VERSION.SDK_INT >= 28) {
+                return getPackageManager().getPackageInfo(
+                        getPackageName(), android.content.pm.PackageManager.PackageInfoFlags.of(0))
+                        .getLongVersionCode();
+            }
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+        } catch (android.content.pm.PackageManager.NameNotFoundException error) {
+            return BuildConfig.VERSION_CODE;
+        }
+    }
+
+    private void reportAndroidUpdate(String state) {
+        if (webView == null || isDestroyed() || isFinishing()) return;
+        runOnUiThread(() -> webView.evaluateJavascript(
+                "window.dispatchEvent(new CustomEvent('lifeos:android-update-status',{detail:'" + state + "'}))",
+                null));
+    }
+
     private void chooseBackupDestination(File file, String displayName, String transfer) {
         if (isDestroyed() || isFinishing()) {
             file.delete();
@@ -265,6 +369,14 @@ public final class MainActivity extends Activity {
         if (requestCode == OPEN_DOCUMENT && openFile != null) {
             openFile.onReceiveValue(uri == null ? null : new Uri[] { uri });
             openFile = null;
+        } else if (requestCode == ALLOW_INSTALL_SOURCE) {
+            if (Build.VERSION.SDK_INT >= 26 && getPackageManager().canRequestPackageInstalls()) {
+                launchInstaller();
+            } else {
+                finishUpdate(false);
+            }
+        } else if (requestCode == INSTALL_APK) {
+            finishUpdate(resultCode == RESULT_OK || installedVersionCode() > BuildConfig.VERSION_CODE);
         } else if (requestCode == SAVE_BACKUP && stagedBackup != null) {
             File file = stagedBackup;
             String transfer = stagedTransfer;

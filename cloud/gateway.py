@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse, Response
 
 from backend.api_validation import ApiError
 from backend.server import LifeOSHandler
+from .android_updates import AndroidReleaseError, AndroidReleaseProvider
 from .auth import CloudAuth
 from .store import MAX_DATABASE_BYTES, SnapshotStore, SnapshotTooLarge
 from .transfers import CHUNK_BYTES, MAX_PARTS, TransferError, TransferStore, TransferTooLarge
@@ -75,6 +76,12 @@ def configuration():
         origin=origin,
         auth=CloudAuth(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"],
                        os.environ["LIFEOS_OWNER_ID"], secret),
+        android_release=(
+            AndroidReleaseProvider(os.environ["LIFEOS_ANDROID_GITHUB_REPOSITORY"],
+                                  os.environ["LIFEOS_ANDROID_RELEASE_TOKEN"])
+            if os.environ.get("LIFEOS_ANDROID_GITHUB_REPOSITORY")
+            and os.environ.get("LIFEOS_ANDROID_RELEASE_TOKEN") else None
+        ),
         snapshots=SnapshotStore(dsn),
         transfers=TransferStore(dsn),
         backup_key=hmac.digest(secret.encode(), b"lifeos-backup-confirmation", "sha256"),
@@ -106,6 +113,22 @@ def dispatch(request: Request, path: str, body: bytes):
         owner = config.auth.owner(headers)
         if owner is None:
             return problem(401, "请重新登录 LifeOS。")
+        if path == "/api/android/release":
+            if request.method != "GET":
+                return problem(405, "请求方法不受支持。")
+            if request.query_params.keys() - {"download"} or len(request.query_params.getlist("download")) > 1:
+                return problem(400, "更新请求参数无效。")
+            download = request.query_params.get("download")
+            if download not in (None, "1"):
+                return problem(400, "更新请求参数无效。")
+            provider = getattr(config, "android_release", None)
+            if provider is None:
+                return problem(503, "Android 应用更新尚未配置。")
+            try:
+                release = provider.latest(include_download_url=download == "1")
+            except AndroidReleaseError:
+                return problem(503, "暂时无法获取 Android 更新，请稍后重试。")
+            return JSONResponse(release, headers=PRIVATE_HEADERS)
         if path == "/api/health" and request.method in READ_METHODS:
             return JSONResponse({"app": "LifeOS"}, headers=PRIVATE_HEADERS)
         if path.startswith("/api/_transfers/"):
