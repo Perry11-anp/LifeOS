@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { addAction, readTodayActions } from '../api'
 import type { Action, DailyActions } from '../api'
+import AppIcon from '../components/AppIcon.vue'
 import ActionRow from '../components/ActionRow.vue'
 import HomeSummaries from '../components/HomeSummaries.vue'
 import HomeSourceLink from '../components/HomeSourceLink.vue'
@@ -187,14 +188,14 @@ onUnmounted(() => {
           查看日期
           <input type="date" :value="selectedDate ?? day.date" :disabled="loading || saving" @change="changeDate" />
         </label>
-        <button v-if="selectedDate" class="secondary-button" type="button" @click="returnToToday">
+        <button v-if="selectedDate" class="ghost-button" type="button" @click="returnToToday">
           返回今天
         </button>
         <button
-          v-else-if="hasSummaries" class="secondary-button" type="button"
+          v-else-if="hasSummaries" class="ghost-button" type="button"
           aria-controls="home-module-summary" @click="focusDashboardTarget('home-module-summary')"
         >
-          板块入口 <span aria-hidden="true">↓</span>
+          板块入口 <AppIcon name="chevronDown" />
         </button>
       </div>
     </header>
@@ -207,32 +208,13 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <section v-if="day && !loading && !loadError" class="home-overview" aria-label="事项概览">
-      <div class="overview-card overview-progress">
-        <TaskProgress
-          variant="ring" :label="selectedDate ? '每日事项完成进度' : '今日事项完成进度'"
-          :completed="completedCount" :total="totalCount"
-          :empty="selectedDate ? '这一天还没有事项。' : '今天还没有事项。'"
-        />
-      </div>
-      <div class="overview-card overview-next">
-        <h2>{{ selectedDate ? '待完成事项' : '下一件事' }}</h2>
-        <p class="next-item-title">{{ pendingItem?.title ?? (totalCount ? '所有事项已完成' : '暂无待办') }}</p>
-        <div v-if="pendingItem || !selectedDate" class="overview-actions">
-          <button v-if="pendingItem" type="button" class="dashboard-jump" @click="focusDashboardTarget(pendingItem.target)">
-            查看事项 <span aria-hidden="true">↓</span>
-          </button>
-          <button v-if="!selectedDate" type="button" class="dashboard-jump" @click="focusDashboardTarget('action-title')">
-            新增事项 <span aria-hidden="true">↓</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <div v-if="day" class="home-work" :class="{ 'with-shortcuts': !selectedDate && !loading && !loadError }">
+    <div v-if="day && !loading && !loadError" class="home-bento">
       <section v-if="!loading && !loadError" class="panel day-panel" :aria-label="selectedDate ? '每日事项' : '今日事项'">
         <div class="action-list">
-          <h2>事项</h2>
+          <div class="section-heading">
+            <h2>事项</h2>
+            <span v-if="totalCount" class="section-count">{{ completedCount }} / {{ totalCount }}</span>
+          </div>
           <ul v-if="totalCount">
             <li v-if="day.wealthReview" id="daily-wealth" class="action-row wealth-reminder" tabindex="-1">
               <div>
@@ -242,10 +224,10 @@ onUnmounted(() => {
                 <p class="action-source">财富管理 · {{ day.wealthReview.completed ? '已完成' : '待完成' }}</p>
               </div>
               <HomeSourceLink
-                id="daily-source-wealth" class="text-link" :to="wealthMonthLink(day.wealthReview.month)"
+                id="daily-source-wealth" class="link-action" :to="wealthMonthLink(day.wealthReview.month)"
                 :plan-date="selectedDate"
               >
-                打开月度盘点
+                打开月度盘点 <AppIcon name="chevronRight" />
               </HomeSourceLink>
             </li>
             <ActionRow
@@ -270,9 +252,33 @@ onUnmounted(() => {
         </div>
       </section>
 
+      <section class="home-overview" aria-label="事项概览">
+        <div class="overview-card overview-progress">
+          <TaskProgress
+            variant="ring" :label="selectedDate ? '每日事项完成进度' : '今日事项完成进度'"
+            :completed="completedCount" :total="totalCount"
+            :empty="selectedDate ? '这一天还没有事项。' : '今天还没有事项。'"
+          />
+        </div>
+        <div class="overview-card overview-next">
+          <h2>{{ selectedDate ? '待完成事项' : '下一件事' }}</h2>
+          <p class="next-item-title">{{ pendingItem?.title ?? (totalCount ? '所有事项已完成' : '暂无待办') }}</p>
+          <div v-if="pendingItem || !selectedDate" class="overview-actions">
+            <button v-if="pendingItem" type="button" class="link-action" @click="focusDashboardTarget(pendingItem.target)">
+              查看事项 <AppIcon name="chevronDown" />
+            </button>
+            <button v-if="!selectedDate" type="button" class="link-action" @click="focusDashboardTarget('action-title')">
+              新增事项 <AppIcon name="chevronDown" />
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section v-if="!selectedDate" class="panel home-shortcuts" aria-labelledby="home-shortcuts">
         <form class="add-form" @submit.prevent="submitAction">
-          <h2 id="home-shortcuts">快捷操作</h2>
+          <div class="section-heading">
+            <h2 id="home-shortcuts">快捷操作</h2>
+          </div>
           <label for="action-title">事项名称</label>
           <div class="form-controls">
             <input
@@ -285,14 +291,19 @@ onUnmounted(() => {
               :readonly="saving"
             />
             <button type="submit" class="primary-button" :disabled="saving || loading || Boolean(loadError) || !draft.trim()">
+              <AppIcon name="plus" />
               {{ saving ? '正在添加…' : '添加事项' }}
             </button>
           </div>
           <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
           <p class="sr-only" role="status">{{ saveNotice }}</p>
           <div class="planning-controls">
-            <RouterLink class="text-link" :to="{ name: 'practice', query: { record: 'new' } }">记一次练习</RouterLink>
-            <RouterLink class="text-link" :to="{ name: 'health', query: { record: 'new' } }">记健康数据</RouterLink>
+            <RouterLink class="link-action" :to="{ name: 'practice', query: { record: 'new' } }">
+              <AppIcon name="repeat" />记一次练习
+            </RouterLink>
+            <RouterLink class="link-action" :to="{ name: 'health', query: { record: 'new' } }">
+              <AppIcon name="health" />记健康数据
+            </RouterLink>
           </div>
         </form>
       </section>
@@ -307,55 +318,76 @@ onUnmounted(() => {
 }
 
 .home-header {
-  margin-bottom: var(--space-5);
+  align-items: center;
+  margin-bottom: var(--space-6);
 }
 
-.home-overview,
-.home-work {
+.home-date-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.home-date-controls label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.home-date-controls input {
+  width: auto;
+  min-height: 36px;
+  padding: 4px 8px;
+}
+
+.home-date-controls .ghost-button {
+  min-height: 36px;
+  padding-inline: var(--space-2);
+}
+
+.home-bento {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-4);
+}
+
+.day-panel {
+  grid-column: span 8;
+  grid-row: span 2;
 }
 
 .home-overview {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  margin-bottom: var(--space-4);
+  display: grid;
+  grid-column: span 4;
+  gap: var(--space-4);
+}
+
+.home-shortcuts {
+  grid-column: span 4;
 }
 
 .overview-card {
   display: grid;
-  align-content: center;
-  gap: 5px;
+  align-content: space-between;
+  gap: var(--space-3);
   min-width: 0;
-  min-height: 112px;
-  padding: clamp(14px, 2.6vw, 21px);
+  padding: var(--space-6);
   border: 1px solid var(--line);
   border-radius: var(--radius-panel);
-  background-color: var(--surface-subtle);
-  background-image: var(--chrome-highlight);
-  box-shadow: var(--glass-highlight), var(--shadow-panel);
-}
-
-.overview-progress {
-  background-color: var(--chrome-surface);
-  background-image: radial-gradient(ellipse at 92% 12%, rgb(182 218 221 / 66%), transparent 74%), var(--chrome-highlight);
-}
-
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .overview-card {
-    background-color: rgb(247 252 249 / 64%);
-    -webkit-backdrop-filter: var(--frost);
-    backdrop-filter: var(--frost);
-  }
-
-  .overview-progress {
-    background-color: rgb(232 246 238 / 72%);
-  }
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
 }
 
 .overview-next h2 {
-  color: var(--green);
-  font-size: var(--text-small);
-  font-weight: 650;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 .next-item-title {
@@ -365,68 +397,91 @@ onUnmounted(() => {
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
   font-size: var(--subheading-size);
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.35;
 }
 
 .overview-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-4);
+  gap: var(--space-1);
+  margin-inline-start: calc(var(--space-2) * -1);
 }
 
-.dashboard-jump {
-  min-height: 36px;
-  padding: 0;
+.overview-actions .link-action {
   border: 0;
   background: transparent;
-  color: var(--green);
-  font-size: var(--text-small);
-  font-weight: 650;
-}
-
-.dashboard-jump:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.home-work {
-  align-items: start;
-}
-
-@container (min-width: 780px) {
-  .home-overview,
-  .home-work.with-shortcuts {
-    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  }
 }
 
 .day-panel .action-list {
-  padding-bottom: var(--space-4);
+  padding: var(--space-6);
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.section-heading h2 {
+  font-size: var(--heading-size);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.section-count {
+  color: var(--faint);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 .empty-action-list {
-  margin-top: 8px;
-  color: var(--muted);
+  margin-top: var(--space-2);
+  color: var(--faint);
   font-size: var(--text-small);
 }
 
 .home-shortcuts h2 {
-  margin-bottom: var(--space-3);
   font-size: var(--heading-size);
-  line-height: 1.35;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.home-shortcuts label {
+  display: block;
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.form-controls {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.form-controls input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
 }
 
 .home-shortcuts .planning-controls {
-  column-gap: var(--space-4);
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  margin-inline-start: calc(var(--space-2) * -1);
 }
 
 #action-title, .home-dashboard :deep(.action-row) {
-  scroll-margin-top: 84px;
+  scroll-margin-top: 80px;
 }
 
 @media (pointer: coarse) {
-  .home-dashboard :is(.dashboard-jump, .home-date-controls input, .home-date-controls button, .home-shortcuts .primary-button) {
+  .home-dashboard :is(.overview-actions button, .home-date-controls input, .home-date-controls button, .home-shortcuts .primary-button) {
     min-height: 44px;
   }
 
@@ -445,8 +500,41 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
-.wealth-reminder .text-link { margin: 0; }
+.wealth-reminder .link-action {
+  margin: 0;
+}
+
+@container (max-width: 900px) {
+  .home-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .day-panel,
+  .home-overview,
+  .home-shortcuts {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .home-overview {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  }
+}
+
+@container (max-width: 680px) {
+  .home-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .form-controls {
+    flex-wrap: wrap;
+  }
+
+  .form-controls input {
+    flex-basis: 100%;
+  }
+}
 </style>

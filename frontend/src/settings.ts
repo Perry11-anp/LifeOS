@@ -1,15 +1,15 @@
 import { request } from './api'
 
 export const summaryModules = [
-  { name: 'dreams', label: '人生理想' },
-  { name: 'annual-plan', label: '年度计划' },
-  { name: 'career', label: '事业发展' },
-  { name: 'health', label: '健康管理' },
-  { name: 'wealth', label: '财富管理' },
-  { name: 'practice', label: '刻意练习' },
-  { name: 'learning', label: '终身学习' },
-  { name: 'hobbies', label: '兴趣爱好' },
-  { name: 'moments', label: '重要时刻' },
+  { name: 'dreams', label: '人生理想', icon: 'sparkles' },
+  { name: 'annual-plan', label: '年度计划', icon: 'target' },
+  { name: 'career', label: '事业发展', icon: 'briefcase' },
+  { name: 'health', label: '健康管理', icon: 'health' },
+  { name: 'wealth', label: '财富管理', icon: 'wallet' },
+  { name: 'practice', label: '刻意练习', icon: 'repeat' },
+  { name: 'learning', label: '终身学习', icon: 'book' },
+  { name: 'hobbies', label: '兴趣爱好', icon: 'palette' },
+  { name: 'moments', label: '重要时刻', icon: 'star' },
 ] as const
 
 export type SummaryModule = typeof summaryModules[number]['name']

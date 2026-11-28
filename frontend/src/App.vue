@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
+import AppIcon from './components/AppIcon.vue'
 import HomeSourceReturn from './components/HomeSourceReturn.vue'
 import { navigation } from './router'
 import { restoreEventKey } from './settings'
@@ -74,23 +75,27 @@ onUnmounted(() => {
         type="button"
         aria-controls="main-navigation"
         :aria-expanded="navigationOpen"
+        :aria-label="isNarrow ? '主导航' : navigationOpen ? '收起侧栏' : '展开侧栏'"
+        :data-tooltip="isNarrow ? undefined : navigationOpen ? '收起侧栏' : '展开侧栏'"
         @click="toggleNavigation"
       >
-        <span class="navigation-icon" aria-hidden="true"></span>
-        {{ isNarrow ? '主导航' : navigationOpen ? '收起侧栏' : '展开侧栏' }}
+        <AppIcon :name="isNarrow ? 'menu' : 'sidebar'" />
+        <span class="sr-only">{{ isNarrow ? '主导航' : navigationOpen ? '收起侧栏' : '展开侧栏' }}</span>
       </button>
     </header>
     <div v-if="showMobileDrawer" class="navigation-backdrop" aria-hidden="true" @click="closeMobileNavigation"></div>
-    <aside ref="sidebar" class="sidebar" :hidden="!navigationOpen">
+    <aside ref="sidebar" class="sidebar" :hidden="isNarrow && !mobileNavigationOpen">
       <nav id="main-navigation" aria-label="主导航">
         <RouterLink
           v-for="page in navigation"
           :key="page.name"
           :to="{ name: page.name }"
           class="navigation-link"
+          :data-tooltip="navigationOpen ? undefined : page.label"
           @click="closeMobileNavigation"
         >
-          {{ page.label }}
+          <AppIcon :name="page.icon" />
+          <span class="navigation-label">{{ page.label }}</span>
         </RouterLink>
       </nav>
       <slot name="account" />

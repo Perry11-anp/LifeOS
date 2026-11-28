@@ -279,7 +279,7 @@ onMounted(loadSettings)
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .backup-picker input {
@@ -290,14 +290,14 @@ onMounted(loadSettings)
 .backup-picker input::file-selector-button {
   min-height: 38px;
   margin-inline-end: 8px;
-  padding: 7px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface);
   color: var(--green);
   font: inherit;
   font-size: var(--text-small);
-  font-weight: 650;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -312,7 +312,7 @@ onMounted(loadSettings)
 }
 
 .backup-control, .reset-control {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .reset-warning {

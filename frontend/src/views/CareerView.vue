@@ -2,6 +2,8 @@
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { updateAction } from '../api'
+import AddButton from '../components/AddButton.vue'
+import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
@@ -278,7 +280,7 @@ onMounted(() => {
     <section class="panel planning-panel" aria-labelledby="project-board">
       <div class="planning-header">
         <h2 id="project-board">项目看板</h2>
-        <button class="primary-button" type="button" @click="startProject">新建项目</button>
+        <AddButton label="新建项目" @click="startProject" />
       </div>
       <TaskProgress
         class="career-progress" label="项目阶段完成进度" :completed="completedProjects"
@@ -297,6 +299,7 @@ onMounted(() => {
                 <strong>{{ project.name }}</strong>
                 <span v-if="project.delivery">{{ project.delivery }}</span>
                 <time v-if="project.deadline" :datetime="project.deadline">截止 {{ project.deadline }}</time>
+                <AppIcon name="chevronRight" class="career-card-arrow" />
               </RouterLink>
               <TaskProgress
                 class="career-progress" :label="project.name + '的任务进度'" :completed="project.completedTasks"
@@ -418,7 +421,7 @@ onMounted(() => {
     <section class="panel planning-panel" aria-labelledby="contacts">
       <div class="planning-header">
         <h2 id="contacts">人脉管理</h2>
-        <button class="primary-button" type="button" @click="startContact">新建联系人</button>
+        <AddButton label="新建联系人" @click="startContact" />
       </div>
       <ul v-if="data.contacts.length" class="planning-menu">
         <li v-for="contact in data.contacts" :key="contact.id">
@@ -451,7 +454,7 @@ onMounted(() => {
               details="此联系人的沟通历史也会删除。已安排的跟进会保留在首页的对应日期，归为临时事项。"
               @deleted="careerRecordDeleted('contact', selectedContact.id)"
             />
-            <button class="primary-button" type="button" @click="editCommunication()">记录沟通</button>
+            <AddButton label="记录沟通" text variant="primary" @click="editCommunication()" />
           </div>
         </div>
         <dl class="planning-facts">
@@ -521,16 +524,34 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.career-progress { margin-top: 10px; }
+.career-progress { margin-top: 12px; }
 
-.career-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-top: 14px; }
-.career-column { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface-subtle); padding: var(--space-3); }
-.career-column ul { padding: 0; list-style: none; margin-top: 10px; display: grid; gap: 8px; }
-.career-card { display: grid; gap: 6px; padding: 9px; border-radius: var(--radius-control); background: var(--surface); border: 1px solid var(--line); text-decoration: none; overflow-wrap: anywhere; }
+.career-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); margin-top: var(--space-5); }
+.career-column { border: 0; background: transparent; padding: 0; }
+.career-column ul { padding: 0; list-style: none; margin-top: var(--space-2); display: grid; gap: var(--space-1); }
+.career-card {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.career-card strong { font-size: var(--text-small); font-weight: 500; }
+.career-card-arrow {
+  position: absolute;
+  top: 50%;
+  right: var(--space-2);
+  color: var(--faint);
+  transform: translateY(-50%);
+}
 .career-card:hover { background: var(--surface-hover); }
-.career-card[aria-current="true"] { border-color: var(--active-line); background: var(--active); }
+.career-card:hover .career-card-arrow { color: var(--ink); }
+.career-card[aria-current="true"] { background: var(--active); }
 .career-card :is(span, time) { color: var(--muted); font-size: var(--text-caption); }
-.communication-note p { margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.communication-note p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 540px) {
   .career-board { grid-template-columns: minmax(0, 1fr); }
 }

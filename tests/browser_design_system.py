@@ -1,0 +1,165 @@
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+from playwright.sync_api import expect
+
+from backend.server import create_server
+from e2e_support import isolated_browser, local_page, serving
+
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+TODAY = date(2026, 11, 22)
+
+
+class DesignSystemBrowserTest(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(TemporaryDirectory())
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR, today=lambda: TODAY)
+        self.origin = self.enterContext(serving(server))
+        browser = self.enterContext(isolated_browser())
+        self.page, external = local_page(browser, self.origin)
+        self.addCleanup(self.assertEqual, external, [])
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+
+    def test_tokens_font_and_navigation_geometry(self):
+        page = self.page
+        page.goto(self.origin)
+        expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
+
+        metrics = page.evaluate("""() => {
+            const box = (element) => {
+                const rect = element.getBoundingClientRect()
+                return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, center: rect.x + rect.width / 2 }
+            }
+            const sidebar = document.querySelector('.sidebar')
+            const toggle = document.querySelector('.navigation-toggle')
+            const links = [...document.querySelectorAll('.navigation-link')]
+            const icons = links.map((link) => box(link.querySelector('.app-icon')))
+            const labels = links.map((link) => box(link.querySelector('.navigation-label')))
+            const root = getComputedStyle(document.documentElement)
+            return {
+                fontFamily: getComputedStyle(document.body).fontFamily,
+                fontLoaded: document.fonts.check('14px Geist'),
+                ink: root.getPropertyValue('--ink').trim(),
+                muted: root.getPropertyValue('--muted').trim(),
+                canvas: root.getPropertyValue('--canvas').trim(),
+                bodyImage: getComputedStyle(document.body).backgroundImage,
+                sidebar: box(sidebar),
+                toggleIconCenter: box(toggle.querySelector('.app-icon')).center,
+                navHeights: links.map((link) => box(link).height),
+                iconSizes: icons.map((icon) => [icon.width, icon.height]),
+                iconCenters: icons.map((icon) => icon.center),
+                labelStarts: labels.map((label) => label.x),
+                activeBackground: getComputedStyle(document.querySelector('.navigation-link.router-link-exact-active')).backgroundColor,
+            }
+        }""")
+        self.assertEqual(metrics["ink"], "#181818")
+        self.assertEqual(metrics["muted"], "#6a6a6a")
+        self.assertTrue(metrics["fontFamily"].startswith("Geist"))
+        self.assertTrue(metrics["fontLoaded"])
+        self.assertEqual(metrics["bodyImage"], "none")
+        self.assertAlmostEqual(metrics["sidebar"]["width"], 216, delta=0.5)
+        self.assertTrue(all(abs(height - 40) < 0.5 for height in metrics["navHeights"]))
+        self.assertTrue(all(size == [24, 24] for size in metrics["iconSizes"]))
+        self.assertTrue(all(abs(center - 32) < 0.5 for center in metrics["iconCenters"]))
+        self.assertTrue(all(abs(start - metrics["labelStarts"][0]) < 0.5 for start in metrics["labelStarts"]))
+        self.assertAlmostEqual(metrics["toggleIconCenter"], metrics["iconCenters"][0], delta=0.5)
+        self.assertNotEqual(metrics["activeBackground"], "rgba(0, 0, 0, 0)")
+
+        page.get_by_role("button", name="收起侧栏").click()
+        page.wait_for_timeout(300)
+        collapsed = page.evaluate("""() => {
+            const box = (element) => element.getBoundingClientRect()
+            const links = [...document.querySelectorAll('.navigation-link')]
+            return {
+                sidebarWidth: box(document.querySelector('.sidebar')).width,
+                linkWidths: links.map((link) => box(link).width),
+                iconCenters: links.map((link) => {
+                    const rect = link.querySelector('.app-icon').getBoundingClientRect()
+                    return rect.x + rect.width / 2
+                }),
+                labelWidths: links.map((link) => box(link.querySelector('.navigation-label')).width),
+            }
+        }""")
+        self.assertAlmostEqual(collapsed["sidebarWidth"], 64, delta=0.5)
+        self.assertTrue(all(39 <= width <= 40 for width in collapsed["linkWidths"]))
+        self.assertTrue(all(abs(center - 32) < 0.5 for center in collapsed["iconCenters"]))
+        self.assertTrue(all(width <= 1 for width in collapsed["labelWidths"]))
+
+    def test_module_add_buttons_and_link_actions(self):
+        page = self.page
+        response = page.request.post(f"{self.origin}/api/dreams", data={"title": "可持续的创作生活"})
+        self.assertTrue(response.ok, response.text())
+        page.goto(f"{self.origin}/#/dreams")
+        add = page.get_by_role("button", name="新建理想")
+        expect(add).to_be_visible()
+        self.assertEqual(add.get_attribute("aria-label"), "新建理想")
+        expect(add.locator(".app-icon")).to_have_count(1)
+        add.hover()
+        self.assertEqual(add.evaluate("element => getComputedStyle(element, '::after').display"), "block")
+        self.assertTrue(add.evaluate("element => element.getBoundingClientRect().width <= 40"))
+
+        link = page.get_by_role("link", name="为此理想新建年度目标")
+        self.assertEqual(link.evaluate("element => getComputedStyle(element).textDecorationLine"), "none")
+        expect(link.locator(".app-icon")).to_have_count(2)
+        before = link.evaluate("element => getComputedStyle(element).backgroundColor")
+        link.hover()
+        page.wait_for_timeout(200)
+        after = link.evaluate("element => getComputedStyle(element).backgroundColor")
+        self.assertNotEqual(before, after)
+
+    def test_home_bento_uses_varied_spans_and_stays_within_viewport(self):
+        page = self.page
+        page.goto(self.origin)
+        expect(page.get_by_role("region", name="事项概览")).to_be_visible()
+        layout = page.evaluate("""() => {
+            const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+            const annual = box('[data-module="annual-plan"]')
+            const career = box('[data-module="career"]')
+            const day = box('.day-panel')
+            const overview = box('.home-overview')
+            return {
+                annual: { y: annual.y, width: annual.width },
+                career: { y: career.y, width: career.width },
+                day: { y: day.y, right: day.right },
+                overview: { y: overview.y },
+                scroll: document.documentElement.scrollWidth,
+                viewport: document.documentElement.clientWidth,
+            }
+        }""")
+        self.assertEqual(layout["annual"]["y"], layout["career"]["y"])
+        self.assertGreater(layout["annual"]["width"], layout["career"]["width"] * 1.5)
+        self.assertEqual(layout["day"]["y"], layout["overview"]["y"])
+        self.assertEqual(layout["scroll"], layout["viewport"])
+
+        for width, height in ((1920, 1080), (1280, 800), (1024, 768), (768, 900), (390, 844), (320, 720)):
+            with self.subTest(width=width):
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(250)
+                self.assertEqual(
+                    page.evaluate("document.documentElement.scrollWidth"),
+                    page.evaluate("document.documentElement.clientWidth"),
+                )
+
+    def test_shared_spacing_and_radius_scale(self):
+        page = self.page
+        page.goto(self.origin)
+        metrics = page.evaluate("""() => {
+            const values = {}
+            const style = getComputedStyle(document.querySelector('.day-panel'))
+            values.panelRadius = parseFloat(style.borderTopLeftRadius)
+            values.panelPadding = parseFloat(getComputedStyle(document.querySelector('.day-panel .action-list')).paddingTop)
+            values.headerGap = parseFloat(getComputedStyle(document.querySelector('.brand')).gap)
+            values.navGap = parseFloat(getComputedStyle(document.querySelector('.sidebar nav')).gap)
+            values.buttonHeight = parseFloat(getComputedStyle(document.querySelector('.primary-button')).height)
+            return values
+        }""")
+        for name, value in metrics.items():
+            with self.subTest(metric=name):
+                self.assertEqual(value % 4, 0, name)
+
+
+if __name__ == "__main__":
+    unittest.main()

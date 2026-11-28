@@ -40,9 +40,9 @@ function returnToPlan() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 8px;
   min-height: 44px;
-  padding: 4px 7px;
+  padding: 4px 8px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;

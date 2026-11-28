@@ -91,7 +91,7 @@ watchEffect((onCleanup) => {
   border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }
-.health-trend figcaption { font-size: var(--text-small); font-weight: 650; }
+.health-trend figcaption { font-size: var(--text-small); font-weight: 600; }
 .health-trend canvas {
   display: block;
   width: 100%;
@@ -104,6 +104,6 @@ watchEffect((onCleanup) => {
   flex-wrap: wrap;
   justify-content: space-between;
   padding-inline: 48px 14px;
-  gap: 4px 10px;
+  gap: 4px 12px;
 }
 </style>

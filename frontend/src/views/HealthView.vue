@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AddButton from '../components/AddButton.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
 import HealthTrend from '../components/HealthTrend.vue'
@@ -155,7 +156,7 @@ watch([data, () => route.query.record], ([loaded, query]) => {
     <section class="panel planning-panel" aria-labelledby="activities">
       <div class="planning-header">
         <h2 id="activities">活动安排</h2>
-        <button class="primary-button" type="button" @click="openSchedule">安排运动</button>
+        <AddButton label="安排运动" @click="openSchedule" />
       </div>
       <form v-if="scheduleForm" class="planning-form planning-subsection" aria-label="运动安排" @submit.prevent="submitSchedule">
         <label>安排的运动项目<input v-model="scheduleForm.name" maxlength="200" required /></label>
@@ -233,7 +234,7 @@ watch([data, () => route.query.record], ([loaded, query]) => {
     <section class="panel planning-panel" aria-labelledby="records">
       <div class="planning-header">
         <h2 id="records">健康记录</h2>
-        <button class="primary-button" type="button" @click="openRecord()">记录健康数据</button>
+        <AddButton label="记录健康数据" @click="openRecord()" />
       </div>
       <form v-if="recordForm" class="planning-form planning-subsection" aria-label="健康数据" @submit.prevent="submitRecord">
         <label>记录类型
@@ -298,7 +299,7 @@ watch([data, () => route.query.record], ([loaded, query]) => {
 .planning-year input { width: 10rem; }
 .health-filter select {
   min-height: 38px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--field-surface);

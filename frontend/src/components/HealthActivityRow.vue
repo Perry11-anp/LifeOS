@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { activityLink, deleteOccurrence, saveOccurrence } from '../health'
 import type { HealthActivity } from '../health'
+import AppIcon from './AppIcon.vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
 import HomeSourceLink from './HomeSourceLink.vue'
 
@@ -61,11 +62,13 @@ async function removeActivity() {
         <HomeSourceLink
           v-if="showLink && returnToPlan"
           :id="`daily-source-health-${activity.scheduleId}-${activity.originalDate}`"
-          class="text-link"
+          class="link-action"
           :to="activityLink(activity)"
           :plan-date="planDate"
-        >查看来源</HomeSourceLink>
-        <RouterLink v-else-if="showLink" class="text-link" :to="activityLink(activity)">查看来源</RouterLink>
+        >查看来源<AppIcon name="chevronRight" /></HomeSourceLink>
+        <RouterLink v-else-if="showLink" class="link-action" :to="activityLink(activity)">
+          查看来源<AppIcon name="chevronRight" />
+        </RouterLink>
         <button class="secondary-button" type="button" :disabled="saving" @click="open('date')">改期</button>
         <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
           {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
@@ -92,12 +95,11 @@ async function removeActivity() {
 </template>
 
 <style scoped>
-.health-action { display: flex; align-items: center; justify-content: space-between; gap: 9px; flex-wrap: wrap; }
-.health-action .text-link { margin: 0 7px 0 0; }
+.health-action { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.health-action .link-action { margin: 0 var(--space-2) 0 0; }
 [aria-current="true"] {
-  padding-inline: 10px;
+  padding-inline: var(--space-3);
   border-radius: var(--radius-control);
   background: var(--active);
-  box-shadow: inset 0 0 0 1px var(--active-line);
 }
 </style>

@@ -257,8 +257,11 @@ class WindowsReleaseTest(unittest.TestCase):
                         expect(nav).to_be_visible()
                         toggle.click()
                         expect(toggle).to_have_attribute("aria-expanded", "false")
-                        expect(nav).to_be_hidden()
+                        expect(nav).to_be_visible()
+                        page.wait_for_timeout(300)
+                        self.assertAlmostEqual(page.locator(".sidebar").bounding_box()["width"], 64, delta=0.5)
                         toggle.click()
+                        page.wait_for_timeout(300)
                     for label, path in routes.items():
                         if narrow:
                             expect(nav).to_be_hidden()
@@ -402,7 +405,7 @@ class WindowsReleaseTest(unittest.TestCase):
                     page, external_requests = local_page(browser, origin)
                     self.assertEqual(page.goto(origin).status, 200)
                     expect(page.locator("body")).to_have_css(
-                        "font-family", '"Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif',
+                        "font-family", 'Geist, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif',
                     )
                     expect(page.locator(".brand-mark")).to_be_visible()
                     for label, control in (

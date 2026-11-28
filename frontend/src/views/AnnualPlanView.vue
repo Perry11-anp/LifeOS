@@ -5,6 +5,8 @@ import type { Action } from '../api'
 import { actionDetailLink, annualPlanCards, readPlanning } from '../planning'
 import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
+import AddButton from '../components/AddButton.vue'
+import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import AnnualGoalBoard from '../components/planning/AnnualGoalBoard.vue'
@@ -170,7 +172,7 @@ function actionDeleted(id: number) {
     <section class="panel planning-panel" aria-label="年度目标列表">
       <div class="planning-header">
         <h2>{{ data.year }} 年目标</h2>
-        <button type="button" class="primary-button" @click="annualForm = 'new'">新建年度目标</button>
+        <AddButton label="新建年度目标" @click="annualForm = 'new'" />
       </div>
       <form class="planning-controls planning-year" @submit.prevent="selectYear">
         <label for="plan-year">计划年份</label>
@@ -241,15 +243,15 @@ function actionDeleted(id: number) {
           v-if="selectedCard" class="annual-plan-progress"
           label="关联行动进度" v-bind="selectedCard.progress" unit="项行动" empty="还没有关联行动。"
         />
-        <RouterLink v-if="selectedGoal.dreamId" class="text-link" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
-          查看关联理想
+        <RouterLink v-if="selectedGoal.dreamId" class="link-action" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
+          查看关联理想<AppIcon name="chevronRight" />
         </RouterLink>
         <AnnualMomentLinks :key="selectedGoal.id" :goal="selectedGoal" />
 
         <section class="planning-subsection" aria-label="月目标">
           <div class="planning-header">
             <h3>月目标</h3>
-            <button type="button" class="secondary-button" @click="monthForm = 'new'">新建月目标</button>
+            <AddButton label="新建月目标" @click="monthForm = 'new'" />
           </div>
           <p v-if="monthGoals.length === 0 && !monthForm" class="planning-empty">还没有月目标。</p>
           <ul v-if="monthGoals.length" class="planning-menu">
@@ -298,8 +300,10 @@ function actionDeleted(id: number) {
                 unit="项行动" empty="还没有关联行动。"
               />
               <div class="planning-controls">
-                <button type="button" class="secondary-button" @click="actionForm = 'new'">安排每日行动</button>
-                <RouterLink class="text-link" :to="{ name: 'practice', query: { month: selectedMonth.id, year: data.year } }">安排练习</RouterLink>
+                <AddButton label="安排每日行动" text variant="secondary" @click="actionForm = 'new'" />
+                <RouterLink class="link-action" :to="{ name: 'practice', query: { month: selectedMonth.id, year: data.year } }">
+                  <AppIcon name="calendar" />安排练习<AppIcon name="chevronRight" />
+                </RouterLink>
               </div>
               <ActionLinkPicker :key="'plan-' + selectedMonth.id"
                 :source="{ kind: 'plan', sourceId: selectedMonth.id }" @updated="loadPlan" />
@@ -326,15 +330,19 @@ function actionDeleted(id: number) {
                         <template v-if="action.kind === 'practice' && action.result"> · {{ action.result.minutes }} 分钟</template>
                       </p>
                     </div>
-                    <RouterLink v-if="action.kind === 'practice'" class="text-link" :to="actionDetailLink(action)!">查看练习</RouterLink>
-                    <button v-else-if="actionForm !== action.id" type="button" class="secondary-button" @click="actionForm = action.id">更正行动</button>
+                    <div v-if="actionForm !== action.id" class="planning-actions">
+                      <RouterLink v-if="action.kind === 'practice'" class="link-action" :to="actionDetailLink(action)!">
+                        查看练习<AppIcon name="chevronRight" />
+                      </RouterLink>
+                      <button v-else type="button" class="secondary-button" @click="actionForm = action.id">更正行动</button>
+                      <DeleteRecordButton v-if="action.kind === 'plan'" resource="actions"
+                        :id="action.id" label="删除行动" :name="action.title" details="此事项也会从首页对应日期移除。"
+                        @deleted="actionDeleted(action.id)" />
+                    </div>
                   </div>
                   <ActionLinkPicker v-if="action.kind === 'plan' && actionForm !== action.id"
                     :source="{ kind: 'plan', sourceId: selectedMonth.id }" :linked-action-id="action.id" :allow-link="false"
                     @updated="loadPlan" />
-                  <DeleteRecordButton v-if="action.kind === 'plan' && actionForm !== action.id" resource="actions"
-                    :id="action.id" label="删除行动" :name="action.title" details="此事项也会从首页对应日期移除。"
-                    @deleted="actionDeleted(action.id)" />
                   <PlanActionForm
                     v-if="actionForm === action.id"
                     :key="action.id"
@@ -357,6 +365,6 @@ function actionDeleted(id: number) {
 <style scoped>
 .annual-plan-progress {
   max-width: 320px;
-  margin-top: 10px;
+  margin-top: 12px;
 }
 </style>

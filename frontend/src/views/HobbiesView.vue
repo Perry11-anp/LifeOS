@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AddButton from '../components/AddButton.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import CloudWorkImage from '../components/CloudWorkImage.vue'
 import LibraryActions from '../components/LibraryActions.vue'
@@ -105,7 +106,7 @@ function pictureDeleted(id: number) {
     <section class="panel planning-panel" aria-label="爱好档案">
       <div class="planning-header">
         <h2>爱好档案</h2>
-        <button class="primary-button" type="button" @click="openHobby()">新建爱好</button>
+        <AddButton label="新建爱好" @click="openHobby()" />
       </div>
       <ul v-if="data.hobbies.length" class="planning-menu">
         <li v-for="item in data.hobbies" :key="item.id">
@@ -134,7 +135,7 @@ function pictureDeleted(id: number) {
             details="此爱好下的活动、作品和图片也会删除。已安排的行动会保留在首页的对应日期，归为临时事项。"
             @deleted="hobbyDeleted(hobby.id)"
           />
-          <button class="primary-button" type="button" @click="openEntry()">添加活动或作品</button>
+          <AddButton label="添加活动或作品" @click="openEntry()" />
         </div>
       </div>
       <p v-if="hobby.description" class="planning-empty">{{ hobby.description }}</p>
@@ -209,7 +210,7 @@ function pictureDeleted(id: number) {
 </template>
 
 <style scoped>
-.entry-field { display: grid; gap: 5px; }
+.entry-field { display: grid; gap: 8px; }
 .entry-notes { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .work-image { display: inline-block; margin-top: var(--space-3); max-width: 100%; }
 .work-image img { display: block; max-width: 100%; max-height: 330px; border-radius: var(--radius-control); }

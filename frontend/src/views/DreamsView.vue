@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AddButton from '../components/AddButton.vue'
+import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import { linkAnnualGoal, readPlanning, saveDream } from '../planning'
@@ -129,7 +131,7 @@ onMounted(loadDreams)
     <section class="panel planning-panel" aria-labelledby="dream-board-title">
       <div class="planning-header">
         <h2 id="dream-board-title">理想看板</h2>
-        <button type="button" class="primary-button" :disabled="saving" @click="openForm()">新建理想</button>
+        <AddButton label="新建理想" :disabled="saving" @click="openForm()" />
       </div>
       <p v-if="data.dreams.length === 0 && mode === 'view'" class="planning-empty">还没有理想。</p>
       <div v-if="data.dreams.length" class="record-board" aria-label="理想看板" role="group">
@@ -211,8 +213,8 @@ onMounted(loadDreams)
           </div>
         </form>
         <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
-        <RouterLink class="text-link" :to="{ name: 'annual-plan', query: { dream: selected.id, new: 'goal' } }">
-          为此理想新建年度目标
+        <RouterLink class="link-action" :to="{ name: 'annual-plan', query: { dream: selected.id, new: 'goal' } }">
+          <AppIcon name="plus" />为此理想新建年度目标<AppIcon name="chevronRight" />
         </RouterLink>
       </div>
     </section>
@@ -224,7 +226,7 @@ onMounted(loadDreams)
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 
 .dream-link-row a {

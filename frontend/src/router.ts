@@ -1,21 +1,22 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { clearDailyPlanOrigin, readDailyPlanOrigin } from './home-source'
+import type { IconName } from './icons'
 import HomeView from './views/HomeView.vue'
 import ModuleView from './views/ModuleView.vue'
 
-export const navigation = [
-  { name: 'home', path: '/', label: '首页总览' },
-  { name: 'dreams', path: '/dreams', label: '人生理想' },
-  { name: 'annual-plan', path: '/annual-plan', label: '年度计划' },
-  { name: 'career', path: '/career', label: '事业发展' },
-  { name: 'health', path: '/health', label: '健康管理' },
-  { name: 'wealth', path: '/wealth', label: '财富管理' },
-  { name: 'practice', path: '/practice', label: '刻意练习' },
-  { name: 'learning', path: '/learning', label: '终身学习' },
-  { name: 'hobbies', path: '/hobbies', label: '兴趣爱好' },
-  { name: 'moments', path: '/moments', label: '重要时刻' },
-  { name: 'settings', path: '/settings', label: '数据与设置' },
+export const navigation: { name: string; path: string; label: string; icon: IconName }[] = [
+  { name: 'home', path: '/', label: '首页总览', icon: 'home' },
+  { name: 'dreams', path: '/dreams', label: '人生理想', icon: 'sparkles' },
+  { name: 'annual-plan', path: '/annual-plan', label: '年度计划', icon: 'target' },
+  { name: 'career', path: '/career', label: '事业发展', icon: 'briefcase' },
+  { name: 'health', path: '/health', label: '健康管理', icon: 'health' },
+  { name: 'wealth', path: '/wealth', label: '财富管理', icon: 'wallet' },
+  { name: 'practice', path: '/practice', label: '刻意练习', icon: 'repeat' },
+  { name: 'learning', path: '/learning', label: '终身学习', icon: 'book' },
+  { name: 'hobbies', path: '/hobbies', label: '兴趣爱好', icon: 'palette' },
+  { name: 'moments', path: '/moments', label: '重要时刻', icon: 'star' },
+  { name: 'settings', path: '/settings', label: '数据与设置', icon: 'settings' },
 ]
 
 const views: Record<string, RouteRecordRaw['component']> = {

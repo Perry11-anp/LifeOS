@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { currentActionLink, saveActionLink, updateAction } from '../api'
 import type { Action, PracticeResult } from '../api'
 import { actionDetailLink, patchPlannedAction } from '../planning'
+import AppIcon from './AppIcon.vue'
 import PracticeResultForm from './PracticeResultForm.vue'
 import ActionSourceEditor from './ActionSourceEditor.vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
@@ -197,12 +198,12 @@ async function unlink() {
         <HomeSourceLink
           v-if="detailLink && !hideSource && returnToPlan"
           :id="`daily-source-action-${action.id}`"
-          class="text-link action-detail-link"
+          class="link-action action-detail-link"
           :to="detailLink"
           :plan-date="planDate"
-        >查看来源</HomeSourceLink>
-        <RouterLink v-else-if="detailLink && !hideSource" class="text-link action-detail-link" :to="detailLink">
-          查看来源
+        >查看来源<AppIcon name="chevronRight" /></HomeSourceLink>
+        <RouterLink v-else-if="detailLink && !hideSource" class="link-action action-detail-link" :to="detailLink">
+          查看来源<AppIcon name="chevronRight" />
         </RouterLink>
       </div>
       <div class="action-buttons">

@@ -40,7 +40,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
 <style scoped>
 .task-progress {
   display: grid;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   margin-block: 8px;
 }
@@ -49,7 +49,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 2px 10px;
+  gap: 4px 12px;
   color: var(--muted);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
@@ -91,7 +91,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
 }
 
 .task-progress-empty {
-  margin-top: 9px;
+  margin-top: 8px;
   color: var(--muted);
   font-size: var(--text-small);
   line-height: 1.5;

@@ -43,7 +43,7 @@ const model = defineModel<PracticeResultDraft>({ required: true })
 label {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 8px;
   color: var(--green);
   font-size: var(--text-small);
   font-weight: 650;
@@ -53,7 +53,7 @@ input, textarea {
   min-width: 0;
   min-height: 40px;
   width: 100%;
-  padding: 8px 11px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--field-surface);

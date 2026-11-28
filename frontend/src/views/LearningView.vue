@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AddButton from '../components/AddButton.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
@@ -98,7 +99,7 @@ async function resourceDeleted(id: number, directionId: number) {
     <section class="panel planning-panel" aria-label="学习方向">
       <div class="planning-header">
         <h2>学习方向</h2>
-        <button class="primary-button" type="button" @click="openDirection()">新建学习方向</button>
+        <AddButton label="新建学习方向" @click="openDirection()" />
       </div>
       <ul v-if="data.directions.length" class="planning-menu">
         <li v-for="item in data.directions" :key="item.id">
@@ -131,7 +132,7 @@ async function resourceDeleted(id: number, directionId: number) {
             details="此方向下的学习资料也会删除。已安排的学习行动会保留在首页的对应日期，归为临时事项。"
             @deleted="directionDeleted(direction.id)"
           />
-          <button class="primary-button" type="button" @click="openResource()">添加资料</button>
+          <AddButton label="添加资料" @click="openResource()" />
         </div>
       </div>
       <p v-if="direction.description" class="planning-empty">{{ direction.description }}</p>

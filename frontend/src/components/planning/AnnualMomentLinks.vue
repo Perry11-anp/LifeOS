@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import AppIcon from '../AppIcon.vue'
 import { readMoments, setMomentGoal, useLibraryRecords } from '../../library'
 import type { AnnualGoal } from '../../planning'
 
@@ -25,8 +26,8 @@ function updateLink(id: number, goalId: number | null) {
     <button v-if="loadingError" type="button" class="secondary-button" @click="load">重新加载重要时刻</button>
     <ul v-if="linkedMoments.length" class="planning-action-list">
       <li v-for="record in linkedMoments" :key="record.id" class="planning-header">
-        <RouterLink class="text-link" :to="{ name: 'moments', query: { year: record.year, moment: record.id } }">
-          {{ record.title }} · {{ record.year }} 年
+        <RouterLink class="link-action" :to="{ name: 'moments', query: { year: record.year, moment: record.id } }">
+          {{ record.title }} · {{ record.year }} 年<AppIcon name="chevronRight" />
         </RouterLink>
         <button
           type="button" class="secondary-button" :aria-label="'解除关联：' + record.title"
@@ -52,7 +53,9 @@ function updateLink(id: number, goalId: number | null) {
           <button class="secondary-button" type="submit" :disabled="saving || selectedMomentId === null">保存时刻关联</button>
         </div>
       </form>
-      <RouterLink class="text-link" :to="{ name: 'moments', query: { goal: goal.id } }">记录为重要时刻</RouterLink>
+      <RouterLink class="link-action" :to="{ name: 'moments', query: { goal: goal.id } }">
+        记录为重要时刻<AppIcon name="chevronRight" />
+      </RouterLink>
     </template>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
   </section>

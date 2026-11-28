@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import type { Action, PracticeResult } from '../api'
+import AddButton from '../components/AddButton.vue'
+import AppIcon from '../components/AppIcon.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import PracticeResultFields from '../components/PracticeResultFields.vue'
@@ -286,9 +288,9 @@ onMounted(loadPractice)
     <h1>刻意练习</h1>
     <RouterLink
       v-if="linkedMonth && !linkedAction"
-      class="text-link"
+      class="link-action"
       :to="monthGoalLink(linkedMonth.id, planning?.year)"
-    >返回月目标「{{ linkedMonth.title }}」</RouterLink>
+    ><AppIcon name="arrowLeft" />返回月目标「{{ linkedMonth.title }}」</RouterLink>
   </header>
 
   <p v-if="loading" class="loading" role="status">正在读取练习…</p>
@@ -301,7 +303,7 @@ onMounted(loadPractice)
     <section class="panel practice-panel" aria-label="技能">
       <div class="practice-heading">
         <h2>技能</h2>
-        <button type="button" class="secondary-button" :disabled="busy" @click="startSkillEditor('add')">新增技能</button>
+        <AddButton label="新增技能" :disabled="busy" @click="startSkillEditor('add')" />
       </div>
       <div v-if="selectedSkill" class="selected-skill">
         <label>
@@ -350,8 +352,12 @@ onMounted(loadPractice)
             <p class="practice-muted">{{ recorded.length }} 次练习 · 累计 {{ totalMinutes }} 分钟</p>
           </div>
           <div class="practice-buttons">
-            <button type="button" class="secondary-button" :disabled="busy" @click="openEditor('schedule')">安排练习</button>
-            <button type="button" class="primary-button" :disabled="busy" @click="openEditor('record')">记录练习</button>
+            <button type="button" class="secondary-button" :disabled="busy" @click="openEditor('schedule')">
+              <AppIcon name="calendar" />安排练习
+            </button>
+            <button type="button" class="primary-button" :disabled="busy" @click="openEditor('record')">
+              <AppIcon name="plus" />记录练习
+            </button>
           </div>
         </div>
         <TaskProgress
@@ -466,9 +472,9 @@ onMounted(loadPractice)
               </dl>
               <RouterLink
                 v-if="action.monthGoalId"
-                class="text-link"
+                class="link-action"
                 :to="monthGoalLink(action.monthGoalId, action.annualYear, action.scheduled === false ? undefined : action.id)"
-              >查看月目标</RouterLink>
+              >查看月目标<AppIcon name="chevronRight" /></RouterLink>
               <PracticeResultForm
                 v-if="resultActionId === action.id"
                 :date="data.today"
@@ -492,7 +498,6 @@ onMounted(loadPractice)
 }
 
 .practice-panel {
-  margin-bottom: var(--space-4);
   padding: var(--panel-padding);
 }
 
@@ -501,7 +506,7 @@ onMounted(loadPractice)
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px var(--space-4);
+  gap: var(--space-3) var(--space-4);
 }
 
 .practice-heading > div:first-child {
@@ -510,6 +515,7 @@ onMounted(loadPractice)
 
 h2 {
   font-size: var(--heading-size);
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -520,9 +526,9 @@ h3 {
 }
 
 .practice-muted, .practice-notice {
-  margin-top: 6px;
+  margin-top: var(--space-1);
   color: var(--muted);
-  font-size: var(--text-small);
+  font-size: var(--text-caption);
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
 }
@@ -534,14 +540,14 @@ h3 {
 
 .selected-skill, .skill-form {
   display: flex;
-  align-items: end;
+  align-items: flex-end;
   flex-wrap: wrap;
-  gap: 9px;
-  margin-top: var(--space-3);
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 
 .selected-skill > label, .skill-form > label {
-  flex: 1 0 200px;
+  flex: 0 1 280px;
 }
 
 .skill-form > .error-message {
@@ -551,15 +557,15 @@ h3 {
 .practice-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .practice-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-width: 0;
-  gap: var(--space-3);
-  margin: 14px 0 0;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
   padding: 0;
   border: 0;
 }
@@ -572,22 +578,23 @@ label {
   display: grid;
   align-content: start;
   min-width: 0;
-  gap: 6px;
-  color: var(--green);
-  font-size: var(--text-small);
-  font-weight: 650;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 input, select, textarea {
   min-width: 0;
   min-height: 40px;
   width: 100%;
-  padding: 8px 11px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
   background: var(--field-surface);
   color: var(--ink);
   font: inherit;
+  font-size: var(--text-small);
   font-weight: 400;
 }
 
@@ -598,15 +605,16 @@ textarea {
 .last-feedback, .record-details {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: 6px var(--space-3);
-  margin: var(--space-3) 0 0;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0 0;
   font-size: var(--text-small);
   line-height: 1.5;
 }
 
 dt {
-  color: var(--muted);
-  font-weight: 650;
+  color: var(--faint);
+  font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 dd {
@@ -617,22 +625,26 @@ dd {
 
 .practice-list {
   display: grid;
-  gap: 8px;
-  margin-top: 10px;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
   padding: 0;
   list-style: none;
 }
 
 .practice-record {
   min-width: 0;
-  padding: 14px var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  scroll-margin-block: 18px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--line);
+  scroll-margin-block: var(--space-5);
+}
+
+.practice-record:last-child {
+  border-bottom: 0;
 }
 
 .highlighted {
-  border-color: var(--active-line);
+  border-radius: var(--radius-sm);
+  padding-inline: var(--space-3);
   background: var(--active);
 }
 

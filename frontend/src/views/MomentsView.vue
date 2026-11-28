@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AddButton from '../components/AddButton.vue'
+import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import { readMoments, saveMoment, useLibraryRecords } from '../library'
 import type { Moment } from '../library'
@@ -76,7 +78,7 @@ function submitMoment() {
     <section class="panel planning-panel" aria-labelledby="timeline-heading">
       <div class="planning-header">
         <h2 id="timeline-heading">成长时间线</h2>
-        <button class="primary-button" type="button" @click="openMoment()">记录重要时刻</button>
+        <AddButton label="记录重要时刻" @click="openMoment()" />
       </div>
       <form v-if="form" class="planning-form planning-subsection" @submit.prevent="submitMoment">
         <label class="planning-wide">时刻名称<input v-model="form.title" maxlength="200" required /></label>
@@ -129,8 +131,8 @@ function submitMoment() {
               <p v-if="record.significance" class="significance">{{ record.significance }}</p>
               <RouterLink
                 v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id"
-                class="text-link" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
-              >查看年度目标 · {{ goal.title }}</RouterLink>
+                class="link-action" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
+              >查看年度目标 · {{ goal.title }}<AppIcon name="chevronRight" /></RouterLink>
             </li>
           </ul>
         </section>
@@ -142,7 +144,7 @@ function submitMoment() {
 <style scoped>
 .year-select select {
   min-height: 38px;
-  padding: 6px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--field-surface);

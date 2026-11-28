@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
+import AppIcon from './AppIcon.vue'
 import { readCareer } from '../career'
 import type { Contact } from '../career'
 import { healthKinds, healthValue, readHealth } from '../health'
@@ -21,6 +22,7 @@ interface ModuleSummary {
   caption?: string
   headline?: string
   progress?: { label: string; completed: number; total: number }
+  metric?: { value: string; label: string }
   followUp?: { date: string; overdue: boolean }
 }
 
@@ -68,7 +70,10 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
   const lastMoment = moments.value?.moments[0]
 
   return {
-    dreams: { description: goals?.dreams.length ? `已记录 ${goals.dreams.length} 项理想` : '记录一项人生理想' },
+    dreams: goals ? {
+      metric: { value: String(goals.dreams.length), label: '项理想' },
+      description: goals.dreams.length ? goals.dreams[0].title : '记录一项人生理想',
+    } : { description: '记录一项人生理想' },
     'annual-plan': goals ? {
       caption: '本年目标',
       headline: totalGoals ? undefined : '还没有年度目标',
@@ -137,10 +142,6 @@ const cards = computed(() => summaryModules.flatMap((module) => {
   const { to = { name }, action = '打开板块', ...summary } = summaries.value[name]
   return [{ ...module, ...summary, to, action, featured: featuredNames.has(name) }]
 }))
-const rows = computed(() => [
-  cards.value.filter((card) => card.featured),
-  cards.value.filter((card) => !card.featured),
-].filter((row) => row.length))
 const available = computed(() => !loading.value && (cards.value.length > 0 || Boolean(error.value)))
 watch(available, (value) => emit('availability', value), { immediate: true })
 
@@ -188,13 +189,22 @@ onMounted(loadSummaries)
     <h2>板块入口</h2>
     <p v-if="loading" class="loading" role="status">正在读取板块摘要…</p>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-    <div v-for="row in loading ? [] : rows" :key="row[0]?.name" class="summary-grid" :class="{ featured: row[0]?.featured }">
-      <RouterLink v-for="card in row" :key="card.name" :to="card.to" class="panel summary-card" :data-module="card.name">
-        <h3>{{ card.label }}</h3>
+    <div v-if="!loading" class="bento-grid">
+      <RouterLink
+        v-for="card in cards" :key="card.name" :to="card.to" class="summary-card"
+        :class="[`span-${card.name}`, { 'is-featured': card.featured }]" :data-module="card.name"
+      >
+        <div class="summary-head">
+          <AppIcon :name="card.icon" class="summary-icon" />
+          <h3>{{ card.label }}</h3>
+        </div>
         <div class="summary-body">
           <div class="summary-copy">
             <p v-if="card.caption" class="summary-caption">{{ card.caption }}</p>
-            <p v-if="card.name === 'annual-plan' && card.progress" class="summary-metric">
+            <p v-if="card.metric" class="summary-metric">
+              <strong>{{ card.metric.value }}<span>{{ card.metric.label }}</span></strong>
+            </p>
+            <p v-else-if="card.name === 'annual-plan' && card.progress" class="summary-metric">
               <strong>{{ card.progress.completed }}<span> / {{ card.progress.total }}</span></strong>
               <span>项目标已完成</span>
             </p>
@@ -211,7 +221,7 @@ onMounted(loadSummaries)
           v-if="card.progress" class="summary-progress"
           :aria-label="card.progress.label" :value="card.progress.completed" :max="card.progress.total"
         />
-        <span class="summary-action">{{ card.action }} <span aria-hidden="true">→</span></span>
+        <span class="summary-action">{{ card.action }} <AppIcon name="chevronRight" /></span>
       </RouterLink>
     </div>
   </section>
@@ -219,78 +229,100 @@ onMounted(loadSummaries)
 
 <style scoped>
 .home-summaries {
-  margin-top: var(--space-5);
-  scroll-margin-top: 84px;
+  container-type: inline-size;
+  margin-top: var(--space-8);
+  scroll-margin-top: 80px;
 }
 
 .home-summaries h2 {
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-4);
   font-size: var(--heading-size);
-  line-height: 1.35;
+  font-weight: 600;
+  line-height: 1.3;
 }
 
 .home-summaries > .error-message {
   margin-bottom: var(--space-3);
 }
 
-.summary-grid {
+.bento-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
-  gap: var(--space-3);
-}
-
-.summary-grid + .summary-grid {
-  margin-top: var(--space-3);
-}
-
-.summary-grid.featured {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-4);
 }
 
 .summary-card {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
-  gap: 9px;
-  padding: var(--space-4);
-  border-radius: var(--radius-card);
-  background-color: var(--surface-subtle);
-  background-image: linear-gradient(145deg, rgb(255 255 255 / 65%), transparent 78%);
-  box-shadow: var(--glass-highlight), var(--shadow-glass);
+  display: flex;
+  flex-direction: column;
+  grid-column: span 3;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 168px;
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background-color: var(--surface);
   color: var(--ink);
   text-decoration: none;
+  transition: border-color var(--duration-fast) var(--ease);
 }
 
-.featured .summary-card {
-  grid-template-rows: auto 1fr auto auto;
-  padding: clamp(15px, 2vw, 21px);
+.summary-card.span-annual-plan {
+  grid-column: span 6;
+  min-height: 220px;
+  padding: var(--space-6);
+}
+
+.summary-card.span-career,
+.summary-card.span-learning {
+  grid-column: span 3;
+}
+
+.summary-card.span-hobbies,
+.summary-card.span-moments {
+  grid-column: span 6;
 }
 
 .summary-card:hover,
 .summary-card:focus-visible {
   border-color: var(--line-strong);
-}
-
-.summary-card:hover {
   background-color: var(--surface-hover);
 }
 
-.summary-card h3 {
+.summary-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.summary-icon {
+  color: var(--faint);
+}
+
+.summary-head h3 {
   margin: 0;
-  font-size: var(--subheading-size);
+  overflow: hidden;
+  font-size: var(--text-small);
+  font-weight: 500;
   line-height: 1.4;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .summary-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  gap: 8px;
+  gap: var(--space-2);
+  flex: 1;
 }
 
 .summary-copy {
   display: grid;
-  gap: 4px;
+  align-content: start;
+  gap: var(--space-1);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -302,13 +334,18 @@ onMounted(loadSummaries)
   line-height: 1.45;
 }
 
+.summary-caption {
+  color: var(--faint);
+}
+
 .summary-headline {
   display: -webkit-box;
+  overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  overflow: hidden;
   font-size: var(--subheading-size);
-  font-weight: 650;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   line-height: 1.35;
 }
 
@@ -316,32 +353,38 @@ onMounted(loadSummaries)
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 7px;
+  column-gap: var(--space-2);
   color: var(--muted);
   font-size: var(--text-caption);
 }
 
 .summary-metric strong {
   color: var(--ink);
-  font-size: 27px;
+  font-size: 28px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  line-height: 1.2;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
 }
 
 .summary-metric strong span {
-  color: var(--muted);
-  font-size: 17px;
+  margin-left: var(--space-1);
+  color: var(--faint);
+  font-size: var(--subheading-size);
   font-weight: 500;
+}
+
+.span-annual-plan .summary-metric strong {
+  font-size: 40px;
 }
 
 .summary-progress {
   width: 100%;
-  height: 5px;
-  align-self: end;
+  height: 4px;
   overflow: hidden;
   border: 0;
   border-radius: 999px;
-  accent-color: var(--green);
+  accent-color: var(--accent);
   background: var(--line);
 }
 
@@ -351,29 +394,30 @@ onMounted(loadSummaries)
 
 .summary-progress::-webkit-progress-value {
   border-radius: 999px;
-  background: var(--green);
+  background: var(--accent);
 }
 
 .summary-progress::-moz-progress-bar {
   border-radius: 999px;
-  background: var(--green);
+  background: var(--accent);
 }
 
 .follow-up-date {
   display: grid;
   justify-items: center;
   gap: 2px;
-  min-width: 48px;
-  padding: 6px;
-  border-radius: var(--radius-control);
-  color: var(--green);
-  background: var(--active);
-  font-size: var(--text-caption);
+  min-width: 44px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  color: var(--ink);
+  background: var(--surface-hover);
+  font-size: 12px;
   line-height: 1.2;
 }
 
 .follow-up-date strong {
-  font-size: 20px;
+  font-size: 18px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -383,24 +427,77 @@ onMounted(loadSummaries)
 }
 
 .summary-action {
-  grid-row: -2 / -1;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  color: var(--green);
-  font-size: var(--text-small);
-  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: calc(var(--space-2) * -1);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.summary-action .app-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--faint);
+  transition: transform var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.summary-card:hover .summary-action,
+.summary-card:focus-visible .summary-action {
+  color: var(--ink);
+}
+
+.summary-card:hover .summary-action .app-icon,
+.summary-card:focus-visible .summary-action .app-icon {
+  color: var(--ink);
+  transform: translateX(2px);
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .summary-card {
-    background-color: rgb(246 252 248 / 58%);
+    background-color: rgb(252 252 250 / 74%);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
   }
 
   .summary-card:hover {
-    background-color: rgb(234 246 238 / 86%);
+    background-color: rgb(255 255 255 / 88%);
+  }
+}
+
+@container (max-width: 900px) {
+  .bento-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .summary-card,
+  .summary-card.span-annual-plan,
+  .summary-card.span-career,
+  .summary-card.span-learning,
+  .summary-card.span-hobbies,
+  .summary-card.span-moments {
+    grid-column: span 3;
+  }
+
+  .summary-card.span-moments {
+    grid-column: span 6;
+  }
+}
+
+@container (max-width: 560px) {
+  .bento-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .summary-card,
+  .summary-card.span-annual-plan,
+  .summary-card.span-career,
+  .summary-card.span-learning,
+  .summary-card.span-hobbies,
+  .summary-card.span-moments {
+    grid-column: 1;
+    min-height: 0;
   }
 }
 </style>

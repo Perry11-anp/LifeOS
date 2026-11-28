@@ -48,7 +48,7 @@ async function submit() {
 
 <style scoped>
 .result-form {
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 fieldset {
@@ -61,10 +61,10 @@ fieldset {
 .result-buttons {
   display: flex;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 16px;
 }
 
 .error-message {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 </style>

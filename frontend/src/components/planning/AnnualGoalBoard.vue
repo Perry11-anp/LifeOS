@@ -55,36 +55,46 @@ defineProps<{ cards: AnnualPlanCard[] }>()
 .annual-board {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-4);
+  gap: var(--space-6);
+  margin-top: var(--space-5);
 }
 
 .annual-card {
   display: grid;
   align-content: start;
-  gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  background: var(--surface-subtle);
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
   overflow-wrap: anywhere;
 }
 
 .annual-card h3 {
   margin: 0;
+  font-size: var(--text-small);
 }
 
 .annual-card li {
-  margin-top: 6px;
+  margin-top: var(--space-1);
 }
 
 .board-month-progress {
-  margin-block: 4px 8px;
+  margin-block: var(--space-1) var(--space-2);
 }
 
 .annual-progress progress {
   display: block;
   width: 100%;
+  height: 6px;
   accent-color: var(--green);
+}
+
+.annual-card a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.annual-card a:hover {
+  color: var(--accent);
 }
 </style>

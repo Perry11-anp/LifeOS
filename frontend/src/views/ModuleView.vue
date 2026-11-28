@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { RouterLink, useRoute } from 'vue-router'
+import AppIcon from '../components/AppIcon.vue'
 
 const route = useRoute()
 </script>
@@ -10,6 +11,6 @@ const route = useRoute()
   </header>
   <section class="panel module-status">
     <p>此页面将在后续阶段开放。</p>
-    <RouterLink class="text-link" :to="{ name: 'home' }">返回首页</RouterLink>
+    <RouterLink class="link-action" :to="{ name: 'home' }">返回首页<AppIcon name="chevronRight" /></RouterLink>
   </section>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
 import { request } from '../api'
 
 type CommonProps = { label: string; name?: string; details?: string; disabled?: boolean }
@@ -56,7 +57,16 @@ async function submit() {
 
 <template>
   <div class="record-delete">
-    <button class="danger-button" type="button" :disabled="disabled || pending" @click="ask">{{ label }}</button>
+    <button
+      class="icon-button"
+      type="button"
+      :disabled="disabled || pending"
+      :aria-label="label"
+      :data-tooltip="label"
+      @click="ask"
+    >
+      <AppIcon name="trash" />
+    </button>
     <Teleport to="body">
       <dialog
         v-if="open" ref="dialog" class="record-delete-dialog" role="alertdialog"
@@ -88,24 +98,23 @@ async function submit() {
   margin: auto;
   width: min(440px, calc(100% - 32px));
   max-height: calc(100dvh - 32px);
-  padding: var(--panel-padding);
+  padding: var(--space-6);
   overflow: auto;
-  border: 1px solid #e2eee6;
-  border-radius: var(--radius-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2xl);
   color: var(--ink);
-  background-color: var(--surface-subtle);
-  background-image: linear-gradient(145deg, rgb(255 255 255 / 80%), transparent 72%);
-  box-shadow: var(--glass-highlight), var(--shadow-float);
+  background-color: var(--surface);
+  box-shadow: var(--shadow-float);
   overflow-wrap: anywhere;
 }
 
 .record-delete-dialog::backdrop {
-  background: rgb(24 48 42 / 46%);
+  background: rgb(24 24 24 / 32%);
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .record-delete-dialog {
-    background-color: rgb(247 251 248 / 91%);
+    background-color: rgb(252 252 250 / 92%);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
   }
@@ -119,13 +128,14 @@ async function submit() {
 
 .record-delete-content > h2 {
   font-size: var(--heading-size);
+  font-weight: 600;
   line-height: 1.35;
 }
 
 .record-delete-description {
   color: var(--muted);
   font-size: var(--text-small);
-  line-height: 1.6;
+  line-height: 1.65;
 }
 
 .record-delete-content .planning-actions {

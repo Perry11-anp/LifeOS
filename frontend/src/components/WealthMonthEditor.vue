@@ -228,12 +228,12 @@ function itemDeleted(id: number) {
 .balance-form fieldset {
   min-width: 0;
   margin-inline: 0;
-  padding: 10px 0 0;
+  padding: 12px 0 0;
   border: 0;
 }
 
 .balance-form legend { padding: 0; color: var(--muted); font-size: var(--text-small); font-weight: 600; }
-.balance-entry .planning-actions { margin-top: 5px; }
-.project-form { border-top: 1px solid var(--line); padding-top: 15px; }
+.balance-entry .planning-actions { margin-top: 4px; }
+.project-form { border-top: 1px solid var(--line); padding-top: 16px; }
 .wealth-feedback { margin-top: var(--space-3); }
 </style>

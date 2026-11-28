@@ -144,10 +144,13 @@ class DashboardBrowserTest(unittest.TestCase):
         page.goto(self.origin)
         overview = page.get_by_role("region", name="事项概览")
         summaries = page.get_by_role("region", name="模块摘要")
-        cards = summaries.locator(".summary-grid.featured .summary-card")
-        expect(cards).to_have_count(3)
-        self.assertEqual(cards.first.bounding_box()["y"], cards.last.bounding_box()["y"])
-        self.assertEqual(
+        cards = summaries.locator(".summary-card")
+        expect(cards).to_have_count(9)
+        annual = summaries.locator('[data-module="annual-plan"]')
+        career = summaries.locator('[data-module="career"]')
+        self.assertEqual(annual.bounding_box()["y"], career.bounding_box()["y"])
+        self.assertGreater(annual.bounding_box()["width"], career.bounding_box()["width"] * 1.5)
+        self.assertLess(
             overview.locator(".overview-progress").bounding_box()["y"],
             overview.locator(".overview-next").bounding_box()["y"],
         )

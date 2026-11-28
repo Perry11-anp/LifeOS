@@ -211,17 +211,17 @@ watch(year, () => {
 .wealth-subheading { margin-top: var(--space-4); }
 .wealth-totals {
   display: flex;
-  gap: var(--space-3) 22px;
+  gap: var(--space-3) var(--space-6);
   flex-wrap: wrap;
-  margin: 10px 0;
+  margin: var(--space-3) 0;
 }
 
 .wealth-totals dt { color: var(--muted); font-size: var(--text-caption); }
-.wealth-totals dd { margin: 4px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.wealth-totals dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .wealth-totals dd.planning-meta { font-weight: 400; }
 .month-control select {
   min-height: 38px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--field-surface);
@@ -230,7 +230,7 @@ watch(year, () => {
 }
 
 .wealth-table-scroll {
-  margin-top: 14px;
+  margin-top: 16px;
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
@@ -238,12 +238,12 @@ watch(year, () => {
 }
 
 table { width: 100%; border-spacing: 0; font-variant-numeric: tabular-nums; font-size: var(--text-small); }
-th, td { min-width: 94px; padding: 9px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th, td { min-width: 94px; padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
 th:first-child { position: sticky; left: 0; min-width: 130px; max-width: 160px; background: var(--surface); text-align: left; white-space: normal; overflow-wrap: anywhere; }
 thead th, thead th:first-child, .wealth-group > *, .wealth-group > th:first-child { background: var(--surface-subtle); }
 thead a {
   display: inline-block;
-  padding: 3px 6px;
+  padding: 4px 8px;
   color: var(--green);
   text-underline-offset: 3px;
 }

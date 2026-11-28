@@ -10,6 +10,7 @@ def isolated_browser():
         "--disable-background-networking",
         "--no-proxy-server",
         "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+        "--explicitly-allowed-ports=3659,5060,5061,6000,6566,6665,6666,6667,6668,6669,6697,10080",
     ]
     with sync_playwright() as playwright:
         launch_errors = []
