@@ -12,9 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 public final class LauncherIconTest {
+    private static final String ANDROID_NS = "http://schemas.android.com/apk/res/android";
     private static final String RES = "src/main/res/";
 
     @Test
@@ -25,13 +25,13 @@ public final class LauncherIconTest {
         assertEquals("adaptive-icon", root.getTagName());
         assertEquals("@color/lifeos_launcher_background",
                 root.getElementsByTagName("background").item(0).getAttributes()
-                        .getNamedItem("drawable").getNodeValue());
+                        .getNamedItemNS(ANDROID_NS, "drawable").getNodeValue());
         assertEquals("@drawable/ic_lifeos_foreground",
                 root.getElementsByTagName("foreground").item(0).getAttributes()
-                        .getNamedItem("drawable").getNodeValue());
+                        .getNamedItemNS(ANDROID_NS, "drawable").getNodeValue());
         assertEquals("@drawable/ic_lifeos_monochrome",
                 root.getElementsByTagName("monochrome").item(0).getAttributes()
-                        .getNamedItem("drawable").getNodeValue());
+                        .getNamedItemNS(ANDROID_NS, "drawable").getNodeValue());
 
         assertEquals("#26282A", launcherBackgroundColor());
         assertArtwork(readXml(RES + "drawable/ic_lifeos_foreground.xml"), "#F7F4EB", "#83B5A6");
@@ -47,10 +47,10 @@ public final class LauncherIconTest {
     private static void assertArtwork(Document vector, String frameColor, String targetColor) {
         List<Element> paths = elements(vector.getElementsByTagName("path"));
         assertEquals(2, paths.size());
-        assertEquals(frameColor, paths.get(0).getAttribute("strokeColor"));
-        assertEquals("M32,72 L32,38 L62,38", paths.get(0).getAttribute("pathData"));
-        assertEquals(targetColor, paths.get(1).getAttribute("fillColor"));
-        assertEquals("M56,30 H72 V46 H56 Z", paths.get(1).getAttribute("pathData"));
+        assertEquals(frameColor, paths.get(0).getAttributeNS(ANDROID_NS, "strokeColor"));
+        assertEquals("M32,72 L32,38 L62,38", paths.get(0).getAttributeNS(ANDROID_NS, "pathData"));
+        assertEquals(targetColor, paths.get(1).getAttributeNS(ANDROID_NS, "fillColor"));
+        assertEquals("M56,30 H72 V46 H56 Z", paths.get(1).getAttributeNS(ANDROID_NS, "pathData"));
     }
 
     private static List<Element> elements(NodeList nodes) {
@@ -65,6 +65,8 @@ public final class LauncherIconTest {
     }
 
     private static Document readXml(String path) throws Exception {
-        return DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new File(path));
+        DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+        factory.setNamespaceAware(true);
+        return factory.newDocumentBuilder().parse(new File(path));
     }
 }
