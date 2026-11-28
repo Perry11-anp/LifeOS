@@ -12,7 +12,7 @@ GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供邮箱密码
 
 1. 在 Supabase 创建 Free 项目，按文件名顺序应用 [数据库迁移](supabase/migrations)。关闭公开注册并在 Authentication 的 Users 页面创建一个邮箱已验证的用户，记下用户 UUID。创建只供 LifeOS 使用的数据库登录角色，授予 `lifeos_private` 的 `USAGE` 和其两张表的 `SELECT`、`INSERT`、`UPDATE`、`DELETE`。云端函数通过 Supabase 的 Transaction pooler 连接这个角色。[连接 PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
 2. 在个人 Vercel Hobby 空间导入 GitHub 私有仓库，生产分支选 `main`。仓库的 [Vercel 配置](vercel.json) 构建 Vue 并启动 Python API。设置下表生产环境变量后部署。
-3. 在 GitHub 仓库设置 `LIFEOS_SITE_URL` 为实际生产 HTTPS 地址，并按 [Android 构建说明](mobile/android/README.md) 配置签名。运行 **Android APK** 工作流，下载并安装 Release APK。日常业务更新推送到 `main` 后交给 Vercel 部署，重新打开 App 即可加载新版。改动 Android 工程时需要重新安装签名一致的 APK。
+3. 在 GitHub 仓库设置 `LIFEOS_SITE_URL` 为实际生产 HTTPS 地址，并按 [Android 构建说明](mobile/android/README.md) 配置签名。运行 **Android APK** 工作流，下载并安装 Release APK。日常业务更新推送到 `main` 后交给 Vercel 部署。网页版和已安装的 App 都可在「数据与设置 → 应用更新」检查版本，发现更新后点击「更新并刷新」。改动 Android 工程时需要安装签名一致的新版 APK。
 4. 在 App 新增一条测试事项，刷新电脑端确认显示同一记录。在「数据与设置」下载 `.lifeos` 备份，并定期验证能打开预览。迁移旧资料时，从现有版本导出，随后在云端预览并确认恢复。
 
 | Vercel 生产环境变量 | 取值 |

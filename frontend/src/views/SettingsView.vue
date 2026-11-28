@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
+import AppUpdate from '../components/AppUpdate.vue'
 import {
   notifyDataReplaced, previewBackup, readSettings, resetAllData, resetConfirmation, restoreBackup, saveSettings, summaryModules,
 } from '../settings'
@@ -7,6 +8,7 @@ import type { SummaryModule } from '../settings'
 import { androidApp, cloudMode, lifeosFetch } from '../transport'
 
 const summaries = ref<SummaryModule[]>()
+const savedSummaries = ref<SummaryModule[]>([])
 const loading = ref(true)
 const saving = ref(false)
 const settingsError = ref('')
@@ -30,12 +32,28 @@ const resetButton = ref<HTMLButtonElement>()
 const resetInput = ref<HTMLInputElement>()
 const resetBusy = computed(() => loading.value || saving.value || !!operation.value)
 const canReset = computed(() => !resetBusy.value && resetText.value === resetConfirmation)
+const showUpdate = import.meta.env.PROD && (cloudMode || window.location.protocol === 'https:')
+const summariesChanged = computed(() => summaries.value && (
+  summaries.value.length !== savedSummaries.value.length
+  || summaries.value.some((module) => !savedSummaries.value.includes(module))
+))
+const refreshBlock = computed(() => {
+  if (resetBusy.value) return '请等待当前操作完成。'
+  if (resetOpen.value || selectedFile.value) return '请先完成或取消当前的数据操作。'
+  if (summariesChanged.value) return '请先保存首页摘要设置。'
+  return ''
+})
+
+function showSavedSettings(homeSummaries: SummaryModule[]) {
+  summaries.value = homeSummaries
+  savedSummaries.value = [...homeSummaries]
+}
 
 async function loadSettings() {
   loading.value = true
   settingsError.value = ''
   try {
-    summaries.value = (await readSettings()).homeSummaries
+    showSavedSettings((await readSettings()).homeSummaries)
   } catch (error) {
     settingsError.value = (error as Error).message
   } finally {
@@ -49,7 +67,7 @@ async function submitSettings() {
   settingsError.value = ''
   settingsNotice.value = ''
   try {
-    summaries.value = (await saveSettings(summaries.value)).homeSummaries
+    showSavedSettings((await saveSettings(summaries.value)).homeSummaries)
     settingsNotice.value = '已保存首页摘要设置。'
   } catch (error) {
     settingsError.value = (error as Error).message
@@ -168,7 +186,7 @@ async function confirmReset() {
   operation.value = 'reset'
   resetError.value = ''
   try {
-    summaries.value = (await resetAllData(resetText.value)).homeSummaries
+    showSavedSettings((await resetAllData(resetText.value)).homeSummaries)
     settingsError.value = ''
     settingsNotice.value = ''
     backupError.value = ''
@@ -190,6 +208,8 @@ onMounted(loadSettings)
 <template>
   <header class="page-header"><h1>数据与设置</h1></header>
   <div class="planning-view">
+    <AppUpdate v-if="showUpdate" :refresh-block="refreshBlock" />
+
     <section class="panel planning-panel" aria-label="首页摘要设置">
       <h2>首页摘要设置</h2>
       <p v-if="loading" role="status" class="loading">正在读取设置…</p>

@@ -4,7 +4,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import HomeSourceReturn from './components/HomeSourceReturn.vue'
 import MobileNavigation from './components/MobileNavigation.vue'
-import { navigation } from './router'
+import { navigation } from './navigation'
 import { restoreEventKey } from './settings'
 
 const route = useRoute()

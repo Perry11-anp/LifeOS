@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import { quickCreateActions } from '../quick-create'
-import { mobileTabs, moreNavigation, morePage } from '../router'
+import { mobileTabs, moreNavigation, morePage } from '../navigation'
 
 const route = useRoute()
 const nav = ref<HTMLElement | null>(null)

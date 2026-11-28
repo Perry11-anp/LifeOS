@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
-import { moreNavigation, morePage } from '../router'
+import { moreNavigation, morePage } from '../navigation'
 </script>
 
 <template>
