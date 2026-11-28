@@ -44,7 +44,11 @@ class AndroidReleaseProvider:
 
         assets = release.get("assets")
         asset = next(
-            (item for item in assets if isinstance(item, dict) and item.get("name") == APK_NAME),
+            (
+                item for item in assets
+                if isinstance(item, dict)
+                and (item.get("name") == APK_NAME or item.get("label") == APK_NAME)
+            ),
             None,
         ) if isinstance(assets, list) else None
         if not isinstance(asset, dict) or asset.get("state") != "uploaded":

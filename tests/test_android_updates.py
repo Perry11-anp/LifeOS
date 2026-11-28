@@ -69,6 +69,18 @@ class AndroidReleaseProviderTests(unittest.TestCase):
         self.assertEqual(request.get_header("Authorization"), f"Bearer {TOKEN}")
         self.assertEqual(request.full_url, f"https://api.github.com/repos/{REPOSITORY}/releases/latest")
 
+    def test_accepts_canonical_release_label_when_asset_filename_differs(self):
+        self.provider._opener.open.return_value = FakeResponse(release_payload(assets=[{
+            "name": "app-release.apk",
+            "label": "LifeOS-Android.apk",
+            "state": "uploaded",
+            "size": 2048,
+            "digest": DIGEST,
+            "url": ASSET_URL,
+        }]))
+
+        self.assertEqual(self.provider.latest()["versionCode"], 42)
+
     def test_returns_only_allowlisted_temporary_asset_url(self):
         headers = Message()
         headers["Location"] = SIGNED_URL
@@ -109,6 +121,8 @@ class AndroidReleaseProviderTests(unittest.TestCase):
     def test_rejects_malformed_assets_and_untrusted_asset_api_urls(self):
         invalid_assets = [
             {"size": 2048, "digest": DIGEST, "url": ASSET_URL},
+            {"name": "app-release.apk", "label": "unrelated.apk", "state": "uploaded",
+             "size": 2048, "digest": DIGEST, "url": ASSET_URL},
             {"name": "LifeOS-Android.apk", "state": "uploaded", "size": 0,
              "digest": DIGEST, "url": ASSET_URL},
             {"name": "LifeOS-Android.apk", "state": "uploaded", "size": 2048,
