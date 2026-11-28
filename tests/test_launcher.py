@@ -13,7 +13,7 @@ import launcher
 
 
 @contextmanager
-def serve_health(payload):
+def serve_health(payload, *, homepage_status=200, homepage_content_type="text/html; charset=utf-8"):
     class HealthHandler(BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path != "/api/health":
@@ -24,6 +24,14 @@ def serve_health(payload):
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+
+        def do_HEAD(self):
+            if self.path != "/":
+                self.send_error(404)
+                return
+            self.send_response(homepage_status)
+            self.send_header("Content-Type", homepage_content_type)
+            self.end_headers()
 
         def log_message(self, format, *args):
             pass
@@ -97,6 +105,20 @@ class LauncherTests(unittest.TestCase):
                     launcher.launch(port, data_dir)
 
         open_browser.assert_called_once_with(f"http://127.0.0.1:{port}/", new=2)
+
+    def test_matching_instance_with_unavailable_homepage_does_not_open_browser(self):
+        with TemporaryDirectory() as temp:
+            data_dir = Path(temp).resolve()
+            health = {"app": "LifeOS", "dataDirectory": str(data_dir)}
+            for status in (404, 200):
+                with (
+                    self.subTest(status=status),
+                    serve_health(health, homepage_status=status, homepage_content_type="application/json") as port,
+                    patch.object(launcher.webbrowser, "open") as browser,
+                ):
+                    with self.assertRaisesRegex(launcher.LauncherError, "已运行的 LifeOS 无法加载首页"):
+                        launcher.launch(port, data_dir)
+                    browser.assert_not_called()
 
     def test_foreign_service_and_other_profile_fail_without_opening_browser(self):
         with TemporaryDirectory() as temp:

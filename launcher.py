@@ -74,6 +74,18 @@ def _is_port_conflict(error: OSError) -> bool:
     )
 
 
+def _homepage_is_ready(port: int) -> bool:
+    connection = http.client.HTTPConnection(HOST, port, timeout=0.25)
+    try:
+        connection.request("HEAD", "/")
+        with connection.getresponse() as response:
+            return response.status == 200 and response.headers.get_content_type() == "text/html"
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
 def _open_homepage(port: int) -> None:
     if not webbrowser.open(f"http://{HOST}:{port}/", new=2):
         raise LauncherError("无法打开默认浏览器。请检查 Windows 的默认浏览器设置。")
@@ -90,6 +102,10 @@ def launch(port: int, data_dir: Path, *, no_browser: bool = False) -> None:
             raise LauncherError(
                 f"端口 {port} 无法使用，可能已被其他程序或另一数据目录的 LifeOS 占用。"
                 "关闭占用端口的程序后再启动。"
+            ) from error
+        if not _homepage_is_ready(port):
+            raise LauncherError(
+                "已运行的 LifeOS 无法加载首页。请在任务管理器中结束 LifeOS.exe，然后从桌面重新打开。"
             ) from error
         if not no_browser:
             _open_homepage(port)
