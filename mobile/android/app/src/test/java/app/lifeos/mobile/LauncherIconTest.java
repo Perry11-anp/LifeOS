@@ -35,7 +35,7 @@ public final class LauncherIconTest {
 
         assertEquals("#26282A", launcherBackgroundColor());
         assertArtwork(readXml(RES + "drawable/ic_lifeos_foreground.xml"), "#F7F4EB", "#83B5A6");
-        assertArtwork(readXml(RES + "mipmap/ic_lifeos.xml"), "#F7F4EB", "#83B5A6");
+        assertLegacyArtwork(readXml(RES + "mipmap/ic_lifeos.xml"), "#F7F4EB", "#83B5A6");
         assertArtwork(readXml(RES + "drawable/ic_lifeos_monochrome.xml"), "#FFFFFF", "#FFFFFF");
     }
 
@@ -47,10 +47,24 @@ public final class LauncherIconTest {
     private static void assertArtwork(Document vector, String frameColor, String targetColor) {
         List<Element> paths = elements(vector.getElementsByTagName("path"));
         assertEquals(2, paths.size());
-        assertEquals(frameColor, paths.get(0).getAttributeNS(ANDROID_NS, "strokeColor"));
-        assertEquals("M32,72 L32,38 L62,38", paths.get(0).getAttributeNS(ANDROID_NS, "pathData"));
-        assertEquals(targetColor, paths.get(1).getAttributeNS(ANDROID_NS, "fillColor"));
-        assertEquals("M56,30 H72 V46 H56 Z", paths.get(1).getAttributeNS(ANDROID_NS, "pathData"));
+        assertMarkPaths(paths, 0, frameColor, targetColor);
+    }
+
+    private static void assertLegacyArtwork(Document vector, String frameColor, String targetColor) {
+        List<Element> paths = elements(vector.getElementsByTagName("path"));
+        assertEquals(3, paths.size());
+        assertEquals("#26282A", paths.get(0).getAttributeNS(ANDROID_NS, "fillColor"));
+        assertMarkPaths(paths, 1, frameColor, targetColor);
+    }
+
+    private static void assertMarkPaths(
+            List<Element> paths, int offset, String frameColor, String targetColor) {
+        assertEquals(frameColor, paths.get(offset).getAttributeNS(ANDROID_NS, "strokeColor"));
+        assertEquals("M32,72 L32,38 L62,38",
+                paths.get(offset).getAttributeNS(ANDROID_NS, "pathData"));
+        assertEquals(targetColor, paths.get(offset + 1).getAttributeNS(ANDROID_NS, "fillColor"));
+        assertEquals("M56,30 H72 V46 H56 Z",
+                paths.get(offset + 1).getAttributeNS(ANDROID_NS, "pathData"));
     }
 
     private static List<Element> elements(NodeList nodes) {
