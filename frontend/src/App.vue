@@ -3,96 +3,103 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import AppIcon from './components/AppIcon.vue'
 import HomeSourceReturn from './components/HomeSourceReturn.vue'
+import MobileNavigation from './components/MobileNavigation.vue'
 import { navigation } from './router'
 import { restoreEventKey } from './settings'
 
 const route = useRoute()
-const narrowViewport = window.matchMedia('(max-width: 700px)')
-const isNarrow = ref(narrowViewport.matches)
-const desktopNavigationOpen = ref(true)
-const mobileNavigationOpen = ref(false)
-const navigationOpen = computed(() => isNarrow.value ? mobileNavigationOpen.value : desktopNavigationOpen.value)
-const showMobileDrawer = computed(() => isNarrow.value && mobileNavigationOpen.value)
+const desktopViewport = window.matchMedia('(min-width: 768px)')
+const wideViewport = window.matchMedia('(min-width: 1280px)')
+const sidebarPreferenceKey = 'lifeos:sidebar-expanded'
+const isMobile = ref(!desktopViewport.matches)
+const isWide = ref(wideViewport.matches)
+const desktopPreference = ref(readSidebarPreference())
+const desktopNavigationOpen = computed(() => desktopPreference.value ?? isWide.value)
 const navigationToggle = ref<HTMLButtonElement | null>(null)
-const sidebar = ref<HTMLElement | null>(null)
+const mobileNavigation = ref<InstanceType<typeof MobileNavigation> | null>(null)
 
-function closeMobileNavigation() {
-  if (!showMobileDrawer.value) return
-  mobileNavigationOpen.value = false
-  nextTick(() => navigationToggle.value?.focus({ preventScroll: true }))
+function readSidebarPreference(): boolean | null {
+  try {
+    const value = window.localStorage.getItem(sidebarPreferenceKey)
+    return value === 'true' ? true : value === 'false' ? false : null
+  } catch {
+    return null
+  }
 }
 
 function toggleNavigation() {
-  if (!isNarrow.value) {
-    desktopNavigationOpen.value = !desktopNavigationOpen.value
-  } else if (mobileNavigationOpen.value) {
-    closeMobileNavigation()
-  } else {
-    mobileNavigationOpen.value = true
+  desktopPreference.value = !desktopNavigationOpen.value
+  try {
+    window.localStorage.setItem(sidebarPreferenceKey, String(desktopPreference.value))
+  } catch {
+    // The toggle still works when storage is unavailable.
   }
 }
 
-function syncNavigationBreakpoint(event: MediaQueryListEvent) {
-  const focusWasInSidebar = sidebar.value?.contains(document.activeElement)
-  isNarrow.value = event.matches
-  mobileNavigationOpen.value = false
-  if (!navigationOpen.value && focusWasInSidebar) {
-    nextTick(() => navigationToggle.value?.focus({ preventScroll: true }))
-  }
+watch(isMobile, async (mobile) => {
+  const outgoing = mobile ? '.sidebar, .navigation-toggle' : '.mobile-navigation, .quick-create-sheet'
+  const focusWasInNavigation = document.activeElement?.closest(outgoing)
+  if (!focusWasInNavigation) return
+  await nextTick()
+  if (mobile) mobileNavigation.value?.focusCurrent()
+  else navigationToggle.value?.focus({ preventScroll: true })
+}, { flush: 'pre' })
+
+function syncBreakpoints() {
+  isMobile.value = !desktopViewport.matches
+  isWide.value = wideViewport.matches
 }
 
-function reloadAfterRestore(event: StorageEvent) {
+function handleStorage(event: StorageEvent) {
   if (event.key === restoreEventKey && event.newValue) window.location.reload()
+  if (event.key === sidebarPreferenceKey || event.key === null) {
+    desktopPreference.value = readSidebarPreference()
+  }
 }
-
-watch(() => route.fullPath, closeMobileNavigation)
 
 onMounted(() => {
-  window.addEventListener('storage', reloadAfterRestore)
-  narrowViewport.addEventListener('change', syncNavigationBreakpoint)
+  window.addEventListener('storage', handleStorage)
+  desktopViewport.addEventListener('change', syncBreakpoints)
+  wideViewport.addEventListener('change', syncBreakpoints)
 })
 onUnmounted(() => {
-  window.removeEventListener('storage', reloadAfterRestore)
-  narrowViewport.removeEventListener('change', syncNavigationBreakpoint)
+  window.removeEventListener('storage', handleStorage)
+  desktopViewport.removeEventListener('change', syncBreakpoints)
+  wideViewport.removeEventListener('change', syncBreakpoints)
 })
 </script>
 
 <template>
-  <div
-    class="app-shell"
-    :class="{ 'sidebar-collapsed': !navigationOpen, 'mobile-navigation-open': showMobileDrawer }"
-    @keydown.esc="closeMobileNavigation"
-  >
+  <div class="app-shell" :class="{ 'sidebar-collapsed': !isMobile && !desktopNavigationOpen }">
     <header class="app-header">
-      <RouterLink class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页" @click="closeMobileNavigation">
+      <RouterLink class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
         <span aria-hidden="true" class="brand-mark"></span>
         LifeOS
       </RouterLink>
       <HomeSourceReturn />
       <button
+        v-if="!isMobile"
         ref="navigationToggle"
         class="navigation-toggle"
         type="button"
         aria-controls="main-navigation"
-        :aria-expanded="navigationOpen"
-        :aria-label="isNarrow ? '主导航' : navigationOpen ? '收起侧栏' : '展开侧栏'"
-        :data-tooltip="isNarrow ? undefined : navigationOpen ? '收起侧栏' : '展开侧栏'"
+        :aria-expanded="desktopNavigationOpen"
+        :aria-label="desktopNavigationOpen ? '收起侧栏' : '展开侧栏'"
+        :data-tooltip="desktopNavigationOpen ? '收起侧栏' : '展开侧栏'"
         @click="toggleNavigation"
       >
-        <AppIcon :name="isNarrow ? 'menu' : 'sidebar'" />
-        <span class="sr-only">{{ isNarrow ? '主导航' : navigationOpen ? '收起侧栏' : '展开侧栏' }}</span>
+        <AppIcon name="sidebar" />
+        <span class="sr-only">{{ desktopNavigationOpen ? '收起侧栏' : '展开侧栏' }}</span>
       </button>
     </header>
-    <div v-if="showMobileDrawer" class="navigation-backdrop" aria-hidden="true" @click="closeMobileNavigation"></div>
-    <aside ref="sidebar" class="sidebar" :hidden="isNarrow && !mobileNavigationOpen">
+    <aside v-if="!isMobile" class="sidebar">
       <nav id="main-navigation" aria-label="主导航">
         <RouterLink
           v-for="page in navigation"
           :key="page.name"
           :to="{ name: page.name }"
           class="navigation-link"
-          :data-tooltip="navigationOpen ? undefined : page.label"
-          @click="closeMobileNavigation"
+          :data-tooltip="desktopNavigationOpen ? undefined : page.label"
         >
           <AppIcon :name="page.icon" />
           <span class="navigation-label">{{ page.label }}</span>
@@ -100,8 +107,10 @@ onUnmounted(() => {
       </nav>
       <slot name="account" />
     </aside>
-    <main class="workspace" :class="{ 'workspace-home': route.name === 'home' }" :inert="showMobileDrawer">
+    <main class="workspace" :class="{ 'workspace-home': route.name === 'home' }">
       <RouterView />
+      <slot v-if="isMobile && route.name === 'more'" name="account" />
     </main>
+    <MobileNavigation v-if="isMobile" ref="mobileNavigation" />
   </div>
 </template>

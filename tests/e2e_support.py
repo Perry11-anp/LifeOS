@@ -28,8 +28,8 @@ def isolated_browser():
         raise RuntimeError("Could not launch Chrome, Edge or Playwright Chromium:\n" + "\n".join(launch_errors))
 
 
-def local_page(browser, origin):
-    context = browser.new_context(locale="zh-CN", service_workers="block")
+def local_page(browser, origin, **context_options):
+    context = browser.new_context(locale="zh-CN", service_workers="block", **context_options)
     external_requests = []
 
     def route_local_only(route):

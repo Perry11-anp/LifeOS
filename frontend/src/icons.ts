@@ -16,8 +16,8 @@ import Home from 'reicon/icons/Home'
 import Image from 'reicon/icons/Image'
 import Link2 from 'reicon/icons/Link2'
 import LinkOff from 'reicon/icons/LinkOff'
-import Menu from 'reicon/icons/Menu'
 import MoonSleep from 'reicon/icons/MoonSleep'
+import MoreH from 'reicon/icons/MoreH'
 import Palette from 'reicon/icons/Palette'
 import Plus from 'reicon/icons/Plus'
 import Refresh from 'reicon/icons/Refresh'
@@ -54,8 +54,8 @@ export const icons = {
   image: Image,
   link: Link2,
   linkOff: LinkOff,
-  menu: Menu,
   moon: MoonSleep,
+  more: MoreH,
   palette: Palette,
   plus: Plus,
   refresh: Refresh,

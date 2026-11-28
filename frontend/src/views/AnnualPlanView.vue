@@ -16,6 +16,7 @@ import MonthGoalForm from '../components/planning/MonthGoalForm.vue'
 import MonthPracticeLinks from '../components/planning/MonthPracticeLinks.vue'
 import PlanActionForm from '../components/planning/PlanActionForm.vue'
 import { focusInitialDashboardRecord } from '../home-source'
+import { useQuickCreate } from '../quick-create'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +25,7 @@ const loading = ref(true)
 const loadError = ref('')
 const yearInput = ref<number>()
 const annualForm = ref<'new' | 'edit'>()
+const annualComposer = useTemplateRef<HTMLElement>('annual-composer')
 const monthForm = ref<'new' | 'edit'>()
 const actionForm = ref<number | 'new'>()
 let loadAttempt = 0
@@ -83,6 +85,9 @@ watch(requestedYear, (year) => {
 watch(() => route.query.new, (value) => {
   annualForm.value = value === 'goal' ? 'new' : undefined
 })
+useQuickCreate('annual-plan', () => Boolean(data.value && !loading.value), () => {
+  annualForm.value = 'new'
+}, annualComposer)
 watch(() => selectedGoal.value?.id, () => {
   monthForm.value = undefined
   actionForm.value = undefined
@@ -200,7 +205,9 @@ function actionDeleted(id: number) {
 
     <AnnualGoalBoard v-if="cards.length" :cards="cards" />
 
-    <section v-if="annualForm === 'new'" class="panel planning-panel" aria-label="新建年度目标">
+    <section
+      v-if="annualForm === 'new'" ref="annual-composer" class="panel planning-panel" aria-label="新建年度目标" tabindex="-1"
+    >
       <h2>新建年度目标</h2>
       <AnnualGoalForm :year="data.year" :dreams="data.dreams" :initial-dream-id="linkedDream?.id" @saved="annualSaved" @cancelled="cancelAnnualForm" />
     </section>

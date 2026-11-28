@@ -179,15 +179,17 @@ async function unlink() {
       @cancelled="closeEdit"
     />
     <div v-else class="action-controls">
-      <input
-        class="action-checkbox"
-        type="checkbox"
-        :checked="action.completed"
-        :aria-disabled="pending"
-        :disabled="action.kind === 'practice' && action.completed"
-        :aria-label="completionLabel"
-        @click.prevent="toggleCompletion"
-      />
+      <label class="action-completion">
+        <input
+          class="action-checkbox"
+          type="checkbox"
+          :checked="action.completed"
+          :aria-disabled="pending"
+          :disabled="action.kind === 'practice' && action.completed"
+          :aria-label="completionLabel"
+          @click.prevent="toggleCompletion"
+        />
+      </label>
       <div class="action-details">
         <p class="action-title" :class="{ completed: action.completed }">{{ action.title }}</p>
         <p class="action-source">
@@ -235,6 +237,23 @@ async function unlink() {
 <style scoped>
 .action-row {
   container-type: inline-size;
+}
+
+.action-completion {
+  display: grid;
+  place-items: center;
+}
+
+@media (width < 768px) {
+  .action-completion {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .action-checkbox {
+    width: var(--space-6);
+    height: var(--space-6);
+  }
 }
 
 @container (max-width: 520px) {

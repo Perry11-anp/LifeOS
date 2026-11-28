@@ -323,4 +323,10 @@ onMounted(loadSettings)
   color: var(--error);
   line-height: 1.6;
 }
+
+@media (width < 768px) {
+  .backup-picker input::file-selector-button {
+    min-height: var(--touch-target);
+  }
+}
 </style>

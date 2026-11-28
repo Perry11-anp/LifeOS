@@ -268,7 +268,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 navigate(page, "首页总览")
                 add_home_action(page, "重置后可以重新记录")
 
-    def test_navigation_at_desktop_and_narrow_widths(self):
+    def test_navigation_at_desktop_and_phone_widths(self):
         routes = {
             "首页总览": "/", "人生理想": "/dreams", "年度计划": "/annual-plan",
             "事业发展": "/career", "健康管理": "/health", "财富管理": "/wealth",
@@ -276,33 +276,47 @@ class WindowsReleaseTest(unittest.TestCase):
             "重要时刻": "/moments", "数据与设置": "/settings",
         }
         with TemporaryDirectory() as directory, release_page(Path(directory), available_port()) as (page, origin):
+            page.emulate_media(reduced_motion="reduce")
             toggle = page.locator('button[aria-controls="main-navigation"]')
             nav = page.get_by_role("navigation", name="主导航")
-            for width in (1280, 701, 700, 390):
+            tabs = page.get_by_role("navigation", name="底部导航")
+            for width, sidebar_width in ((1280, 216), (768, 64)):
                 with self.subTest(width=width):
-                    page.set_viewport_size({"width": width, "height": 560})
-                    narrow = width <= 700
-                    expect(toggle).to_be_visible()
-                    if not narrow:
-                        expect(nav).to_be_visible()
-                        toggle.click()
-                        expect(toggle).to_have_attribute("aria-expanded", "false")
-                        expect(nav).to_be_visible()
-                        page.wait_for_timeout(300)
-                        self.assertAlmostEqual(page.locator(".sidebar").bounding_box()["width"], 64, delta=0.5)
-                        toggle.click()
-                        page.wait_for_timeout(300)
+                    page.set_viewport_size({"width": width, "height": 844})
+                    expect(nav).to_be_visible()
+                    expect(tabs).to_be_hidden()
+                    expect(page.locator(".sidebar")).to_have_css("width", f"{sidebar_width}px")
                     for label, path in routes.items():
-                        if narrow:
-                            expect(nav).to_be_hidden()
-                            toggle.click()
-                            expect(toggle).to_have_attribute("aria-expanded", "true")
-                        else:
-                            expect(toggle).to_have_attribute("aria-expanded", "true")
                         nav.get_by_role("link", name=label, exact=True).click()
                         expect(page).to_have_url(f"{origin}/#{path}")
-                    if narrow:
-                        expect(nav).to_be_hidden()
+
+            toggle.click()
+            page.reload()
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+            expect(page.locator(".sidebar")).to_have_css("width", "216px")
+            primary_labels = {"首页总览": "首页", "年度计划": "计划", "健康管理": "健康"}
+            for width in (767, 390):
+                with self.subTest(width=width):
+                    page.set_viewport_size({"width": width, "height": 844})
+                    expect(nav).to_be_hidden()
+                    expect(toggle).to_be_hidden()
+                    expect(tabs).to_be_visible()
+                    for label, path in routes.items():
+                        if label in primary_labels:
+                            link = tabs.get_by_role("link", name=primary_labels[label], exact=True)
+                        else:
+                            tabs.get_by_role("link", name="更多", exact=True).click()
+                            links = page.get_by_role("navigation", name="更多功能")
+                            link = links.get_by_role("link", name=label, exact=True)
+                        link.click()
+                        expect(page).to_have_url(f"{origin}/#{path}")
+
+                    tabs.get_by_role("button", name="新建", exact=True).click()
+                    sheet = page.get_by_role("dialog", name="新建", exact=True)
+                    expect(sheet).to_be_visible()
+                    sheet.get_by_text("新增事项", exact=True).click()
+                    expect(sheet).to_be_hidden()
+                    expect(page.get_by_role("region", name="快捷操作")).to_be_focused()
 
     def test_complete_backup_restored_into_blank_profile(self):
         guide = RELEASE.with_name("USER_GUIDE.txt")

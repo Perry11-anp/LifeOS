@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
@@ -8,6 +8,7 @@ import HealthTrend from '../components/HealthTrend.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import { deleteOccurrence, healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
 import type { HealthRecord } from '../health'
+import { useQuickCreate } from '../quick-create'
 
 const route = useRoute()
 const router = useRouter()
@@ -17,6 +18,7 @@ const loadError = ref('')
 const error = ref('')
 const filter = ref<'all' | HealthRecord['kind']>('all')
 const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; date: string; name: string; value: number | string }>()
+const recordComposer = useTemplateRef<HTMLFormElement>('record-composer')
 const scheduleForm = ref<{ name: string; startsOn: string; intervalDays: number; endsOn: string }>()
 const endForm = ref<{ id: number; endsOn: string; startsOn: string }>()
 let sequence = 0
@@ -143,6 +145,7 @@ watch([data, () => route.query.record], ([loaded, query]) => {
     void router.replace({ name: 'health', query: { date: selectedDate.value } })
   }
 })
+useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.value), () => openRecord(), recordComposer)
 </script>
 
 <template>
@@ -236,7 +239,10 @@ watch([data, () => route.query.record], ([loaded, query]) => {
         <h2 id="records">健康记录</h2>
         <AddButton label="记录健康数据" @click="openRecord()" />
       </div>
-      <form v-if="recordForm" class="planning-form planning-subsection" aria-label="健康数据" @submit.prevent="submitRecord">
+      <form
+        v-if="recordForm" ref="record-composer" class="planning-form planning-subsection" aria-label="健康数据"
+        tabindex="-1" @submit.prevent="submitRecord"
+      >
         <label>记录类型
           <select v-model="recordForm.kind" :disabled="Boolean(recordForm.original)" @change="recordForm.value = ''">
             <option v-for="(kind, key) in healthKinds" :key="key" :value="key">{{ kind }}</option>
@@ -305,5 +311,12 @@ watch([data, () => route.query.record], ([loaded, query]) => {
   background: var(--field-surface);
   color: inherit;
   font: inherit;
+}
+
+@media (width < 768px) {
+  .health-filter select {
+    min-height: var(--touch-target);
+    font-size: var(--subheading-size);
+  }
 }
 </style>

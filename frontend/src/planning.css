@@ -292,6 +292,20 @@
   border-top: 0;
 }
 
+@media (width < 768px) {
+  .planning-menu a,
+  .planning-form .planning-check,
+  .planning-form :is(input:not([type="checkbox"]), textarea, select),
+  .planning-year input {
+    min-height: var(--touch-target);
+  }
+
+  .planning-form :is(input:not([type="checkbox"]), textarea, select),
+  .planning-year input {
+    font-size: var(--subheading-size);
+  }
+}
+
 @media (max-width: 540px) {
   .planning-form {
     grid-template-columns: minmax(0, 1fr);

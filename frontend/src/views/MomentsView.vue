@@ -1,17 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import { readMoments, saveMoment, useLibraryRecords } from '../library'
 import type { Moment } from '../library'
+import { useQuickCreate } from '../quick-create'
 
 const route = useRoute()
 const router = useRouter()
 const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readMoments)
 const selectedYear = ref<number | ''>('')
 const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId: number | null }>()
+const momentComposer = useTemplateRef<HTMLFormElement>('moment-composer')
 const originalGoalId = computed(() => data.value?.moments.find((record) => record.id === form.value?.id)?.goalId)
 const goalChoices = computed(() => data.value?.goals.filter((goal) => goal.completed || goal.id === originalGoalId.value) ?? [])
 const linkedMoment = computed(() => data.value?.moments.find((record) => String(record.id) === route.query.moment))
@@ -40,6 +42,7 @@ function openMoment(record?: Moment) {
 watch([data, () => route.query.goal], ([loaded, goal]) => {
   if (loaded && goal && !form.value) openMoment()
 })
+useQuickCreate('moments', () => Boolean(data.value && !loadingError.value && !saving.value), () => openMoment(), momentComposer)
 
 async function closeForm() {
   form.value = undefined
@@ -80,7 +83,11 @@ function submitMoment() {
         <h2 id="timeline-heading">成长时间线</h2>
         <AddButton label="记录重要时刻" @click="openMoment()" />
       </div>
-      <form v-if="form" class="planning-form planning-subsection" @submit.prevent="submitMoment">
+      <form
+        v-if="form" ref="moment-composer" class="planning-form planning-subsection"
+        :aria-label="form.id ? '更正重要时刻' : '记录重要时刻'"
+        tabindex="-1" @submit.prevent="submitMoment"
+      >
         <label class="planning-wide">时刻名称<input v-model="form.title" maxlength="200" required /></label>
         <label>发生年份<input v-model.number="form.year" type="number" min="1" max="9999" required /></label>
         <label>具体日期（可空）

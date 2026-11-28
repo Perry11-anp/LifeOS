@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { addAction, readTodayActions } from '../api'
 import type { Action, DailyActions } from '../api'
 import AppIcon from '../components/AppIcon.vue'
@@ -10,6 +10,7 @@ import HealthActivityRow from '../components/HealthActivityRow.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import type { HealthActivity } from '../health'
 import { clearDailyPlanOrigin, readDailyPlanOrigin, restoreDailyPlanOrigin } from '../home-source'
+import { useQuickCreate } from '../quick-create'
 import { monthNumber, wealthMonthLink } from '../wealth'
 
 const returnOrigin = readDailyPlanOrigin()
@@ -23,6 +24,7 @@ const loadError = ref('')
 const saving = ref(false)
 const saveError = ref('')
 const saveNotice = ref('')
+const actionComposer = useTemplateRef<HTMLElement>('action-composer')
 let lastVisibleDay = new Date().toDateString()
 let readSequence = 0
 let summariesSettled = false
@@ -106,8 +108,14 @@ function returnToToday() {
   restoreOrigin = false
   clearDailyPlanOrigin()
   selectedDate.value = undefined
-  void loadDay()
+  return loadDay()
 }
+
+useQuickCreate('home',
+  () => Boolean(day.value && !loading.value && !loadError.value),
+  () => selectedDate.value ? returnToToday() : undefined,
+  actionComposer,
+)
 
 async function submitAction() {
   const title = draft.value.trim()
@@ -274,7 +282,9 @@ onUnmounted(() => {
         </div>
       </section>
 
-      <section v-if="!selectedDate" class="panel home-shortcuts" aria-labelledby="home-shortcuts">
+      <section
+        v-if="!selectedDate" ref="action-composer" class="panel home-shortcuts" aria-labelledby="home-shortcuts" tabindex="-1"
+      >
         <form class="add-form" @submit.prevent="submitAction">
           <div class="section-heading">
             <h2 id="home-shortcuts">快捷操作</h2>
@@ -348,6 +358,12 @@ onUnmounted(() => {
 .home-date-controls .ghost-button {
   min-height: 36px;
   padding-inline: var(--space-2);
+}
+
+@media (width < 768px) {
+  .home-date-controls :is(input, .ghost-button) {
+    min-height: var(--touch-target);
+  }
 }
 
 .home-bento {
@@ -487,11 +503,6 @@ onUnmounted(() => {
 
   .home-dashboard :deep(.action-buttons button) {
     min-height: 44px;
-  }
-
-  .home-dashboard :deep(.action-checkbox) {
-    width: 24px;
-    height: 24px;
   }
 }
 

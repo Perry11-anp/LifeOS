@@ -76,6 +76,13 @@
   --sidebar-width: 216px;
   --sidebar-rail: 64px;
   --content-width: 1120px;
+  --touch-target: 44px;
+  --mobile-tab-text: 12px;
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-left: env(safe-area-inset-left, 0px);
+  --safe-area-right: env(safe-area-inset-right, 0px);
+  --mobile-bar-height: calc(64px + var(--safe-area-bottom));
 
   --shadow-panel: 0 1px 2px rgb(24 24 24 / 4%);
   --shadow-glass: 0 1px 2px rgb(24 24 24 / 4%);
@@ -83,6 +90,8 @@
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 70%);
   --frost: blur(24px) saturate(140%);
   --chrome-surface: #fbfbf9;
+  --glass-nav-surface: rgb(251 251 249 / 92%);
+  --modal-backdrop: rgb(24 24 24 / 32%);
   --chrome-highlight: none;
 
   --duration-fast: 120ms;
@@ -732,7 +741,7 @@ label {
   left: calc(100% + var(--space-3));
 }
 
-.sidebar-collapsed .cloud-account {
+.sidebar-collapsed .sidebar .cloud-account {
   display: none;
 }
 
@@ -868,9 +877,10 @@ label {
 
 /* ---------- Responsive ---------- */
 
-@media (max-width: 700px) {
+@media (width < 768px) {
   :root {
-    --app-header-height: 56px;
+    --app-header-height: calc(56px + var(--safe-area-top));
+    scroll-padding-bottom: calc(var(--mobile-bar-height) + var(--space-4));
   }
 
   .app-shell,
@@ -878,65 +888,27 @@ label {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :root:has(.mobile-navigation-open) {
+  :root:has(.quick-create-sheet[open]) {
     overflow: hidden;
   }
 
   .app-header {
-    gap: var(--space-2);
-    padding-inline: var(--space-3) var(--space-2);
+    justify-content: space-between;
+    padding-top: var(--safe-area-top);
+    padding-left: max(var(--space-4), var(--safe-area-left));
+    padding-right: max(var(--space-4), var(--safe-area-right));
   }
 
   .brand {
     margin-inline-start: 0;
-    font-size: 15px;
-  }
-
-  .navigation-toggle {
-    width: auto;
-    margin-inline-start: auto;
-    padding: 0 var(--space-2);
-    order: 2;
-  }
-
-  .navigation-backdrop {
-    position: fixed;
-    z-index: 7;
-    inset: var(--app-header-height) 0 0;
-    background: rgb(24 24 24 / 28%);
-    touch-action: none;
-  }
-
-  .sidebar,
-  .sidebar-collapsed .sidebar {
-    position: fixed;
-    z-index: 8;
-    inset-block-start: var(--app-header-height);
-    inset-inline-start: 0;
-    width: min(272px, 84%);
-    padding: var(--space-3);
-    overflow: auto;
-    box-shadow: 16px 0 48px rgb(0 0 0 / 12%);
-  }
-
-  .sidebar .navigation-link,
-  .sidebar-collapsed .navigation-link {
-    justify-content: flex-start;
-    padding: 0 var(--space-2);
-  }
-
-  .sidebar .navigation-label,
-  .sidebar-collapsed .navigation-label {
-    position: static;
-    width: auto;
-    height: auto;
-    overflow: hidden;
-    clip-path: none;
-    opacity: 1;
+    min-height: var(--touch-target);
   }
 
   .workspace, .workspace-home {
-    padding: var(--space-6) var(--space-4) var(--space-10);
+    padding-top: var(--space-6);
+    padding-bottom: calc(var(--mobile-bar-height) + var(--space-6));
+    padding-left: max(var(--space-4), var(--safe-area-left));
+    padding-right: max(var(--space-4), var(--safe-area-right));
   }
 
   .page-header {
@@ -955,6 +927,29 @@ label {
   .action-buttons {
     grid-column: 2;
     justify-content: flex-start;
+  }
+
+  :is(.primary-button, .secondary-button, .ghost-button, .danger-button, .icon-button, .add-button, .link-action, .text-link) {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .action-buttons :is(.secondary-button, .icon-button, .record-delete > .icon-button) {
+    min-height: var(--touch-target);
+  }
+
+  :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), input[type="file"], select, textarea) {
+    min-height: var(--touch-target);
+    font-size: var(--subheading-size);
+  }
+
+  input[type="file"]::file-selector-button {
+    min-height: var(--touch-target);
+  }
+
+  summary {
+    min-height: var(--touch-target);
+    align-content: center;
   }
 }
 
@@ -981,11 +976,5 @@ label {
     box-shadow: inset -1px 0 0 rgb(24 24 24 / 8%);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
-  }
-
-  @media (max-width: 700px) {
-    .sidebar {
-      background-color: rgb(251 251 249 / 96%);
-    }
   }
 }

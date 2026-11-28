@@ -254,4 +254,21 @@ thead a[aria-current="true"] {
   text-decoration-thickness: 2px;
 }
 tbody:last-child tr:last-child > * { border-bottom: 0; }
+
+@media (width < 768px) {
+  .month-control select,
+  thead a {
+    min-height: var(--touch-target);
+  }
+
+  .month-control select {
+    font-size: var(--subheading-size);
+  }
+
+  thead a {
+    min-width: var(--touch-target);
+    align-content: center;
+    text-align: center;
+  }
+}
 </style>
