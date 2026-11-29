@@ -18,8 +18,10 @@ from backend.api_validation import ApiError
 from backend.server import LifeOSHandler
 from .android_updates import AndroidReleaseError, AndroidReleaseProvider
 from .auth import CloudAuth
+from .github_releases import ReleaseError
 from .store import MAX_DATABASE_BYTES, SnapshotStore, SnapshotTooLarge
 from .transfers import CHUNK_BYTES, MAX_PARTS, TransferError, TransferStore, TransferTooLarge
+from .windows_updates import WindowsReleaseProvider
 
 
 LOGGER = logging.getLogger(__name__)
@@ -72,16 +74,16 @@ def configuration():
         raise ValueError("LIFEOS_ORIGIN must be the canonical HTTPS origin")
     secret = os.environ["LIFEOS_SESSION_SECRET"]
     dsn = os.environ["LIFEOS_DATABASE_URL"]
+    release_repository = os.environ.get("LIFEOS_ANDROID_GITHUB_REPOSITORY")
+    release_token = os.environ.get("LIFEOS_ANDROID_RELEASE_TOKEN")
     return SimpleNamespace(
         origin=origin,
         auth=CloudAuth(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"],
                        os.environ["LIFEOS_OWNER_ID"], secret),
-        android_release=(
-            AndroidReleaseProvider(os.environ["LIFEOS_ANDROID_GITHUB_REPOSITORY"],
-                                  os.environ["LIFEOS_ANDROID_RELEASE_TOKEN"])
-            if os.environ.get("LIFEOS_ANDROID_GITHUB_REPOSITORY")
-            and os.environ.get("LIFEOS_ANDROID_RELEASE_TOKEN") else None
-        ),
+        android_release=AndroidReleaseProvider(release_repository, release_token)
+        if release_repository and release_token else None,
+        windows_release=WindowsReleaseProvider(release_repository, release_token)
+        if release_repository and release_token else None,
         snapshots=SnapshotStore(dsn),
         transfers=TransferStore(dsn),
         backup_key=hmac.digest(secret.encode(), b"lifeos-backup-confirmation", "sha256"),
@@ -98,6 +100,19 @@ def dispatch(request: Request, path: str, body: bytes):
         config = configuration()
         if request.method not in READ_METHODS and request.headers.getlist("origin") != [config.origin]:
             return problem(403, "请从 LifeOS 应用保存数据。")
+        if path == "/api/windows/release":
+            if request.method != "GET":
+                return problem(405, "请求方法不受支持。")
+            provider = getattr(config, "windows_release", None)
+            if provider is None:
+                return problem(503, "Windows 应用更新尚未配置。")
+            try:
+                version = provider.latest_version()
+            except ReleaseError:
+                return problem(503, "暂时无法获取 Windows 更新，请稍后重试。")
+            return JSONResponse({"version": version}, headers={
+                **PRIVATE_HEADERS, "Cache-Control": "public, max-age=60, s-maxage=60",
+            })
         headers = dict(request.headers)
         if cookies := request.headers.getlist("cookie"):
             headers["cookie"] = "; ".join(cookies)

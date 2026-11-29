@@ -23,6 +23,7 @@ from .database import RecordValidationError, initialize_database
 from .library import IMAGE_TYPES, MAX_IMAGE_BYTES, read_attachment
 from .plan_api import delete_resource, not_found, read_resource, resource_path, write_resource
 from .settings import SUMMARY_MODULES, read_settings, save_settings
+from .windows_updates import WindowsUpdate
 
 
 LOOPBACK = "127.0.0.1"
@@ -35,12 +36,13 @@ class LifeOSServer(ThreadingHTTPServer):
 
     def __init__(
         self, host: str, port: int, data_dir: Path, static_dir: Path,
-        today: Callable[[], date], public_origin: str | None,
+        today: Callable[[], date], public_origin: str | None, windows_update: WindowsUpdate | None,
     ):
         self.data_dir = data_dir.resolve()
         self.static_dir = static_dir.resolve()
         self.today = today
         self.public_origin = public_origin
+        self.windows_update = windows_update
         self.backup_key = secrets.token_bytes(32)
         super().__init__((host, port), LifeOSHandler)
         try:
@@ -68,10 +70,11 @@ def create_server(
     static_dir: Path,
     today: Callable[[], date] = date.today,
     public_origin: str | None = None,
+    windows_update: WindowsUpdate | None = None,
 ) -> LifeOSServer:
     if host != LOOPBACK:
         raise ValueError("LifeOS 只能监听 127.0.0.1。")
-    return LifeOSServer(host, port, Path(data_dir), Path(static_dir), today, public_origin)
+    return LifeOSServer(host, port, Path(data_dir), Path(static_dir), today, public_origin, windows_update)
 
 
 class LifeOSHandler(BaseHTTPRequestHandler):
@@ -158,11 +161,20 @@ class LifeOSHandler(BaseHTTPRequestHandler):
         self.send_json(status, payload)
 
     def api_result(self, path: str, query: str) -> tuple[HTTPStatus, dict]:
+        windows_update = getattr(self.server, "windows_update", None)
+        if windows_update and path == "/api/windows/update" and self.command == "GET":
+            try:
+                return HTTPStatus.OK, windows_update.check()
+            except (OSError, ValueError, RecursionError) as error:
+                raise ApiError(HTTPStatus.SERVICE_UNAVAILABLE, "暂时无法检查 Windows 更新，请检查网络后重试。") from error
         if self.command == "DELETE":
             return HTTPStatus.OK, delete_resource(self.server.database_path, path)
         if self.command in ("GET", "HEAD"):
             if path == "/api/health":
-                return HTTPStatus.OK, {"app": "LifeOS", "dataDirectory": str(self.server.data_dir)}
+                health = {"app": "LifeOS", "dataDirectory": str(self.server.data_dir)}
+                if windows_update:
+                    health["windowsVersion"] = windows_update.version
+                return HTTPStatus.OK, health
             if path == "/api/settings":
                 return HTTPStatus.OK, read_settings(self.server.database_path)
             return HTTPStatus.OK, read_resource(self.server.database_path, self.server.today(), path, query)

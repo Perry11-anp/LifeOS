@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from playwright.sync_api import expect
 
-from windows_release import ROOT, add_home_action, available_port, release_page
+from windows_release import ROOT, add_home_action, available_port, navigate, release_page
 
 
 SETUP_NAME = "LifeOS-Windows-x64-Setup.exe"
@@ -67,7 +67,12 @@ class WindowsInstallerTest(unittest.TestCase):
                 with release_page(None, port, executable=app, env=env) as (page, origin):
                     health = page.request.get(f"{origin}/api/health").json()
                     self.assertEqual(Path(health["dataDirectory"]), database.parent)
+                    self.assertEqual(health["windowsVersion"], VERSION)
                     add_home_action(page, "安装后保存的事项")
+                    navigate(page, "数据与设置")
+                    update = page.get_by_role("region", name="应用更新", exact=True)
+                    expect(update.get_by_role("button", name="检查更新", exact=True)).to_be_enabled()
+                    expect(update.get_by_text(VERSION, exact=True)).to_be_visible()
 
                 guide.write_text("Old installed guide", encoding="utf-8")
                 run_setup(setup, root / "reinstall.log", install_argument)

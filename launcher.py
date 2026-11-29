@@ -14,6 +14,7 @@ from typing import Sequence
 import webbrowser
 
 from backend.server import create_server
+from backend.windows_updates import WindowsUpdate
 
 
 HOST = "127.0.0.1"
@@ -93,8 +94,10 @@ def _open_homepage(port: int) -> None:
 
 def launch(port: int, data_dir: Path, *, no_browser: bool = False) -> None:
     data_dir = data_dir.resolve()
+    update_config = FRONTEND_DIR / "windows-update.json"
+    windows_update = WindowsUpdate.from_file(update_config) if update_config.is_file() else None
     try:
-        server = create_server(HOST, port, data_dir=data_dir, static_dir=FRONTEND_DIR)
+        server = create_server(HOST, port, data_dir=data_dir, static_dir=FRONTEND_DIR, windows_update=windows_update)
     except OSError as error:
         if not _is_port_conflict(error):
             raise

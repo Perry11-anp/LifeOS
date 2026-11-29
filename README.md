@@ -6,6 +6,8 @@ LifeOS 是个人生活管理工具，支持 Windows 离线使用，也支持 And
 
 双击 `LifeOS-Windows-x64-Setup.exe`，按提示安装，再从开始菜单打开「LifeOS」。默认浏览器会打开 `http://127.0.0.1:8765/`，可离线使用。资料保存在当前 Windows 用户的 `%LOCALAPPDATA%\LifeOS\lifeos.sqlite3`，覆盖安装和卸载都会保留资料。直接使用免安装版时，保留整个 `LifeOS` 文件夹并双击 `LifeOS.exe`。两种启动方式使用同一份本地资料。更新、备份、恢复和重置步骤见 [Windows 使用说明](USER_GUIDE.txt)。
 
+在「数据与设置 → 应用更新」点「检查更新」。有新版时，点「下载 Windows 更新」，再从浏览器的下载列表打开安装包。首次从不带此入口的旧版升级，需要先运行一次新版安装包。下载私有发布时，浏览器需要登录有仓库访问权限的 GitHub 账号。
+
 ## Vercel 和 Supabase 云端部署
 
 GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供邮箱密码登录和持久数据库。个人使用可选 Vercel Hobby 和 Supabase Free。Android App 从手机桌面启动，和电脑端使用同一个项目及账户。[Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Supabase Free](https://supabase.com/pricing)
@@ -64,6 +66,8 @@ Railway 免费计划有 0.5 GB 持久卷和每月 1 美元用量额度，空闲�
 - [test.ps1](scripts/test.ps1) 运行类型检查、前端构建、Python 测试和浏览器测试。安装 Caddy 并加入 `PATH` 后，Python 测试也会验证真实的网页入口。
 - [build.ps1](scripts/build.ps1) 生成 `dist/LifeOS/LifeOS.exe`，复制使用说明，并在隔离资料目录和仅允许本地请求的浏览器中验证发布包。若默认成品正在运行，可用 `-Milestone M7` 等 `M1` 至 `M8` 的值输出到 `dist/<里程碑>/LifeOS/`。
 - 使用 x64 Python 和 [Inno Setup 6.3 或更新的 6.x 版本](https://jrsoftware.org/isdl.php)，运行 `.\scripts\build.ps1 -Installer` 生成 `dist/LifeOS-Windows-x64-Setup.exe`，同时验证安装、覆盖安装和卸载。可用 `-InnoCompiler <ISCC.exe 路径>` 指定编译器。
+- Windows 安装包默认查询本项目的生产站点。自建发布可用 `-WindowsVersion`、`-UpdateOrigin` 和 `-UpdateRepository` 指定 Windows 版本、HTTPS 来源和 GitHub 仓库。Windows 更新接口复用 Android 已配置的 GitHub 发布读取凭据，仅公开最新 Windows 版本号。
+- 在私有仓库运行 **Windows installer** 工作流并填写递增的三段式版本号。工作流会验证安装包，并将带版本号的文件添加到 `lifeos-windows-updates` Release。每个版本使用独立文件名，Android 的最新版继续使用原有渠道。
 
 构建前端后，从源码启动也可使用独立的资料目录和端口。
 

@@ -33,6 +33,7 @@ const resetInput = ref<HTMLInputElement>()
 const resetBusy = computed(() => loading.value || saving.value || !!operation.value)
 const canReset = computed(() => !resetBusy.value && resetText.value === resetConfirmation)
 const showUpdate = import.meta.env.PROD && (cloudMode || window.location.protocol === 'https:')
+const windowsVersion = ref<string>()
 const summariesChanged = computed(() => summaries.value && (
   summaries.value.length !== savedSummaries.value.length
   || summaries.value.some((module) => !savedSummaries.value.includes(module))
@@ -202,13 +203,26 @@ async function confirmReset() {
   }
 }
 
+async function loadWindowsVersion() {
+  if (!import.meta.env.PROD || showUpdate || window.location.hostname !== '127.0.0.1') return
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store', redirect: 'error' })
+    if (!response.ok) return
+    const health = await response.json()
+    if (typeof health.windowsVersion === 'string') windowsVersion.value = health.windowsVersion
+  } catch {
+    // The other settings can still be used if the update information is unavailable.
+  }
+}
+
 onMounted(loadSettings)
+onMounted(loadWindowsVersion)
 </script>
 
 <template>
   <header class="page-header"><h1>数据与设置</h1></header>
   <div class="planning-view">
-    <AppUpdate v-if="showUpdate" :refresh-block="refreshBlock" />
+    <AppUpdate v-if="showUpdate || windowsVersion" :refresh-block="refreshBlock" :windows-version="windowsVersion" />
 
     <section class="panel planning-panel" aria-label="首页摘要设置">
       <h2>首页摘要设置</h2>

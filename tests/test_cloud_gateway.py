@@ -31,6 +31,7 @@ class CloudGatewayTest(unittest.TestCase):
             origin=ORIGIN,
             auth=SimpleNamespace(owner=lambda headers: "owner" if headers.get("cookie") == "session=test" else None),
             android_release=None,
+            windows_release=None,
             snapshots=SimpleNamespace(workspace=self.workspace),
             transfers=SimpleNamespace(put_upload=self.put_part, take_upload=self.take_upload,
                                       stage_download=self.stage_download, get_download=self.get_download,
@@ -134,6 +135,14 @@ class CloudGatewayTest(unittest.TestCase):
                                          headers={"Origin": ORIGIN, "Content-Type": "application/octet-stream"})
         self.assertEqual(rejected.status_code, 400, rejected.text)
         self.assertIn("过大", rejected.json()["error"])
+
+    def test_windows_release_exposes_only_version_without_login(self):
+        with TestClient(app, base_url=ORIGIN) as unauthenticated:
+            self.assertEqual(unauthenticated.get("/api/windows/release").status_code, 503)
+            self.config.windows_release = Mock()
+            self.config.windows_release.latest_version.return_value = "1.2.3"
+            self.assertEqual(unauthenticated.get("/api/windows/release").json(), {"version": "1.2.3"})
+            self.assertEqual(unauthenticated.get("/api/health").status_code, 401)
 
     def test_android_release_endpoint_requires_login_and_returns_metadata(self):
         unauthenticated = TestClient(app, base_url=ORIGIN)

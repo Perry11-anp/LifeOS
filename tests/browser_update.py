@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from io import BytesIO
 import json
 import os
 from pathlib import Path
@@ -6,12 +7,14 @@ from shutil import which
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock
 from urllib.parse import urlsplit
 from uuid import UUID
 
 from playwright.sync_api import expect
 
 from backend.server import create_server
+from backend.windows_updates import WindowsUpdate
 from e2e_support import isolated_browser, local_page, serving
 
 
@@ -45,10 +48,11 @@ class BrowserUpdateTest(unittest.TestCase):
     def setUp(self):
         self.browser = self.enterContext(isolated_browser())
 
-    def open(self, *, static_dir=None, android=False, cloud=True):
+    def open(self, *, static_dir=None, android=False, cloud=True, windows_update=None):
         profile = Path(self.enterContext(TemporaryDirectory(prefix="lifeos-update-profile-")))
         server = create_server(
             "127.0.0.1", 0, data_dir=profile, static_dir=static_dir or self.first_build, today=lambda: TODAY,
+            windows_update=windows_update,
         )
         origin = self.enterContext(serving(server))
         options = {
@@ -183,11 +187,52 @@ class BrowserUpdateTest(unittest.TestCase):
                 menu.get_by_role("link", name="首页" if android else "首页总览", exact=True).click()
                 expect(saved).to_be_visible()
 
-    def test_offline_windows_has_no_hosted_update_control(self):
+    def test_plain_offline_build_has_no_update_control(self):
         page, _, _ = self.open(static_dir=self.offline_build, cloud=False)
         section = self.open_settings(page)
         expect(section).to_be_hidden()
         expect(page.get_by_role("button", name="检查更新", exact=True)).to_be_hidden()
+
+    def test_windows_installer_checks_on_demand_and_opens_the_private_download(self):
+        windows = WindowsUpdate("1.9.0", "https://lifeos.example.test", "owner/private")
+        windows._opener = Mock()
+        windows._opener.open.side_effect = [
+            OSError("offline"),
+            BytesIO(b'{"version":null}'),
+            BytesIO(b'{"version":"1.9.0"}'),
+            BytesIO(b'{"version":"1.10.0"}'),
+        ]
+        page, _, _ = self.open(static_dir=self.offline_build, cloud=False, windows_update=windows)
+        section = self.open_settings(page)
+        check = section.get_by_role("button", name="检查更新", exact=True)
+        download = section.get_by_role("button", name="下载 Windows 更新", exact=True)
+        expect(section.locator(".app-update-versions dd").first).to_have_text("1.9.0")
+        windows._opener.open.assert_not_called()
+
+        check.click()
+        expect(section.get_by_role("alert")).to_have_text(UNAVAILABLE)
+        expect(download).to_be_hidden()
+        check.click()
+        expect(section.get_by_role("status")).to_have_text("还没有发布可下载的 Windows 版本。")
+        check.click()
+        expect(section.get_by_role("status")).to_have_text(CURRENT)
+        check.click()
+        expect(section.get_by_text("1.10.0", exact=True)).to_be_visible()
+        expect(section.get_by_role("status")).to_have_text("发现 Windows 新版本。")
+        expect(section.get_by_role("button", name="更新并刷新", exact=True)).to_be_hidden()
+
+        summary = page.get_by_role("checkbox", name="人生理想", exact=True)
+        summary.set_checked(not summary.is_checked())
+        expect(download).to_be_disabled()
+        page.get_by_role("button", name="保存首页摘要设置", exact=True).click()
+        expect(download).to_be_enabled()
+        page.evaluate("window.open = (url) => { document.documentElement.dataset.download = url }")
+        download.click()
+        expect(page.locator("html")).to_have_attribute(
+            "data-download",
+            "https://github.com/owner/private/releases/download/lifeos-windows-updates/LifeOS-Windows-x64-1.10.0-Setup.exe",
+        )
+        expect(section.get_by_role("status")).to_contain_text("请在浏览器下载列表中打开安装包")
 
     def test_android_update_check_shows_apk_version_and_download_action(self):
         page, _, _ = self.open(android=True)

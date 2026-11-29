@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-import json
 import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import Request
+
+from .github_releases import GitHubReleases, ReleaseError
 
 
 APK_NAME = "LifeOS-Android.apk"
@@ -14,24 +15,13 @@ SHA256 = re.compile(r"sha256:[0-9a-f]{64}\Z")
 DOWNLOAD_HOSTS = {"release-assets.githubusercontent.com"}
 
 
-class AndroidReleaseError(Exception):
+class AndroidReleaseError(ReleaseError):
     pass
 
 
-class NoRedirects(HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        return None
-
-
-class AndroidReleaseProvider:
-    def __init__(self, repository: str, token: str):
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
-            raise ValueError("LIFEOS_ANDROID_GITHUB_REPOSITORY 必须是 owner/repository。")
-        if not token.strip():
-            raise ValueError("LIFEOS_ANDROID_RELEASE_TOKEN 不能为空。")
-        self._repository = repository
-        self._token = token
-        self._opener = build_opener(NoRedirects())
+class AndroidReleaseProvider(GitHubReleases):
+    error_type = AndroidReleaseError
+    user_agent = "LifeOS-Android-Updater"
 
     def latest(self, *, include_download_url: bool = False) -> dict:
         release = self._request_json(
@@ -72,31 +62,6 @@ class AndroidReleaseProvider:
         if include_download_url:
             result["downloadUrl"] = self._download_url(asset_url)
         return result
-
-    def _headers(self, accept: str) -> dict[str, str]:
-        return {
-            "Accept": accept,
-            "Authorization": f"Bearer {self._token}",
-            "User-Agent": "LifeOS-Android-Updater",
-            "X-GitHub-Api-Version": "2022-11-28",
-        }
-
-    def _request_json(self, url: str) -> dict:
-        request = Request(url, headers=self._headers("application/vnd.github+json"))
-        try:
-            with self._opener.open(request, timeout=10) as response:
-                body = response.read(1024 * 1024 + 1)
-        except (OSError, HTTPError, URLError) as error:
-            raise AndroidReleaseError("无法读取 Android 更新信息。") from error
-        if len(body) > 1024 * 1024:
-            raise AndroidReleaseError("Android 更新信息过大。")
-        try:
-            payload = json.loads(body)
-        except (ValueError, RecursionError):
-            raise AndroidReleaseError("Android 更新信息格式无效。") from None
-        if not isinstance(payload, dict):
-            raise AndroidReleaseError("Android 更新信息格式无效。")
-        return payload
 
     def _download_url(self, asset_url: str) -> str:
         request = Request(asset_url, headers=self._headers("application/octet-stream"))

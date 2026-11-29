@@ -2,7 +2,10 @@ param(
     [ValidatePattern('^M[1-8]$')]
     [string]$Milestone,
     [switch]$Installer,
-    [string]$InnoCompiler
+    [string]$InnoCompiler,
+    [string]$WindowsVersion,
+    [string]$UpdateOrigin = 'https://lifeos-fawn-eta.vercel.app',
+    [string]$UpdateRepository = 'Perry11-anp/LifeOS'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -42,6 +45,20 @@ try {
     npm.cmd --prefix frontend run build
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+    if ($Installer) {
+        if (-not $WindowsVersion) {
+            $WindowsVersion = (Get-Content -LiteralPath 'frontend/package.json' -Raw | ConvertFrom-Json).version
+        }
+        & $venvPython -c 'from backend.windows_updates import WindowsUpdate; import sys; WindowsUpdate(*sys.argv[1:])' `
+            $WindowsVersion $UpdateOrigin $UpdateRepository
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        @{
+            version = $WindowsVersion
+            origin = $UpdateOrigin
+            repository = $UpdateRepository
+        } | ConvertTo-Json -Compress | Set-Content -LiteralPath 'frontend/dist/windows-update.json' -Encoding utf8
+    }
+
     New-Item -ItemType Directory -Path 'build' -Force | Out-Null
     & $venvPython -m PyInstaller --noconfirm --onedir --windowed --name LifeOS `
         --icon (Join-Path $root 'assets/lifeos.ico') `
@@ -58,12 +75,11 @@ try {
 
     if ($Installer) {
         $payload = Split-Path -Parent $release
-        $version = (Get-Content -LiteralPath 'frontend/package.json' -Raw | ConvertFrom-Json).version
         $installerScript = Join-Path $PSScriptRoot 'windows-installer.iss'
-        & $venvPython tests/windows_installer.py $InnoCompiler $installerScript $payload $version
+        & $venvPython tests/windows_installer.py $InnoCompiler $installerScript $payload $WindowsVersion
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-        & $InnoCompiler "/DAppVersion=$version" "/DPayloadDir=$payload" "/O$dist" $installerScript
+        & $InnoCompiler "/DAppVersion=$WindowsVersion" "/DPayloadDir=$payload" "/O$dist" $installerScript
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         Write-Output "Windows installer: $(Join-Path $dist 'LifeOS-Windows-x64-Setup.exe')"
     }

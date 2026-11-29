@@ -1,0 +1,74 @@
+name: Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Windows version (for example 1.0.5)
+        required: true
+        type: string
+
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    permissions:
+      contents: write
+    env:
+      WINDOWS_VERSION: ${{ inputs.version }}
+      LIFEOS_SITE_URL: ${{ vars.LIFEOS_SITE_URL }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install build tools
+        shell: pwsh
+        run: |
+          $inno = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.3.exe'
+          Invoke-WebRequest -Uri 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $inno
+          if ((Get-FileHash -LiteralPath $inno).Hash -ne '9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732') {
+            throw 'Unexpected Inno Setup SHA256.'
+          }
+          $process = Start-Process -FilePath $inno -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          ./scripts/setup.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./.venv/Scripts/python.exe -m playwright install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and verify the installer
+        shell: pwsh
+        run: |
+          if (-not $env:LIFEOS_SITE_URL) { throw 'Set the LIFEOS_SITE_URL repository variable.' }
+          ./scripts/build.ps1 -Installer -WindowsVersion $env:WINDOWS_VERSION `
+            -UpdateOrigin $env:LIFEOS_SITE_URL -UpdateRepository $env:GITHUB_REPOSITORY
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Publish Windows installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'lifeos-windows-updates'
+          $installer = "dist/LifeOS-Windows-x64-$env:WINDOWS_VERSION-Setup.exe"
+          Copy-Item -LiteralPath 'dist/LifeOS-Windows-x64-Setup.exe' -Destination $installer
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $installer --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag $installer --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA `
+              --latest=false --title 'LifeOS Windows' --notes 'LifeOS Windows x64 installers.'
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
