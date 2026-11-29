@@ -2,9 +2,9 @@
 
 LifeOS 是个人生活管理工具，支持 Windows 离线使用，也支持 Android App 和电脑共用的云端部署。「今日计划」汇集当天事项、运动安排和月底盘点，首页「板块入口」可直达年度计划、事业、健康、财富等模块。
 
-## 使用发布包
+## 安装 Windows 版
 
-保留整个 `LifeOS` 文件夹，双击 `LifeOS.exe`。默认浏览器会打开 `http://127.0.0.1:8765/`。资料保存在当前 Windows 用户的 `%LOCALAPPDATA%\LifeOS\lifeos.sqlite3`。更新、备份、恢复和重置步骤见 [Windows 使用说明](USER_GUIDE.txt)。
+双击 `LifeOS-Windows-x64-Setup.exe`，按提示安装，再从开始菜单打开「LifeOS」。默认浏览器会打开 `http://127.0.0.1:8765/`，可离线使用。资料保存在当前 Windows 用户的 `%LOCALAPPDATA%\LifeOS\lifeos.sqlite3`，覆盖安装和卸载都会保留资料。直接使用免安装版时，保留整个 `LifeOS` 文件夹并双击 `LifeOS.exe`。两种启动方式使用同一份本地资料。更新、备份、恢复和重置步骤见 [Windows 使用说明](USER_GUIDE.txt)。
 
 ## Vercel 和 Supabase 云端部署
 
@@ -63,6 +63,7 @@ Railway 免费计划有 0.5 GB 持久卷和每月 1 美元用量额度，空闲�
 
 - [test.ps1](scripts/test.ps1) 运行类型检查、前端构建、Python 测试和浏览器测试。安装 Caddy 并加入 `PATH` 后，Python 测试也会验证真实的网页入口。
 - [build.ps1](scripts/build.ps1) 生成 `dist/LifeOS/LifeOS.exe`，复制使用说明，并在隔离资料目录和仅允许本地请求的浏览器中验证发布包。若默认成品正在运行，可用 `-Milestone M7` 等 `M1` 至 `M8` 的值输出到 `dist/<里程碑>/LifeOS/`。
+- 使用 x64 Python 和 [Inno Setup 6.3 或更新的 6.x 版本](https://jrsoftware.org/isdl.php)，运行 `.\scripts\build.ps1 -Installer` 生成 `dist/LifeOS-Windows-x64-Setup.exe`，同时验证安装、覆盖安装和卸载。可用 `-InnoCompiler <ISCC.exe 路径>` 指定编译器。
 
 构建前端后，从源码启动也可使用独立的资料目录和端口。
 

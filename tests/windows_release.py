@@ -30,10 +30,11 @@ def available_port():
 
 
 @contextmanager
-def launch_release(data_dir, port):
-    process = subprocess.Popen([
-        str(RELEASE), "--no-browser", "--data-dir", str(data_dir), "--port", str(port),
-    ])
+def launch_release(data_dir, port, *, executable=None, env=None):
+    command = [str(executable or RELEASE), "--no-browser", "--port", str(port)]
+    if data_dir is not None:
+        command.extend(["--data-dir", str(data_dir)])
+    process = subprocess.Popen(command, env=env)
     try:
         yield process
     finally:
@@ -58,9 +59,9 @@ def wait_for_release(origin, processes):
 
 
 @contextmanager
-def release_page(data_dir, port):
+def release_page(data_dir, port, *, executable=None, env=None):
     origin = f"http://127.0.0.1:{port}"
-    with launch_release(data_dir, port) as process, isolated_browser() as browser:
+    with launch_release(data_dir, port, executable=executable, env=env) as process, isolated_browser() as browser:
         wait_for_release(origin, [process])
         page, external_requests = local_page(browser, origin)
         if page.goto(origin).status != 200:

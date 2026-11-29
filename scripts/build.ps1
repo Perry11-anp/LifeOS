@@ -1,6 +1,8 @@
 param(
     [ValidatePattern('^M[1-8]$')]
-    [string]$Milestone
+    [string]$Milestone,
+    [switch]$Installer,
+    [string]$InnoCompiler
 )
 
 $ErrorActionPreference = 'Stop'
@@ -12,6 +14,27 @@ $release = Join-Path $dist 'LifeOS/LifeOS.exe'
 
 if (-not (Test-Path -LiteralPath $venvPython)) {
     throw 'Run scripts/setup.ps1 first.'
+}
+
+if ($Installer) {
+    if (-not $InnoCompiler) {
+        $InnoCompiler = (Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue).Source
+    }
+    if (-not $InnoCompiler) {
+        $InnoCompiler = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+        ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    }
+    if (-not $InnoCompiler -or -not (Test-Path -LiteralPath $InnoCompiler -PathType Leaf)) {
+        throw 'Install Inno Setup 6.3 or later, or supply its ISCC.exe path with -InnoCompiler.'
+    }
+    $InnoCompiler = (Resolve-Path -LiteralPath $InnoCompiler).Path
+    $pythonPlatform = & $venvPython -c 'import sysconfig; print(sysconfig.get_platform())'
+    if ($LASTEXITCODE -ne 0 -or $pythonPlatform -ne 'win-amd64') {
+        throw 'Building the x64 installer requires an x64 Python environment.'
+    }
 }
 
 Push-Location $root
@@ -32,6 +55,18 @@ try {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
     Write-Output "Verified Windows executable: $release"
+
+    if ($Installer) {
+        $payload = Split-Path -Parent $release
+        $version = (Get-Content -LiteralPath 'frontend/package.json' -Raw | ConvertFrom-Json).version
+        $installerScript = Join-Path $PSScriptRoot 'windows-installer.iss'
+        & $venvPython tests/windows_installer.py $InnoCompiler $installerScript $payload $version
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+        & $InnoCompiler "/DAppVersion=$version" "/DPayloadDir=$payload" "/O$dist" $installerScript
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        Write-Output "Windows installer: $(Join-Path $dist 'LifeOS-Windows-x64-Setup.exe')"
+    }
 } finally {
     Pop-Location
 }
