@@ -38,7 +38,7 @@ class WindowsInstallerTest(unittest.TestCase):
             programs = Path(os.path.expandvars(winreg.QueryValueEx(key, "Programs")[0]))
 
         with TemporaryDirectory(prefix="lifeos-installer-") as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             install_dir = root / "LifeOS Desktop"
             app = install_dir / "LifeOS.exe"
             uninstall = install_dir / "unins000.exe"
