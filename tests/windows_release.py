@@ -66,6 +66,9 @@ def release_page(data_dir, port, *, executable=None, env=None):
         page, external_requests = local_page(browser, origin)
         if page.goto(origin).status != 200:
             raise AssertionError("Packaged LifeOS did not open its home page")
+        expect(page.get_by_role("heading", name="今日计划", exact=True)).to_be_visible()
+        # Let the page finish fetching its startup resources before tests seed the profile via API.
+        page.wait_for_load_state("networkidle")
         yield page, origin
         if external_requests:
             raise AssertionError(f"Unexpected non-local requests: {external_requests}")

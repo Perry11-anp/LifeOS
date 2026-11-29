@@ -64,11 +64,17 @@ jobs:
           $tag = 'lifeos-windows-updates'
           $installer = "dist/LifeOS-Windows-x64-$env:WINDOWS_VERSION-Setup.exe"
           Copy-Item -LiteralPath 'dist/LifeOS-Windows-x64-Setup.exe' -Destination $installer
-          gh release view $tag --repo $env:GITHUB_REPOSITORY --json tagName
+          $release = gh release view $tag --repo $env:GITHUB_REPOSITORY --json assets
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $installer --repo $env:GITHUB_REPOSITORY
+            $assetNames = ($release | ConvertFrom-Json).assets.name
+            if ($assetNames -contains (Split-Path -Leaf $installer)) {
+              Write-Output "Windows version $env:WINDOWS_VERSION has already been published."
+            } else {
+              gh release upload $tag $installer --repo $env:GITHUB_REPOSITORY
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
           } else {
             gh release create $tag $installer --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA `
               --latest=false --title 'LifeOS Windows' --notes 'LifeOS Windows x64 installers.'
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
