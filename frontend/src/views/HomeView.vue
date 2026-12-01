@@ -231,12 +231,14 @@ onUnmounted(() => {
                 </p>
                 <p class="action-source">财富管理 · {{ day.wealthReview.completed ? '已完成' : '待完成' }}</p>
               </div>
-              <HomeSourceLink
-                id="daily-source-wealth" class="link-action" :to="wealthMonthLink(day.wealthReview.month)"
-                :plan-date="selectedDate"
-              >
-                打开月度盘点 <AppIcon name="chevronRight" />
-              </HomeSourceLink>
+              <div class="action-buttons">
+                <HomeSourceLink
+                  id="daily-source-wealth" class="link-action" :to="wealthMonthLink(day.wealthReview.month)"
+                  :plan-date="selectedDate"
+                >
+                  打开月度盘点 <AppIcon name="chevronRight" />
+                </HomeSourceLink>
+              </div>
             </li>
             <ActionRow
               v-for="action in day.actions"
@@ -434,6 +436,12 @@ onUnmounted(() => {
   padding: var(--space-6);
 }
 
+@media (width < 768px) {
+  .day-panel .action-list {
+    padding-inline: var(--space-4);
+  }
+}
+
 .section-heading {
   display: flex;
   align-items: center;
@@ -500,10 +508,6 @@ onUnmounted(() => {
   .home-dashboard :is(.overview-actions button, .home-date-controls input, .home-date-controls button, .home-shortcuts .primary-button) {
     min-height: 44px;
   }
-
-  .home-dashboard :deep(.action-buttons button) {
-    min-height: 44px;
-  }
 }
 
 .wealth-reminder {
@@ -512,10 +516,6 @@ onUnmounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.wealth-reminder .link-action {
-  margin: 0;
 }
 
 @container (max-width: 900px) {

@@ -822,22 +822,32 @@ label {
   line-height: 1.4;
 }
 
-.action-buttons {
+.action-buttons,
+.action-buttons-end {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   gap: var(--space-1);
 }
 
-.action-buttons .secondary-button {
-  min-height: 32px;
+.action-buttons {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.action-buttons :is(.link-action, .secondary-button) {
+  min-height: var(--space-8);
   padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  font-size: var(--text-caption);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.action-buttons .secondary-button:enabled {
   border-color: transparent;
   background: transparent;
   color: var(--muted);
-  font-size: var(--text-caption);
-  font-weight: 500;
 }
 
 .action-buttons .secondary-button:hover:enabled {
@@ -845,23 +855,21 @@ label {
   color: var(--ink);
 }
 
-.action-buttons .icon-button,
-.action-buttons .record-delete > .icon-button {
-  width: 32px;
-  min-height: 32px;
-  color: var(--faint);
+.action-buttons .link-action .app-icon {
+  width: var(--space-4);
+  height: var(--space-4);
 }
 
-.action-buttons .icon-button:hover:enabled,
-.action-buttons .record-delete > .icon-button:hover:enabled {
-  color: var(--ink);
+.action-buttons .icon-button {
+  width: var(--space-8);
+  min-height: var(--space-8);
 }
 
-.action-details .action-detail-link {
-  margin-top: var(--space-1);
-  margin-left: calc(var(--space-2) * -1);
-  color: var(--muted);
-  font-size: var(--text-caption);
+@media (width < 768px) or (pointer: coarse) {
+  .action-buttons :is(.link-action, .secondary-button, .primary-button, .icon-button) {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
 }
 
 /* ---------- Helpers ---------- */
@@ -924,17 +932,8 @@ label {
     flex-basis: 100%;
   }
 
-  .action-buttons {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
-
   :is(.primary-button, .secondary-button, .ghost-button, .danger-button, .icon-button, .add-button, .link-action, .text-link) {
     min-width: var(--touch-target);
-    min-height: var(--touch-target);
-  }
-
-  .action-buttons :is(.secondary-button, .icon-button, .record-delete > .icon-button) {
     min-height: var(--touch-target);
   }
 

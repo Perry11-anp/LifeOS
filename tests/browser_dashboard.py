@@ -97,6 +97,51 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(page).to_have_url(f"{self.origin}/#/learning?resource={resource['id']}")
         expect(page.get_by_role("heading", name="摄影基础", exact=True)).to_be_in_viewport()
 
+    def test_linked_action_keeps_source_with_the_row_actions_across_widths(self):
+        page = self.page
+        skill = self.create("skills", name="协作沟通")
+        practice = self.create(
+            "actions", kind="practice", title="主动和同事讨论问题并记录下一步安排", date=str(TODAY), skillId=skill["id"],
+        )
+        saved = page.request.patch(f"{self.origin}/api/actions/{practice['id']}", data={
+            "result": {"minutes": 15, "practicedOn": str(TODAY)},
+        })
+        self.assertTrue(saved.ok, saved.text())
+        temporary = self.create("actions", title="整理会议笔记")
+        page.goto(self.origin)
+
+        row = page.locator(f"#daily-action-{practice['id']}")
+        actions = row.get_by_role("group", name="事项操作")
+        source = actions.get_by_role("link", name="查看来源")
+        title = row.get_by_text(practice["title"], exact=True)
+        controls = [source, *(actions.get_by_role("button", name=name, exact=True) for name in (
+            "更正练习结果", "改期", "更正", "设置关联", "删除事项",
+        ))]
+        expect(page.locator(f"#daily-action-{temporary['id']}").get_by_role("link", name="查看来源")).to_have_count(0)
+
+        for width in (1920, 1440, 1024, 768, 390, 375, 320):
+            with self.subTest(width=width):
+                page.set_viewport_size({"width": width, "height": 844})
+                row_box = row.bounding_box()
+                title_box = title.bounding_box()
+                buttons = [control.bounding_box() for control in controls]
+                self.assertEqual(buttons[-2]["y"], buttons[-1]["y"])
+                for box in buttons:
+                    self.assertGreaterEqual(box["x"], row_box["x"])
+                    self.assertLessEqual(box["x"] + box["width"], row_box["x"] + row_box["width"])
+                if width >= 768:
+                    self.assertGreaterEqual(buttons[0]["x"], title_box["x"] + title_box["width"])
+                    self.assertEqual({box["y"] for box in buttons}, {buttons[0]["y"]})
+                    self.assertEqual({box["height"] for box in buttons}, {32})
+                else:
+                    self.assertGreaterEqual(buttons[0]["y"], title_box["y"] + title_box["height"])
+                    self.assertTrue(all(min(box["width"], box["height"]) >= 44 for box in buttons))
+                for previous, following in zip(buttons, buttons[1:]):
+                    self.assertTrue(
+                        following["y"] >= previous["y"] + previous["height"]
+                        or following["x"] >= previous["x"] + previous["width"]
+                    )
+
     def test_source_return_restores_historical_plan_date_scroll_and_focus(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 790})
@@ -118,12 +163,14 @@ class DashboardBrowserTest(unittest.TestCase):
         page.goto(f"{self.origin}/#/")
         plan_date = page.get_by_label("查看日期")
         plan_date.fill(historical)
-        source_link = page.locator(f"#daily-action-{project['actionId']}").get_by_role("link", name="查看来源")
+        actions = page.locator(f"#daily-action-{project['actionId']}").get_by_role("group", name="事项操作")
+        source_link = actions.get_by_role("link", name="查看来源")
         source_link.scroll_into_view_if_needed()
         scroll_before = page.evaluate("window.scrollY")
         self.assertGreater(scroll_before, 0)
 
-        source_link.click()
+        source_link.focus()
+        page.keyboard.press("Enter")
         expect(page).to_have_url(project_url)
         expect(project_heading).to_be_in_viewport()
         return_button.click()

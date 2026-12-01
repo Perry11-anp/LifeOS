@@ -58,7 +58,7 @@ async function removeActivity() {
           <span v-if="activity.originalDate !== activity.date"> · 原定 {{ activity.originalDate }}</span>
         </p>
       </div>
-      <div class="action-buttons">
+      <div class="action-buttons" role="group" aria-label="运动操作">
         <HomeSourceLink
           v-if="showLink && returnToPlan"
           :id="`daily-source-health-${activity.scheduleId}-${activity.originalDate}`"
@@ -70,14 +70,16 @@ async function removeActivity() {
           查看来源<AppIcon name="chevronRight" />
         </RouterLink>
         <button class="secondary-button" type="button" :disabled="saving" @click="open('date')">改期</button>
-        <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
-          {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
-        </button>
-        <DeleteRecordButton
-          :label="activity.minutes === null ? '删除本次运动' : '删除运动结果'"
-          :details="activity.minutes === null ? '只移除这一天的安排。' : '本次运动会恢复为待完成。'"
-          :disabled="saving" :remove="removeActivity"
-        />
+        <div class="action-buttons-end">
+          <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
+            {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
+          </button>
+          <DeleteRecordButton
+            :label="activity.minutes === null ? '删除本次运动' : '删除运动结果'"
+            :details="activity.minutes === null ? '只移除这一天的安排。' : '本次运动会恢复为待完成。'"
+            :disabled="saving" :remove="removeActivity"
+          />
+        </div>
       </div>
     </div>
     <form v-if="editing" class="planning-form" @submit.prevent="submit">
@@ -96,7 +98,7 @@ async function removeActivity() {
 
 <style scoped>
 .health-action { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.health-action .link-action { margin: 0 var(--space-2) 0 0; }
+.health-action .action-buttons { justify-content: flex-start; }
 [aria-current="true"] {
   padding-inline: var(--space-3);
   border-radius: var(--radius-control);

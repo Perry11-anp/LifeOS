@@ -131,6 +131,7 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
 
                 initial_bar = tabs.bounding_box()
                 page.evaluate("document.documentElement.style.setProperty('--safe-area-bottom', '34px')")
+                expect(tabs).to_have_css("height", f"{initial_bar['height'] + 34:g}px")
                 inset_bar = tabs.bounding_box()
                 self.assertAlmostEqual(inset_bar["height"] - initial_bar["height"], 34, delta=1)
                 self.assertAlmostEqual(inset_bar["y"] + inset_bar["height"], height, delta=1)

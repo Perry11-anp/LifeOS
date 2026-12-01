@@ -197,37 +197,39 @@ async function unlink() {
           <span v-if="action.result"> · {{ action.result.minutes }} 分钟</span>
           <span v-if="showDate"> · <time :datetime="action.date">{{ action.date }}</time></span>
         </p>
+      </div>
+      <div class="action-buttons" role="group" aria-label="事项操作">
         <HomeSourceLink
           v-if="detailLink && !hideSource && returnToPlan"
           :id="`daily-source-action-${action.id}`"
-          class="link-action action-detail-link"
+          class="link-action"
           :to="detailLink"
           :plan-date="planDate"
         >查看来源<AppIcon name="chevronRight" /></HomeSourceLink>
-        <RouterLink v-else-if="detailLink && !hideSource" class="link-action action-detail-link" :to="detailLink">
+        <RouterLink v-else-if="detailLink && !hideSource" class="link-action" :to="detailLink">
           查看来源<AppIcon name="chevronRight" />
         </RouterLink>
-      </div>
-      <div class="action-buttons">
         <button v-if="action.kind === 'practice' && action.completed" type="button" class="secondary-button" @click="startPracticeResult">
           更正练习结果
         </button>
         <button type="button" class="secondary-button" :disabled="pending" @click="startReschedule">改期</button>
         <button v-if="action.kind !== 'contact'" ref="editButton" type="button" class="secondary-button" :disabled="pending" @click="startEdit">更正</button>
-        <button
-          v-if="canEditSource && (action.kind !== 'contact' || !action.completed)"
-          type="button" class="secondary-button" :disabled="pending" @click="startSourceEdit"
-        >设置关联</button>
-        <button v-if="canUnlink" type="button" class="secondary-button" :disabled="pending" @click="unlink">解除事项关联</button>
-        <DeleteRecordButton
-          resource="actions"
-          :id="action.id"
-          label="删除事项"
-          :name="action.title"
-          :details="deletionDetails"
-          :disabled="pending"
-          @deleted="emit('deleted', action.id)"
-        />
+        <div class="action-buttons-end">
+          <button
+            v-if="canEditSource && (action.kind !== 'contact' || !action.completed)"
+            type="button" class="secondary-button" :disabled="pending" @click="startSourceEdit"
+          >设置关联</button>
+          <button v-if="canUnlink" type="button" class="secondary-button" :disabled="pending" @click="unlink">解除事项关联</button>
+          <DeleteRecordButton
+            resource="actions"
+            :id="action.id"
+            label="删除事项"
+            :name="action.title"
+            :details="deletionDetails"
+            :disabled="pending"
+            @deleted="emit('deleted', action.id)"
+          />
+        </div>
       </div>
     </div>
     <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
@@ -259,11 +261,12 @@ async function unlink() {
 @container (max-width: 520px) {
   .action-controls {
     grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--space-1);
   }
 
   .action-buttons {
-    grid-column: 2;
-    justify-content: start;
+    grid-column: 1 / -1;
+    justify-content: flex-start;
   }
 }
 </style>
