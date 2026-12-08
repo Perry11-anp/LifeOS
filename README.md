@@ -10,7 +10,7 @@ LifeOS 是个人生活管理工具，支持 Windows 离线使用，也支持 And
 
 ## Vercel 和 Supabase 云端部署
 
-GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供邮箱密码登录和持久数据库。个人使用可选 Vercel Hobby 和 Supabase Free。Android App 从手机桌面启动，和电脑端使用同一个项目及账户。[Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Supabase Free](https://supabase.com/pricing)
+GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供持久数据库和可选的邮箱密码登录。个人使用可选 Vercel Hobby 和 Supabase Free。Android App 从手机桌面启动，和电脑端使用同一个项目及数据。[Vercel Hobby](https://vercel.com/docs/plans/hobby) · [Supabase Free](https://supabase.com/pricing)
 
 1. 在 Supabase 创建 Free 项目，按文件名顺序应用 [数据库迁移](supabase/migrations)。关闭公开注册并在 Authentication 的 Users 页面创建一个邮箱已验证的用户，记下用户 UUID。创建只供 LifeOS 使用的数据库登录角色，授予 `lifeos_private` 的 `USAGE` 和其两张表的 `SELECT`、`INSERT`、`UPDATE`、`DELETE`。云端函数通过 Supabase 的 Transaction pooler 连接这个角色。[连接 PostgreSQL](https://supabase.com/docs/guides/database/connecting-to-postgres)
 2. 在个人 Vercel Hobby 空间导入 GitHub 私有仓库，生产分支选 `main`。仓库的 [Vercel 配置](vercel.json) 构建 Vue 并启动 Python API。设置下表生产环境变量后部署。
@@ -19,15 +19,26 @@ GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供邮箱密码
 
 | Vercel 生产环境变量 | 取值 |
 | --- | --- |
-| `SUPABASE_URL` | Supabase 项目的 HTTPS URL |
-| `SUPABASE_PUBLISHABLE_KEY` | 该项目的 Publishable key |
+| `SUPABASE_URL` | Supabase 项目的 HTTPS URL，邮箱密码模式使用 |
+| `SUPABASE_PUBLISHABLE_KEY` | 该项目的 Publishable key，邮箱密码模式使用 |
 | `LIFEOS_DATABASE_URL` | 专用角色的 Supabase Transaction pooler 连接串，使用 TLS |
-| `LIFEOS_OWNER_ID` | 应用所有者在 Supabase Auth 中的用户 UUID |
-| `LIFEOS_SESSION_SECRET` | 至少 32 字节的随机密钥，保存在 Vercel；更换时需要重新登录 |
+| `LIFEOS_OWNER_ID` | 应用所有者在 Supabase Auth 中的用户 UUID，切换授权方式时沿用原值 |
+| `LIFEOS_SESSION_SECRET` | 至少 32 字节的随机密钥，保存在 Vercel，更换时各设备需要重新授权 |
+| `LIFEOS_DEVICE_KEY_HASH` | 可选，设置设备授权码的 SHA-256 哈希后关闭邮箱密码登录 |
 | `LIFEOS_ORIGIN` | App 实际访问的生产 HTTPS 地址，不带末尾 `/`。省略时使用 Vercel 的生产域名 |
 | `LIFEOS_TIME_ZONE` | 应用日历时区，默认 `Asia/Shanghai` |
 
 云端沿用 `.lifeos` 备份格式和 SQLite 业务逻辑，将 SQLite 快照按事务保存在 Supabase。受 Vercel 临时空间约束，云端数据库上限为 64 MiB，备份传输上限为 65 MiB。免费项目长期低活跃时可能暂停，数据和备份保留期限以平台为准。[Supabase 暂停说明](https://supabase.com/docs/guides/platform/free-project-pausing)
+
+### 设备授权
+
+在只供自己使用的部署中，可运行下面的命令生成一个随机授权码（第一行）及其哈希（第二行）。妥善保存授权码，把第二行加入 Vercel 生产环境的 `LIFEOS_DEVICE_KEY_HASH` 后重新部署。
+
+```powershell
+python -c "from hashlib import sha256; from secrets import token_urlsafe; key = token_urlsafe(32); print(key); print(sha256(key.encode()).hexdigest())"
+```
+
+浏览器或 Android App 首次打开时，输入第一行授权码。设备会记住授权，有效授权在日常打开时自动续期。清除浏览器或 App 数据、在侧栏或更多页面取消此设备授权，或超过一年未使用后，需要重新输入授权码。更换哈希并重新部署会撤销所有设备原有的授权。云端资料仍由原来的 `LIFEOS_OWNER_ID` 读取。
 
 ## Railway 云端部署
 

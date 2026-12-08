@@ -85,7 +85,7 @@ async function downloadBackup() {
   try {
     if (cloudMode && androidApp) {
       const session = await lifeosFetch('/api/health')
-      if (!session.ok) throw new Error('无法验证登录状态，请重试。')
+      if (!session.ok) throw new Error('无法验证当前设备的访问权限，请重试。')
       const link = document.createElement('a')
       link.href = '/api/backup?native=1'
       link.click()

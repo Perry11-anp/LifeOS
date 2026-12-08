@@ -1,5 +1,6 @@
 from base64 import b64decode, b64encode
 from contextlib import contextmanager
+from hashlib import sha256
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,10 +14,12 @@ from fastapi.testclient import TestClient
 
 from app import app
 from backend.database import initialize_database
+from cloud.auth import DEVICE_PATH, LOGIN_PATH, LOGOUT_PATH, SESSION_PATH, CloudAuth
 from cloud.gateway import CHUNK_BYTES
 
 
 ORIGIN = "https://lifeos.example.test"
+OWNER = "51cf8b17-6d80-4677-a859-485be430eef4"
 PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWU0AAAAASUVORK5CYII=")
 
 
@@ -29,7 +32,7 @@ class CloudGatewayTest(unittest.TestCase):
         self.downloads = {}
         self.config = SimpleNamespace(
             origin=ORIGIN,
-            auth=SimpleNamespace(owner=lambda headers: "owner" if headers.get("cookie") == "session=test" else None),
+            auth=SimpleNamespace(owner=lambda headers: OWNER if headers.get("cookie") == "session=test" else None),
             android_release=None,
             windows_release=None,
             snapshots=SimpleNamespace(workspace=self.workspace),
@@ -48,7 +51,7 @@ class CloudGatewayTest(unittest.TestCase):
 
     @contextmanager
     def workspace(self, owner, *, write):
-        self.assertEqual(owner, "owner")
+        self.assertEqual(owner, OWNER)
         yield SimpleNamespace(path=self.database, save=lambda: self.assertTrue(write))
 
     def put_part(self, owner, transfer, index, body):
@@ -85,6 +88,26 @@ class CloudGatewayTest(unittest.TestCase):
         self.assertEqual(result.status_code, 201, result.text)
         saved = self.client.get("/api/actions", params={"date": result.json()["date"]}).json()["actions"]
         self.assertEqual(saved, [result.json()])
+
+    def test_device_authorization_reopens_the_same_owner_database_without_password(self):
+        origin = {"Origin": ORIGIN}
+        created = self.client.post("/api/actions", json={"title": "原来的云端事项"}, headers=origin)
+        self.assertEqual(created.status_code, 201, created.text)
+        day_path = f"/api/actions?date={created.json()['date']}"
+        key = "A" * 43
+        self.config.auth = CloudAuth("", "", OWNER, "s" * 32, device_key_hash=sha256(key.encode()).hexdigest())
+        with TestClient(app, base_url=ORIGIN) as device:
+            self.assertEqual(device.get(SESSION_PATH).json(), {"authenticated": False, "deviceAccess": True})
+            self.assertEqual(device.get(day_path).status_code, 401)
+            self.assertEqual(device.get("/api/backup").status_code, 401)
+            self.assertEqual(device.post(DEVICE_PATH, json={"key": key}).status_code, 403)
+            self.assertEqual(device.post(DEVICE_PATH, json={"key": "b" * 43}, headers=origin).status_code, 401)
+            self.assertEqual(device.post(LOGIN_PATH, json={}, headers=origin).status_code, 404)
+            self.assertEqual(device.post(DEVICE_PATH, json={"key": key}, headers=origin).status_code, 200)
+            self.assertEqual(device.get(SESSION_PATH).json(), {"authenticated": True, "deviceAccess": True})
+            self.assertEqual(device.get(day_path).json()["actions"], [created.json()])
+            self.assertEqual(device.post(LOGOUT_PATH, headers=origin).status_code, 200)
+            self.assertEqual(device.get(day_path).status_code, 401)
 
     def test_large_image_uses_chunks_in_both_directions(self):
         origin = {"Origin": ORIGIN}

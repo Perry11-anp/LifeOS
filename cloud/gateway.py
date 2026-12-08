@@ -78,8 +78,8 @@ def configuration():
     release_token = os.environ.get("LIFEOS_ANDROID_RELEASE_TOKEN")
     return SimpleNamespace(
         origin=origin,
-        auth=CloudAuth(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"],
-                       os.environ["LIFEOS_OWNER_ID"], secret),
+        auth=CloudAuth(os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_PUBLISHABLE_KEY", ""),
+                       os.environ["LIFEOS_OWNER_ID"], secret, device_key_hash=os.environ.get("LIFEOS_DEVICE_KEY_HASH")),
         android_release=AndroidReleaseProvider(release_repository, release_token)
         if release_repository and release_token else None,
         windows_release=WindowsReleaseProvider(release_repository, release_token)
@@ -127,7 +127,7 @@ def dispatch(request: Request, path: str, body: bytes):
             return response
         owner = config.auth.owner(headers)
         if owner is None:
-            return problem(401, "请重新登录 LifeOS。")
+            return problem(401, "请先验证 LifeOS 访问权限。")
         if path == "/api/android/release":
             if request.method != "GET":
                 return problem(405, "请求方法不受支持。")

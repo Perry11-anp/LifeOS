@@ -1,3 +1,4 @@
+from hashlib import sha256
 from http.cookies import SimpleCookie
 from io import BytesIO
 import json
@@ -5,7 +6,9 @@ import unittest
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from cloud.auth import COOKIE_NAME, LOGIN_PATH, LOGOUT_PATH, SESSION_PATH, SESSION_SECONDS, CloudAuth
+from cloud.auth import (
+    COOKIE_NAME, DEVICE_PATH, DEVICE_SESSION_SECONDS, LOGIN_PATH, LOGOUT_PATH, SESSION_PATH, SESSION_SECONDS, CloudAuth,
+)
 
 
 SUPABASE_URL = "https://example.supabase.co"
@@ -16,6 +19,8 @@ PUBLISHABLE_KEY = "sb_publishable_test_value"
 SESSION_SECRET = "a" * 32
 CREDENTIALS = {"email": "owner@example.test", "password": "example password"}
 JSON_HEADERS = {"content-type": "application/json; charset=UTF-8"}
+DEVICE_KEY = "A" * 43
+DEVICE_KEY_HASH = sha256(DEVICE_KEY.encode("ascii")).hexdigest()
 
 
 def provider_reply(user_id):
@@ -123,3 +128,55 @@ class CloudAuthTests(unittest.TestCase):
         self.assertTrue(expired["secure"])
         self.assertTrue(expired["httponly"])
         self.assertIsNone(self.auth.owner({"cookie": f"{COOKIE_NAME}="}))
+
+    def test_device_access_replaces_password_exchange_and_requires_the_configured_key(self):
+        auth = CloudAuth("", "", OWNER, SESSION_SECRET, device_key_hash=DEVICE_KEY_HASH)
+        status, payload, _ = auth.handle("GET", SESSION_PATH, {}, b"")
+        self.assertEqual((status, payload), (401, {"authenticated": False, "deviceAccess": True}))
+        self.assertIsNone(auth.handle("POST", LOGIN_PATH, JSON_HEADERS, json.dumps(CREDENTIALS).encode()))
+        self.assertIsNone(self.auth.handle("POST", DEVICE_PATH, JSON_HEADERS, b"{}"))
+        self.assertIsNone(auth.owner({"cookie": self.owner_cookie()}))
+        with self.assertRaises(ValueError):
+            CloudAuth("", "", OWNER, SESSION_SECRET, device_key_hash="")
+
+        with patch("cloud.auth.build_opener") as provider:
+            auth = CloudAuth("", "", OWNER, SESSION_SECRET, device_key_hash=DEVICE_KEY_HASH)
+            for wrong_key in (None, "", "b" * 43, "é" * 43, DEVICE_KEY + "x"):
+                status, _, headers = auth.handle("POST", DEVICE_PATH, JSON_HEADERS, json.dumps({"key": wrong_key}).encode())
+                self.assertEqual(status, 401)
+                self.assertNotIn("Set-Cookie", dict(headers))
+            status, payload, _ = auth.handle("POST", DEVICE_PATH, JSON_HEADERS, json.dumps({"key": DEVICE_KEY}).encode())
+            self.assertEqual((status, payload), (200, {"authenticated": True}))
+        provider.assert_not_called()
+
+    def test_device_cookie_persists_renews_and_stops_working_when_the_key_changes(self):
+        auth = CloudAuth("", "", OWNER, SESSION_SECRET, device_key_hash=DEVICE_KEY_HASH)
+        authorized_at = 200_000
+        with patch("cloud.auth.time", return_value=authorized_at):
+            _, _, headers = auth.handle("POST", DEVICE_PATH, JSON_HEADERS, json.dumps({"key": DEVICE_KEY}).encode())
+        cookie = SimpleCookie(dict(headers)["Set-Cookie"])[COOKIE_NAME]
+        self.assertEqual((cookie["path"], cookie["samesite"], cookie["max-age"]), ("/", "Strict", str(DEVICE_SESSION_SECONDS)))
+        self.assertTrue(cookie["secure"])
+        self.assertTrue(cookie["httponly"])
+        self.assertNotIn(DEVICE_KEY, cookie.value)
+
+        later = CloudAuth("", "", OWNER, SESSION_SECRET, device_key_hash=DEVICE_KEY_HASH)
+        rotated = CloudAuth("", "", OWNER, SESSION_SECRET, device_key_hash="b" * 64)
+        request = {"cookie": f"{COOKIE_NAME}={cookie.value}"}
+        with patch("cloud.auth.time", return_value=authorized_at + 24 * 60 * 60):
+            self.assertEqual(later.owner(request), OWNER)
+            self.assertIsNone(rotated.owner(request))
+            self.assertIsNone(self.auth.owner(request))
+            status, data, headers = later.handle("GET", SESSION_PATH, request, b"")
+            self.assertEqual((status, data), (200, {"authenticated": True, "deviceAccess": True}))
+            self.assertNotIn("Set-Cookie", dict(headers))
+
+        with patch("cloud.auth.time", return_value=authorized_at + DEVICE_SESSION_SECONDS - 1):
+            status, _, headers = later.handle("GET", SESSION_PATH, request, b"")
+            self.assertEqual(status, 200)
+            renewed = SimpleCookie(dict(headers)["Set-Cookie"])[COOKIE_NAME]
+            self.assertEqual(renewed["max-age"], str(DEVICE_SESSION_SECONDS))
+            self.assertNotEqual(renewed.value, cookie.value)
+        with patch("cloud.auth.time", return_value=authorized_at + DEVICE_SESSION_SECONDS):
+            self.assertIsNone(later.owner(request))
+            self.assertEqual(later.owner({"cookie": f"{COOKIE_NAME}={renewed.value}"}), OWNER)
