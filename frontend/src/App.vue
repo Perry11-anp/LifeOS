@@ -108,7 +108,13 @@ onUnmounted(() => {
       <slot name="account" />
     </aside>
     <main class="workspace" :class="{ 'workspace-home': route.name === 'home' }">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <component :is="Component">
+          <template v-if="route.name === 'settings' && $slots['device-authorization']" #device-authorization>
+            <slot name="device-authorization" />
+          </template>
+        </component>
+      </RouterView>
       <slot v-if="isMobile && route.name === 'more'" name="account" />
     </main>
     <MobileNavigation v-if="isMobile" ref="mobileNavigation" />

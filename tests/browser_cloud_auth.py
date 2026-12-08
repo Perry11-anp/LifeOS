@@ -76,5 +76,33 @@ class BrowserCloudAuthTest(unittest.TestCase):
         reopened = open_lifeos(storage_state=saved_state)
         expect(reopened.get_by_role("checkbox", name=f"为「{title}」标记完成")).to_be_visible()
         expect(reopened.get_by_label("设备授权码", exact=True)).to_have_count(0)
-        expect(reopened.get_by_role("button", name="取消此设备授权", exact=True)).to_be_visible()
         self.assertEqual(authorization_attempts, ["/api/auth/device", "/api/auth/device"])
+
+        revoke_label = "取消此设备授权"
+        expect(reopened.get_by_role("button", name=revoke_label, exact=True)).to_have_count(0)
+        desktop_navigation = reopened.get_by_role("navigation", name="主导航")
+        desktop_navigation.get_by_role("link", name="数据与设置", exact=True).click()
+        device_settings = reopened.get_by_role("main").get_by_role("region", name="设备授权", exact=True)
+        expect(device_settings.get_by_role("button", name=revoke_label, exact=True)).to_be_visible()
+        expect(reopened.get_by_role("button", name=revoke_label, exact=True)).to_have_count(1)
+
+        mobile = open_lifeos(storage_state=saved_state, viewport={"width": 390, "height": 844},
+                             is_mobile=True, has_touch=True)
+        mobile.get_by_role("link", name="更多", exact=True).tap()
+        more = mobile.get_by_role("navigation", name="更多功能")
+        expect(more).to_be_visible()
+        expect(mobile.get_by_role("button", name=revoke_label, exact=True)).to_have_count(0)
+        more.get_by_role("link", name="数据与设置", exact=True).tap()
+        device_settings = mobile.get_by_role("main").get_by_role("region", name="设备授权", exact=True)
+        revoke = device_settings.get_by_role("button", name=revoke_label, exact=True)
+        expect(revoke).to_be_visible()
+
+        logout_url = f"{origin}/api/auth/logout"
+        mobile.route(logout_url, lambda route: route.fulfill(status=503))
+        revoke.tap()
+        expect(device_settings.get_by_role("alert")).to_have_text("取消设备授权失败，请重试。")
+        mobile.unroute(logout_url)
+        revoke.tap()
+        expect(mobile.get_by_label("设备授权码", exact=True)).to_be_visible()
+        mobile.reload()
+        expect(mobile.get_by_label("设备授权码", exact=True)).to_be_visible()

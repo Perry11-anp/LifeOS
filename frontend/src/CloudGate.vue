@@ -106,13 +106,23 @@ onUnmounted(() => {
 
 <template>
   <App v-if="state === 'signed-in'">
-    <template #account>
+    <template v-if="!deviceAccess" #account>
       <div class="cloud-account">
         <button class="secondary-button" type="button" :disabled="pending" @click="logout">
-          {{ deviceAccess ? '取消此设备授权' : '退出登录' }}
+          退出登录
         </button>
         <p v-if="error" class="cloud-error" role="alert">{{ error }}</p>
       </div>
+    </template>
+    <template v-if="deviceAccess" #device-authorization>
+      <section class="panel planning-panel" aria-labelledby="device-authorization-heading">
+        <h2 id="device-authorization-heading">设备授权</h2>
+        <p class="planning-meta">取消后，此设备需要重新输入授权码才能进入 LifeOS。</p>
+        <button class="secondary-button" type="button" :disabled="pending" @click="logout">
+          取消此设备授权
+        </button>
+        <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+      </section>
     </template>
   </App>
   <main v-else class="cloud-login">

@@ -277,6 +277,8 @@ onMounted(loadWindowsVersion)
       </div>
     </section>
 
+    <slot name="device-authorization" />
+
     <section class="panel planning-panel" aria-labelledby="reset-heading">
       <h2 id="reset-heading">{{ resetConfirmation }}</h2>
       <button
