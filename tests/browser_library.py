@@ -246,5 +246,5 @@ class LibraryBrowserTest(unittest.TestCase):
                 expect(page.get_by_text("继续记录冷暖变化")).to_be_visible()
                 navigate(page, "重要时刻")
                 page.get_by_role("link", name="查看年度目标 · 完成第一张画").click()
-                expect(page.get_by_role("heading", name="完成第一张画")).to_be_visible()
+                expect(page.get_by_role("heading", name="完成第一张画", exact=True)).to_be_visible()
                 self.assertEqual(external, [])
