@@ -180,3 +180,14 @@ class CloudAuthTests(unittest.TestCase):
         with patch("cloud.auth.time", return_value=authorized_at + DEVICE_SESSION_SECONDS):
             self.assertIsNone(later.owner(request))
             self.assertEqual(later.owner({"cookie": f"{COOKIE_NAME}={renewed.value}"}), OWNER)
+
+    def test_custom_device_code_can_be_shorter_than_a_generated_code(self):
+        key = "SampleCode-42"
+        auth = CloudAuth("", "", OWNER, SESSION_SECRET, device_key_hash=sha256(key.encode("ascii")).hexdigest())
+        body = json.dumps({"key": key}).encode()
+        status, payload, headers = auth.handle("POST", DEVICE_PATH, JSON_HEADERS, body)
+        self.assertEqual((status, payload), (200, {"authenticated": True}))
+        cookie = dict(headers)["Set-Cookie"].partition(";")[0]
+        self.assertEqual(auth.owner({"cookie": cookie}), OWNER)
+        for invalid in (DEVICE_KEY, key.lower(), "a" * 11):
+            self.assertEqual(auth.handle("POST", DEVICE_PATH, JSON_HEADERS, json.dumps({"key": invalid}).encode())[0], 401)

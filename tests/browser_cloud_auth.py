@@ -15,7 +15,7 @@ from e2e_support import isolated_browser, local_page, serving
 
 
 ROOT = Path(__file__).resolve().parents[1]
-DEVICE_KEY = "A" * 43
+DEVICE_KEY = "SampleCode-42"
 
 
 class BrowserCloudAuthTest(unittest.TestCase):
@@ -58,7 +58,7 @@ class BrowserCloudAuthTest(unittest.TestCase):
         expect(field).to_be_visible()
         expect(page.get_by_label("邮箱", exact=True)).to_have_count(0)
         button = page.get_by_role("button", name="授权此设备", exact=True)
-        field.fill("b" * 43)
+        field.fill("wrong-code-42")
         button.click()
         expect(page.get_by_role("alert")).to_have_text("设备授权码无效，请检查后重试。")
         field.fill(DEVICE_KEY)

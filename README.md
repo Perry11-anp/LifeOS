@@ -38,6 +38,8 @@ GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供持久数据
 python -c "from hashlib import sha256; from secrets import token_urlsafe; key = token_urlsafe(32); print(key); print(sha256(key.encode()).hexdigest())"
 ```
 
+自定义授权码可使用 12 至 43 个英文字母、数字、短横线或下划线。可在本地运行 `python -c "from getpass import getpass; from hashlib import sha256; print(sha256(getpass().encode('ascii')).hexdigest())"` 计算哈希。
+
 浏览器或 Android App 首次打开时，输入第一行授权码。设备会记住授权，有效授权在日常打开时自动续期。清除浏览器或 App 数据、在侧栏或更多页面取消此设备授权，或超过一年未使用后，需要重新输入授权码。更换哈希并重新部署会撤销所有设备原有的授权。云端资料仍由原来的 `LIFEOS_OWNER_ID` 读取。
 
 ## Railway 云端部署
