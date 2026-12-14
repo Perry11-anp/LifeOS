@@ -82,6 +82,7 @@ Railway 免费计划有 0.5 GB 持久卷和每月 1 美元用量额度，空闲�
 首次创建 `.venv` 时，可用 `.\scripts\setup.ps1 -Python <解释器路径>` 指定 Python。浏览器测试依次尝试 Chrome、Edge 和 Playwright Chromium。可用 `.\.venv\Scripts\python.exe -m playwright install chromium` 安装 Chromium。
 
 - [test.ps1](scripts/test.ps1) 运行类型检查、前端构建、Python 测试和浏览器测试。安装 Caddy 并加入 `PATH` 后，Python 测试也会验证真实的网页入口。
+- [test.sh](scripts/test.sh) 在 Linux 和 macOS 上运行同样的检查。首次运行前，用 Python 3.12 或更新版本在仓库根目录创建 `.venv`，运行 `.venv/bin/python -m pip install -r requirements-dev.txt` 和 `npm --prefix frontend ci`，再用 `.venv/bin/python -m playwright install --with-deps chromium` 安装 Chromium 及其系统依赖。
 - [build.ps1](scripts/build.ps1) 生成 `dist/LifeOS/LifeOS.exe`，复制使用说明，并在隔离资料目录和仅允许本地请求的浏览器中验证发布包。若默认成品正在运行，可用 `-Milestone M7` 等 `M1` 至 `M8` 的值输出到 `dist/<里程碑>/LifeOS/`。
 - 使用 x64 Python 和 [Inno Setup 6.3 或更新的 6.x 版本](https://jrsoftware.org/isdl.php)，运行 `.\scripts\build.ps1 -Installer` 生成 `dist/LifeOS-Windows-x64-Setup.exe`，同时验证安装、覆盖安装和卸载。可用 `-InnoCompiler <ISCC.exe 路径>` 指定编译器。
 - Windows 安装包默认查询本项目的生产站点。自建发布可用 `-WindowsVersion`、`-UpdateOrigin` 和 `-UpdateRepository` 指定 Windows 版本、HTTPS 来源和 GitHub 仓库。Windows 更新接口复用 Android 已配置的 GitHub 发布读取凭据，仅公开最新 Windows 版本号。
