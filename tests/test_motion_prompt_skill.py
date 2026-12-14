@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -15,6 +16,19 @@ CLI = (
     / "scripts"
     / "motion-prompt.mjs"
 )
+class MotionPromptDocumentationTests(unittest.TestCase):
+    def test_skill_references_resolve_from_each_document(self):
+        root = CLI.parents[1]
+        entry = root / "SKILL.md"
+        for name in ("cli", "selection", "porting", "troubleshooting"):
+            self.assertIn(f"(references/{name}.md)", entry.read_text(encoding="utf-8"))
+        for doc in (entry, *root.glob("references/*.md")):
+            for link in re.findall(r"\]\(([^)]+)\)", doc.read_text(encoding="utf-8")):
+                if "://" not in link and not link.startswith("#"):
+                    with self.subTest(doc=doc.name, link=link):
+                        self.assertTrue((doc.parent / link.split("#")[0]).is_file())
+
+
 NODE = shutil.which("node")
 
 
