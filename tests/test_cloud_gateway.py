@@ -2,6 +2,7 @@ from base64 import b64decode, b64encode
 from contextlib import contextmanager
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -15,23 +16,44 @@ from fastapi.testclient import TestClient
 from app import app
 from backend.database import initialize_database
 from cloud.auth import DEVICE_PATH, LOGIN_PATH, LOGOUT_PATH, SESSION_PATH, CloudAuth
-from cloud.gateway import CHUNK_BYTES
+from cloud.gateway import CHUNK_BYTES, configuration
 
 
 ORIGIN = "https://lifeos.example.test"
 OWNER = "51cf8b17-6d80-4677-a859-485be430eef4"
+PUBLIC_OWNER = "94b4f184-4e12-4870-81dc-2b7bcd75316d"
 PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWU0AAAAASUVORK5CYII=")
+
+
+class CloudConfigurationTest(unittest.TestCase):
+    def test_public_mode_rejects_the_private_owner_and_needs_no_login_provider(self):
+        configuration.cache_clear()
+        self.addCleanup(configuration.cache_clear)
+        with patch.dict(os.environ, {
+            "LIFEOS_ORIGIN": ORIGIN,
+            "LIFEOS_SESSION_SECRET": "s" * 32,
+            "LIFEOS_DATABASE_URL": "unused-dsn",
+            "LIFEOS_OWNER_ID": OWNER,
+            "LIFEOS_PUBLIC_OWNER_ID": OWNER.upper(),
+        }, clear=True):
+            with self.assertRaisesRegex(ValueError, "must differ"):
+                configuration()
+            os.environ["LIFEOS_PUBLIC_OWNER_ID"] = PUBLIC_OWNER
+            config = configuration()
+            self.assertEqual(config.public_owner, PUBLIC_OWNER)
+            self.assertIsNone(config.auth)
 
 
 class CloudGatewayTest(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.database = initialize_database(Path(temporary.name))
+        self.databases = {owner: initialize_database(Path(temporary.name) / owner) for owner in (OWNER, PUBLIC_OWNER)}
         self.uploads = {}
         self.downloads = {}
         self.config = SimpleNamespace(
             origin=ORIGIN,
+            public_owner=None,
             auth=SimpleNamespace(owner=lambda headers: OWNER if headers.get("cookie") == "session=test" else None),
             android_release=None,
             windows_release=None,
@@ -51,8 +73,7 @@ class CloudGatewayTest(unittest.TestCase):
 
     @contextmanager
     def workspace(self, owner, *, write):
-        self.assertEqual(owner, OWNER)
-        yield SimpleNamespace(path=self.database, save=lambda: self.assertTrue(write))
+        yield SimpleNamespace(path=self.databases[owner], save=lambda: self.assertTrue(write))
 
     def put_part(self, owner, transfer, index, body):
         self.uploads[owner, transfer, index] = body
@@ -99,6 +120,34 @@ class CloudGatewayTest(unittest.TestCase):
         with TestClient(app, base_url=ORIGIN) as device:
             self.assertEqual(device.get(SESSION_PATH).json(), {"authenticated": False, "deviceAccess": True})
             self.assertEqual(device.get(day_path).status_code, 401)
+
+    def test_public_visitors_share_only_the_new_workspace_with_or_without_an_old_cookie(self):
+        origin = {"Origin": ORIGIN}
+        private = self.client.post("/api/actions", json={"title": "旧的私有事项"}, headers=origin)
+        self.assertEqual(private.status_code, 201, private.text)
+        private_backup = self.client.get("/api/backup").content
+        day_path = f"/api/actions?date={private.json()['date']}"
+        private_auth = self.config.auth
+        self.config.public_owner = PUBLIC_OWNER
+        self.config.auth = None
+        with TestClient(app, base_url=ORIGIN) as visitor:
+            self.assertEqual(visitor.get(SESSION_PATH).status_code, 404)
+            self.assertEqual(visitor.post(DEVICE_PATH, json={}, headers=origin).status_code, 404)
+            self.assertEqual(visitor.get("/api/android/release?download=1").status_code, 404)
+            self.assertEqual(visitor.get(day_path).json()["actions"], [])
+            self.assertEqual(self.client.get(day_path).json()["actions"], [])
+            self.assertNotEqual(visitor.get("/api/backup").content, private_backup)
+            self.assertEqual(visitor.post("/api/actions", json={"title": "来源错误"}).status_code, 403)
+
+            created = visitor.post("/api/actions", json={"title": "公开事项"}, headers=origin)
+            self.assertEqual(created.status_code, 201, created.text)
+            self.assertEqual(self.client.get(day_path).json()["actions"], [created.json()])
+            self.assertEqual(visitor.delete(f"/api/actions/{created.json()['id']}", headers=origin).status_code, 200)
+            self.assertEqual(self.client.get(day_path).json()["actions"], [])
+
+        self.config.public_owner = None
+        self.config.auth = private_auth
+        self.assertEqual(self.client.get(day_path).json()["actions"], [private.json()])
             self.assertEqual(device.get("/api/backup").status_code, 401)
             self.assertEqual(device.post(DEVICE_PATH, json={"key": key}).status_code, 403)
             self.assertEqual(device.post(DEVICE_PATH, json={"key": "b" * 43}, headers=origin).status_code, 401)

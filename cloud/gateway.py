@@ -9,6 +9,7 @@ import re
 from tempfile import SpooledTemporaryFile
 from types import SimpleNamespace
 from urllib.parse import urlsplit
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import Request
@@ -74,14 +75,21 @@ def configuration():
         raise ValueError("LIFEOS_ORIGIN must be the canonical HTTPS origin")
     secret = os.environ["LIFEOS_SESSION_SECRET"]
     dsn = os.environ["LIFEOS_DATABASE_URL"]
+    owner = UUID(os.environ["LIFEOS_OWNER_ID"])
+    public_id = os.environ.get("LIFEOS_PUBLIC_OWNER_ID")
+    public_owner = UUID(public_id) if public_id else None
+    if public_owner == owner:
+        raise ValueError("LIFEOS_PUBLIC_OWNER_ID must differ from LIFEOS_OWNER_ID")
     release_repository = os.environ.get("LIFEOS_ANDROID_GITHUB_REPOSITORY")
     release_token = os.environ.get("LIFEOS_ANDROID_RELEASE_TOKEN")
     return SimpleNamespace(
         origin=origin,
+        public_owner=str(public_owner) if public_owner is not None else None,
         auth=CloudAuth(os.environ.get("SUPABASE_URL", ""), os.environ.get("SUPABASE_PUBLISHABLE_KEY", ""),
-                       os.environ["LIFEOS_OWNER_ID"], secret, device_key_hash=os.environ.get("LIFEOS_DEVICE_KEY_HASH")),
+                       str(owner), secret, device_key_hash=os.environ.get("LIFEOS_DEVICE_KEY_HASH"))
+        if public_owner is None else None,
         android_release=AndroidReleaseProvider(release_repository, release_token)
-        if release_repository and release_token else None,
+        if public_owner is None and release_repository and release_token else None,
         windows_release=WindowsReleaseProvider(release_repository, release_token)
         if release_repository and release_token else None,
         snapshots=SnapshotStore(dsn),
@@ -117,6 +125,8 @@ def dispatch(request: Request, path: str, body: bytes):
         if cookies := request.headers.getlist("cookie"):
             headers["cookie"] = "; ".join(cookies)
         if path.startswith("/api/auth/"):
+            if config.auth is None:
+                return problem(404, "找不到此功能。")
             result = config.auth.handle(request.method, path, headers, body)
             if result is None:
                 return problem(404, "找不到此功能。")
@@ -125,10 +135,12 @@ def dispatch(request: Request, path: str, body: bytes):
             for name, value in extra_headers:
                 response.headers.append(name, value)
             return response
-        owner = config.auth.owner(headers)
+        owner = config.public_owner if config.auth is None else config.auth.owner(headers)
         if owner is None:
             return problem(401, "请先验证 LifeOS 访问权限。")
         if path == "/api/android/release":
+            if config.public_owner is not None:
+                return problem(404, "找不到此功能。")
             if request.method != "GET":
                 return problem(405, "请求方法不受支持。")
             if request.query_params.keys() - {"download"} or len(request.query_params.getlist("download")) > 1:

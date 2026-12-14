@@ -25,10 +25,15 @@ GitHub 保存源码和版本，Vercel 运行应用，Supabase 提供持久数据
 | `LIFEOS_OWNER_ID` | 应用所有者在 Supabase Auth 中的用户 UUID，切换授权方式时沿用原值 |
 | `LIFEOS_SESSION_SECRET` | 至少 32 字节的随机密钥，保存在 Vercel，更换时各设备需要重新授权 |
 | `LIFEOS_DEVICE_KEY_HASH` | 可选，设置设备授权码的 SHA-256 哈希后关闭邮箱密码登录 |
+| `LIFEOS_PUBLIC_OWNER_ID` | 可选，为公开站点生成一个独立 UUID。设置后访客直接进入，并共用这个 UUID 下的资料 |
 | `LIFEOS_ORIGIN` | App 实际访问的生产 HTTPS 地址，不带末尾 `/`。省略时使用 Vercel 的生产域名 |
 | `LIFEOS_TIME_ZONE` | 应用日历时区，默认 `Asia/Shanghai` |
 
 云端沿用 `.lifeos` 备份格式和 SQLite 业务逻辑，将 SQLite 快照按事务保存在 Supabase。受 Vercel 临时空间约束，云端数据库上限为 64 MiB，备份传输上限为 65 MiB。免费项目长期低活跃时可能暂停，数据和备份保留期限以平台为准。[Supabase 暂停说明](https://supabase.com/docs/guides/platform/free-project-pausing)
+
+### 公开站点
+
+在 Vercel 生产环境添加 `LIFEOS_PUBLIC_OWNER_ID`，可用 `[guid]::NewGuid()` 生成值，再重新部署。此值必须与原有的 `LIFEOS_OWNER_ID` 不同。所有访客都会直接进入并能读写公开资料区，首次使用时为空。公开站点可检查网页更新，签名 APK 请通过私有 GitHub Release 获取。
 
 ### 设备授权
 

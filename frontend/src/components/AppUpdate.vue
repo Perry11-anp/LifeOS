@@ -44,7 +44,7 @@ async function checkForUpdate() {
   if (checking.value) return
   state.value = { kind: 'checking' }
   windowsDownloadOpened.value = false
-  const androidCheck = androidApp ? checkAndroidUpdate() : Promise.resolve()
+  const androidCheck = androidApp && !__LIFEOS_PUBLIC__ ? checkAndroidUpdate() : Promise.resolve()
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), 10_000)
   try {

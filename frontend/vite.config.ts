@@ -25,7 +25,10 @@ export default defineConfig(({ command }) => {
         },
       },
     ],
-    define: { __LIFEOS_BUILD__: version },
+    define: {
+      __LIFEOS_BUILD__: version,
+      __LIFEOS_PUBLIC__: Boolean(process.env.LIFEOS_PUBLIC_OWNER_ID),
+    },
     server: {
       proxy: {
         '/api': {
