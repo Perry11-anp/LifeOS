@@ -120,6 +120,15 @@ class CloudGatewayTest(unittest.TestCase):
         with TestClient(app, base_url=ORIGIN) as device:
             self.assertEqual(device.get(SESSION_PATH).json(), {"authenticated": False, "deviceAccess": True})
             self.assertEqual(device.get(day_path).status_code, 401)
+            self.assertEqual(device.get("/api/backup").status_code, 401)
+            self.assertEqual(device.post(DEVICE_PATH, json={"key": key}).status_code, 403)
+            self.assertEqual(device.post(DEVICE_PATH, json={"key": "b" * 43}, headers=origin).status_code, 401)
+            self.assertEqual(device.post(LOGIN_PATH, json={}, headers=origin).status_code, 404)
+            self.assertEqual(device.post(DEVICE_PATH, json={"key": key}, headers=origin).status_code, 200)
+            self.assertEqual(device.get(SESSION_PATH).json(), {"authenticated": True, "deviceAccess": True})
+            self.assertEqual(device.get(day_path).json()["actions"], [created.json()])
+            self.assertEqual(device.post(LOGOUT_PATH, headers=origin).status_code, 200)
+            self.assertEqual(device.get(day_path).status_code, 401)
 
     def test_public_visitors_share_only_the_new_workspace_with_or_without_an_old_cookie(self):
         origin = {"Origin": ORIGIN}
@@ -148,15 +157,6 @@ class CloudGatewayTest(unittest.TestCase):
         self.config.public_owner = None
         self.config.auth = private_auth
         self.assertEqual(self.client.get(day_path).json()["actions"], [private.json()])
-            self.assertEqual(device.get("/api/backup").status_code, 401)
-            self.assertEqual(device.post(DEVICE_PATH, json={"key": key}).status_code, 403)
-            self.assertEqual(device.post(DEVICE_PATH, json={"key": "b" * 43}, headers=origin).status_code, 401)
-            self.assertEqual(device.post(LOGIN_PATH, json={}, headers=origin).status_code, 404)
-            self.assertEqual(device.post(DEVICE_PATH, json={"key": key}, headers=origin).status_code, 200)
-            self.assertEqual(device.get(SESSION_PATH).json(), {"authenticated": True, "deviceAccess": True})
-            self.assertEqual(device.get(day_path).json()["actions"], [created.json()])
-            self.assertEqual(device.post(LOGOUT_PATH, headers=origin).status_code, 200)
-            self.assertEqual(device.get(day_path).status_code, 401)
 
     def test_large_image_uses_chunks_in_both_directions(self):
         origin = {"Origin": ORIGIN}
