@@ -165,7 +165,9 @@ class WealthBrowserTest(unittest.TestCase):
             expect(page.get_by_text("月末盘点已确认。")).to_be_visible()
             navigate(page, "首页总览")
             expect(page.get_by_text("财富管理 · 已完成")).to_be_visible()
-            expect(page.get_by_text("2026 年 11 月 · 净资产 ¥83,000.00")).to_be_visible()
+            wealth_card = page.locator('[data-module="wealth"]')
+            expect(wealth_card).to_contain_text("¥83,000.00")
+            expect(wealth_card).to_contain_text("2026 年 11 月盘点")
 
             navigate(page, "财富管理")
             expect(page.get_by_label("储蓄（元）")).to_have_value("98000")
