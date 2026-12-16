@@ -5,6 +5,7 @@ import AddButton from '../components/AddButton.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
 import HealthTrend from '../components/HealthTrend.vue'
+import RowMoreButton from '../components/RowMoreButton.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import { deleteOccurrence, healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
 import type { HealthRecord } from '../health'
@@ -21,6 +22,15 @@ const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; da
 const recordComposer = useTemplateRef<HTMLFormElement>('record-composer')
 const scheduleForm = ref<{ name: string; startsOn: string; intervalDays: number; endsOn: string }>()
 const endForm = ref<{ id: number; endsOn: string; startsOn: string }>()
+const openRow = ref<string>()
+
+function toggleRow(key: string) {
+  openRow.value = openRow.value === key ? undefined : key
+}
+
+function recordKey(record: HealthRecord) {
+  return record.id === null ? `result-${record.scheduleId}-${record.originalDate}` : `record-${record.id}`
+}
 let sequence = 0
 
 const selectedDate = computed(() => {
@@ -201,7 +211,7 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
       <details v-if="data.schedules.length" class="planning-subsection">
         <summary>全部运动安排</summary>
         <ul class="planning-action-list">
-          <li v-for="schedule in data.schedules" :key="schedule.id">
+          <li v-for="schedule in data.schedules" :key="schedule.id" class="hover-row">
             <div class="planning-header">
               <div>
                 <strong>{{ schedule.name }}</strong>
@@ -210,7 +220,11 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
                   <span v-if="schedule.endsOn"> · 至 {{ schedule.endsOn }}</span>
                 </p>
               </div>
-              <div class="planning-actions">
+              <div class="planning-actions health-row-actions">
+                <div
+                  :id="`health-schedule-actions-${schedule.id}`" class="planning-actions row-optional"
+                  :class="{ expanded: openRow === `schedule-${schedule.id}` }" role="group" aria-label="运动安排操作"
+                >
                 <button
                   v-if="schedule.intervalDays" class="secondary-button" type="button"
                   @click="endForm = { id: schedule.id, startsOn: schedule.startsOn, endsOn: schedule.endsOn ?? '' }"
@@ -219,6 +233,11 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
                   resource="health-schedules" :id="schedule.id" label="删除运动安排" :name="schedule.name"
                   details="这项安排会从每日计划中移除。已经完成的运动结果会作为独立健康记录保留。"
                   :disabled="busy" @deleted="scheduleDeleted(schedule.id)"
+                />
+                </div>
+                <RowMoreButton
+                  :expanded="openRow === `schedule-${schedule.id}`" label="运动安排操作"
+                  :controls="`health-schedule-actions-${schedule.id}`" @toggle="toggleRow(`schedule-${schedule.id}`)"
                 />
               </div>
             </div>
@@ -274,13 +293,17 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
       <ul v-if="history?.length" class="planning-action-list" aria-label="健康记录历史">
         <li
           v-for="record in history" :key="record.id ?? `${record.scheduleId}-${record.originalDate}`"
-          class="planning-header"
+          class="planning-header hover-row"
         >
           <div>
             <strong>{{ record.name || healthKinds[record.kind] }}</strong>
             <p class="planning-meta"><time :datetime="record.date">{{ record.date }}</time> · {{ healthValue(record) }}</p>
           </div>
-          <div class="planning-actions">
+          <div class="planning-actions health-row-actions">
+            <div
+              :id="`health-${recordKey(record)}-actions`" class="planning-actions row-optional"
+              :class="{ expanded: openRow === recordKey(record) }" role="group" aria-label="健康记录操作"
+            >
             <button class="secondary-button" type="button" @click="openRecord(record)">更正记录</button>
             <DeleteRecordButton
               v-if="record.id !== null" resource="health-records" :id="record.id" label="删除健康记录"
@@ -290,6 +313,11 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
             <DeleteRecordButton
               v-else label="删除运动结果" details="本次运动会恢复为待完成。" :disabled="busy"
               :remove="() => removeResult(record)" @deleted="recordDeleted(record)"
+            />
+            </div>
+            <RowMoreButton
+              :expanded="openRow === recordKey(record)" label="健康记录操作"
+              :controls="`health-${recordKey(record)}-actions`" @toggle="toggleRow(recordKey(record))"
             />
           </div>
         </li>
@@ -311,6 +339,30 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
   background: var(--field-surface);
   color: inherit;
   font: inherit;
+}
+
+.health-row-actions {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+
+@media (hover: none) {
+  .planning-header:has(> .health-row-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: var(--space-1);
+  }
+
+  .health-row-actions {
+    display: contents;
+  }
+
+  .health-row-actions > .row-optional.expanded {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
 }
 
 @media (width < 768px) {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
+import RowMoreButton from './RowMoreButton.vue'
 import TaskProgress from './TaskProgress.vue'
 import {
   createWealthItem, deleteWealthReview, money, moneyInput, monthLabel, parseAmount, renameWealthItem, saveCashFlow, saveReview,
@@ -14,6 +15,7 @@ const itemName = ref('')
 const itemKind = ref<WealthItem['kind']>('asset')
 const editingItem = ref<WealthItem>()
 const busy = ref(false)
+const openItem = ref<number>()
 const notice = ref('')
 const error = ref('')
 
@@ -173,22 +175,31 @@ function itemDeleted(id: number) {
       <form v-if="items.length" class="balance-form" @submit.prevent="saveBalances('confirm')">
         <fieldset v-for="section in sections" :key="section.name" class="planning-form" :disabled="busy">
           <legend>{{ section.name }}</legend>
-          <div v-for="item in section.items" :key="item.id" class="balance-entry">
+          <div v-for="item in section.items" :key="item.id" class="balance-entry hover-row">
             <label :for="`balance-${item.id}`">{{ item.name }}（元）</label>
-            <div class="planning-actions">
+            <div class="balance-controls">
               <input
                 :id="`balance-${item.id}`" type="text" inputmode="decimal" maxlength="13" autocomplete="off"
                 :value="balanceDraft[item.id] ?? moneyInput(savedBalances[item.id])"
                 @input="balanceDraft[item.id] = ($event.target as HTMLInputElement).value"
               />
-              <button
-                type="button" class="secondary-button" :aria-label="`更正${item.name}名称`"
-                @click="startRename(item)"
-              >更名</button>
-              <DeleteRecordButton
-                resource="wealth-items" :id="item.id" label="删除项目" :name="item.name"
-                details="会清除此项目在所有月份的余额，并重新计算受影响的净资产。"
-                :disabled="busy" @deleted="itemDeleted(item.id)"
+              <div
+                :id="`wealth-item-actions-${item.id}`" class="planning-actions row-optional"
+                :class="{ expanded: openItem === item.id }" role="group" :aria-label="`${item.name}项目操作`"
+              >
+                <button
+                  type="button" class="secondary-button" :aria-label="`更正${item.name}名称`"
+                  @click="startRename(item)"
+                >更名</button>
+                <DeleteRecordButton
+                  resource="wealth-items" :id="item.id" label="删除项目" :name="item.name"
+                  details="会清除此项目在所有月份的余额，并重新计算受影响的净资产。"
+                  :disabled="busy" @deleted="itemDeleted(item.id)"
+                />
+              </div>
+              <RowMoreButton
+                :expanded="openItem === item.id" :label="`${item.name}项目操作`"
+                :controls="`wealth-item-actions-${item.id}`" @toggle="openItem = openItem === item.id ? undefined : item.id"
               />
             </div>
           </div>
@@ -233,7 +244,9 @@ function itemDeleted(id: number) {
 }
 
 .balance-form legend { padding: 0; color: var(--muted); font-size: var(--text-small); font-weight: 600; }
-.balance-entry .planning-actions { margin-top: 4px; }
+.balance-controls { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
+.balance-controls input { flex: 1; min-width: 0; }
+.balance-controls .planning-actions { flex-wrap: nowrap; gap: var(--space-1); }
 .project-form { border-top: 1px solid var(--line); padding-top: 16px; }
 .wealth-feedback { margin-top: var(--space-3); }
 </style>
