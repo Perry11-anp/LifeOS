@@ -1,4 +1,5 @@
 import json
+import re
 import socket
 import subprocess
 import time
@@ -410,10 +411,10 @@ class WindowsReleaseTest(unittest.TestCase):
                 linked_dreams.get_by_role("link", name="出版画册").click()
                 expect(page.get_by_role("region", name="理想详情").get_by_role("link", name="完成封面设计")).to_be_visible()
                 navigate(page, "年度计划")
-                board = page.get_by_role("region", name="年度目标看板")
-                expect(board.get_by_text("优先级：本月优先")).to_be_visible()
-                board.get_by_text("月计划与每日行动").click()
-                expect(board.get_by_role("link", name="查看每日行动：慢练指法")).to_be_visible()
+                plan = page.get_by_role("region", name="年度目标详情")
+                expect(page.get_by_role("region", name="年度目标列表").get_by_role("link", name=re.compile("^弹熟三首乐曲"))).to_contain_text("本月优先")
+                expect(plan.get_by_text("本月优先", exact=True)).to_be_visible()
+                expect(plan.get_by_role("article", name="月计划详情").get_by_text("慢练指法", exact=True)).to_be_visible()
                 navigate(page, "事业发展")
                 expect(page.get_by_role("progressbar", name="整理画册的任务进度")).to_have_attribute("value", "1")
                 navigate(page, "刻意练习")

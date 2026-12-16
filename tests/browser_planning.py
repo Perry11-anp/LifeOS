@@ -63,19 +63,19 @@ class PlanningBrowserTest(unittest.TestCase):
         expect(page.get_by_role("heading", name="弹熟第一首曲子", exact=True)).to_be_visible()
         month = page.get_by_role("article", name="月计划详情")
         expect(month.get_by_text("已完成 1 / 2 项行动", exact=True)).to_be_visible()
-        expect(page.get_by_text("0/3 首", exact=True)).to_be_visible()
-        result = page.get_by_role("region", name="年度目标看板").get_by_role("progressbar", name="年度成果进度")
+        expect(page.get_by_role("region", name="年度目标详情").get_by_text("0/3 首", exact=True)).to_be_visible()
+        result = page.get_by_role("region", name="年度目标详情").get_by_role("progressbar", name="年度成果进度")
         expect(result).to_have_attribute("value", "0")
         expect(result).to_have_attribute("max", "3")
         button(page, "编辑年度目标").click()
         page.get_by_label("已达成值", exact=True).fill("1")
         button(page, "保存年度目标").click()
-        expect(page.get_by_text("1/3 首", exact=True)).to_be_visible()
+        expect(page.get_by_role("region", name="年度目标详情").get_by_text("1/3 首", exact=True)).to_be_visible()
         expect(result).to_have_attribute("value", "1")
         page.get_by_role("link", name="查看关联理想", exact=True).click()
         expect(page.get_by_role("heading", name="用音乐表达自己", exact=True)).to_be_visible()
         page.get_by_role("link", name="弹熟 3 首曲子 2026 年").click()
-        expect(page.get_by_text("1/3 首", exact=True)).to_be_visible()
+        expect(page.get_by_role("region", name="年度目标详情").get_by_text("1/3 首", exact=True)).to_be_visible()
 
     def test_a02_a03_linked_practice_is_corrected_once_and_progress_is_independent(self):
         with TemporaryDirectory() as directory, isolated_browser() as browser:

@@ -170,40 +170,49 @@ class AnnualPlanBrowserTest(unittest.TestCase):
 
                 page.goto(f"{origin}/#/annual-plan?year=2026&month={november}")
                 goals = page.get_by_role("region", name="年度目标列表")
-                overview = page.get_by_role("region", name="年度目标看板")
-                card = overview.get_by_role("article", name="创作五首曲子")
+                item = goals.get_by_role("link", name=re.compile("^创作五首曲子"))
                 details = page.get_by_role("region", name="年度目标详情")
+                months = details.get_by_role("region", name="月目标")
                 month = details.get_by_role("article", name="月计划详情")
+
+                def month_link(name):
+                    return months.get_by_role("link", name=re.compile(f"^{name}"))
+
                 progress(goals, "年度目标完成进度", 1, 2)
-                for scope in (card, details):
-                    progress(scope, "年度成果进度", 2, 5)
-                    progress(scope, "关联行动进度", 2, 3)
-                progress(overview.get_by_role("article", name="熟悉乐器"), "关联行动进度", 0, 1)
+                expect(item).to_have_attribute("aria-current", "true")
+                expect(item).to_contain_text("2/5 首")
+                expect(goals.get_by_role("link", name=re.compile("^熟悉乐器"))).to_contain_text("已完成")
+                progress(details, "年度成果进度", 2, 5)
+                progress(details, "关联行动进度", 2, 3)
                 progress(month, "月目标行动完成进度", 1, 2)
-                card.get_by_text("月计划与每日行动", exact=True).click()
-                for name, done, total in (("录制曲子", 1, 2), ("合奏", 1, 1)):
-                    row = card.get_by_role("listitem").filter(has=page.get_by_role("link", name=f"查看月计划：{name}", exact=True))
-                    progress(row, "月目标行动完成进度", done, total)
-                expect(card.get_by_text("还没有关联行动。", exact=True)).to_be_visible()
+                for name, summary in (
+                    ("录制曲子", "2026-11 · 1/2 项行动"), ("合奏", "2026-12 · 1/1 项行动"), ("整理谱架", "2026-10 · 无行动"),
+                ):
+                    expect(month_link(name)).to_contain_text(summary)
 
                 edit_action = month.get_by_role("listitem").filter(has=page.get_by_text("录制第二稿", exact=True))
                 edit_action.get_by_role("button", name="更正行动").click()
                 edit_action.get_by_role("checkbox", name="行动已完成").check()
                 edit_action.get_by_role("button", name="保存行动").click()
                 progress(month, "月目标行动完成进度", 2, 2)
-                progress(card, "关联行动进度", 3, 3)
-                progress(card, "年度成果进度", 2, 5)
+                expect(month_link("录制曲子")).to_contain_text("2/2 项行动")
+                progress(details, "关联行动进度", 3, 3)
+                progress(details, "年度成果进度", 2, 5)
                 progress(goals, "年度目标完成进度", 1, 2)
 
                 details.get_by_role("button", name="编辑年度目标").click()
                 details.get_by_label("已达成值", exact=True).fill("5")
                 details.get_by_role("button", name="保存年度目标").click()
                 progress(goals, "年度目标完成进度", 2, 2)
+                expect(item).to_contain_text("5/5 首")
                 page.reload()
                 progress(goals, "年度目标完成进度", 2, 2)
-                progress(card, "年度成果进度", 5, 5)
-                progress(card, "关联行动进度", 3, 3)
+                progress(details, "年度成果进度", 5, 5)
+                progress(details, "关联行动进度", 3, 3)
                 progress(month, "月目标行动完成进度", 2, 2)
+                goals.get_by_role("link", name=re.compile("^熟悉乐器")).click()
+                expect(details.get_by_role("heading", name="熟悉乐器", exact=True)).to_be_visible()
+                progress(details, "关联行动进度", 0, 1)
                 self.assertEqual(external_requests, [])
 
     def test_year_switch_and_month_review_preserve_qualitative_goal_and_action(self):
@@ -251,15 +260,14 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page.get_by_role("button", name="保存行动").click()
                 monthly_goal = page.get_by_role("article", name="月计划详情")
                 expect(monthly_goal.get_by_text("已完成 1 / 1 项行动")).to_be_visible()
-                card = page.get_by_role("region", name="年度目标看板").get_by_role("article", name="写出第一篇读书报告")
-                expect(card.get_by_text("优先级：未设置")).to_be_visible()
-                expect(card.get_by_role("progressbar", name="年度成果进度")).to_have_attribute("value", "1")
-                card.get_by_text("月计划与每日行动").click()
-                expect(card.get_by_role("progressbar", name="月目标行动完成进度")).to_have_attribute("value", "1")
-                card.get_by_role("link", name="查看月计划：交付第一篇初稿").click()
+                goal_item = page.get_by_role("region", name="年度目标列表").get_by_role("link", name=re.compile("^写出第一篇读书报告"))
+                expect(goal_item).to_contain_text("已完成")
+                expect(annual_goal.get_by_text("未设置", exact=True)).to_be_visible()
+                expect(annual_goal.get_by_role("progressbar", name="年度成果进度")).to_have_attribute("value", "1")
+                month_item = annual_goal.get_by_role("region", name="月目标").get_by_role("link", name=re.compile("^交付第一篇初稿"))
+                expect(month_item).to_contain_text("1/1 项行动")
+                month_item.click()
                 expect(monthly_goal.get_by_role("heading", name="交付第一篇初稿")).to_be_visible()
-                card.get_by_role("link", name="查看每日行动：检查论据").click()
-                expect(page).to_have_url(re.compile(r"action=\d+"))
 
                 year = page.get_by_role("spinbutton", name="计划年份")
                 switch_year = page.get_by_role("button", name="切换年份")
@@ -286,3 +294,50 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 expect(page.get_by_role("link", name=re.compile("写出第一篇读书报告.*2026"))).to_be_visible()
                 expect(page.get_by_role("link", name=re.compile("写下一篇读书报告.*2027"))).to_be_visible()
                 self.assertEqual(external_requests, [])
+
+    def test_goal_list_sits_beside_detail_on_desktop_and_reveals_detail_when_stacked(self):
+        with TemporaryDirectory() as directory:
+            server = create_server(
+                "127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR,
+                today=lambda: date(2026, 11, 22),
+            )
+            with serving(server) as origin, isolated_browser() as browser:
+                page, external_requests = local_page(browser, origin, viewport={"width": 1440, "height": 900})
+                for index in range(12):
+                    response = page.request.post(f"{origin}/api/annual-goals", data={"year": 2026, "title": f"目标 {index + 1}"})
+                    self.assertTrue(response.ok, response.text())
+
+                page.goto(f"{origin}/#/annual-plan?year=2026")
+                goals = page.get_by_role("region", name="年度目标列表")
+                details = page.get_by_role("region", name="年度目标详情")
+                expect(details.get_by_role("heading", name="目标 1", exact=True)).to_be_visible()
+                list_box, detail_box = goals.bounding_box(), details.bounding_box()
+                self.assertLessEqual(list_box["x"] + list_box["width"], detail_box["x"])
+                self.assertAlmostEqual(list_box["y"], detail_box["y"], delta=1)
+
+                goals.get_by_role("link", name=re.compile("^目标 12")).click()
+                expect(details.get_by_role("heading", name="目标 12", exact=True)).to_be_visible()
+                page.mouse.wheel(0, 400)
+                expect(goals).to_be_in_viewport()
+
+                page.get_by_role("button", name="新建年度目标", exact=True).click()
+                composer = page.get_by_role("region", name="新建年度目标")
+                expect(composer).to_be_visible()
+                self.assertGreaterEqual(composer.bounding_box()["x"], list_box["x"] + list_box["width"])
+                expect(goals.locator('[aria-current="true"]')).to_have_count(0)
+
+                phone, phone_requests = local_page(
+                    browser, origin, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                )
+                phone.goto(f"{origin}/#/annual-plan?year=2026")
+                phone_goals = phone.get_by_role("region", name="年度目标列表")
+                phone_details = phone.get_by_role("region", name="年度目标详情")
+                expect(phone_details.get_by_role("heading", name="目标 1", exact=True)).to_be_visible()
+                self.assertGreaterEqual(
+                    phone_details.bounding_box()["y"],
+                    phone_goals.bounding_box()["y"] + phone_goals.bounding_box()["height"],
+                )
+                expect(phone_details).not_to_be_in_viewport()
+                phone_goals.get_by_role("link", name=re.compile("^目标 3")).tap()
+                expect(phone_details.get_by_role("heading", name="目标 3", exact=True)).to_be_in_viewport()
+                self.assertEqual(external_requests + phone_requests, [])
