@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import NetWorthTrend from '../components/NetWorthTrend.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import WealthMonthEditor from '../components/WealthMonthEditor.vue'
 import { money, monthLabel, monthNumber, readWealth, wealthMonthLink } from '../wealth'
@@ -32,6 +33,28 @@ const groups = computed(() => [
   { name: '资产', items: data.value?.items.filter((item) => item.kind === 'asset') ?? [] },
   { name: '负债', items: data.value?.items.filter((item) => item.kind === 'liability') ?? [] },
 ].filter((group) => group.items.length))
+const confirmedPoints = computed(() => (data.value?.months ?? []).flatMap((month) =>
+  month.confirmed ? [{ month: month.month, netWorth: month.confirmed.netWorth }] : []))
+// The headline net worth is the year-end figure once December is confirmed, otherwise the latest confirmed month,
+// compared with the confirmed month before it.
+const netWorth = computed(() => {
+  const latest = data.value?.latestConfirmed
+  if (!data.value || !latest) return
+  const points = confirmedPoints.value
+  const index = points.findIndex((point) => point.month === latest.month)
+  const previous = index > 0 ? points[index - 1] : undefined
+  return {
+    label: data.value.yearEnd !== null ? '年末净资产' : '最近确认的净资产',
+    value: data.value.yearEnd ?? latest.netWorth,
+    month: latest.month,
+    change: previous ? { amount: latest.netWorth - previous.netWorth, since: previous.month } : undefined,
+  }
+})
+
+function signedMoney(cents: number) {
+  return `${cents > 0 ? '+' : cents < 0 ? '−' : '±'}${money(Math.abs(cents))}`
+}
+
 const confirmedMonths = computed(() => data.value?.months.filter((month) => month.confirmed).length ?? 0)
 
 const reviewColumns = computed(() => {
@@ -95,42 +118,55 @@ watch(year, () => {
     <button class="secondary-button" type="button" @click="load">重新加载</button>
   </div>
   <div v-if="data && selected" class="planning-view">
-    <section class="panel planning-panel" aria-labelledby="wealth-year-summary">
+    <section class="panel planning-panel stat-panel" aria-labelledby="wealth-year-summary">
       <div class="planning-header">
         <h2 id="wealth-year-summary">{{ data.year }} 年汇总</h2>
       </div>
-      <div class="record-board">
+      <div class="stat-row wealth-figures" style="--stat-count: 3">
+        <div class="stat stat-primary">
+          <p class="stat-label">{{ netWorth?.label ?? '最近确认的净资产' }}</p>
+          <template v-if="netWorth">
+            <p class="stat-hero">{{ money(netWorth.value) }}</p>
+            <p class="stat-meta">
+              <span v-if="netWorth.change">
+                较 {{ monthNumber(netWorth.change.since) }} 月&nbsp;<strong
+                  class="stat-delta" :class="{ 'is-up': netWorth.change.amount > 0, 'is-down': netWorth.change.amount < 0 }"
+                >{{ signedMoney(netWorth.change.amount) }}</strong> ·
+              </span>
+              <span>{{ monthLabel(netWorth.month) }}确认</span>
+            </p>
+            <NetWorthTrend :points="confirmedPoints" />
+          </template>
+          <p v-else class="stat-value stat-empty">暂无已确认盘点</p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">{{ monthNumber(selected.month) }} 月结余</p>
+          <p v-if="selected.surplus !== null" class="stat-value">{{ money(selected.surplus) }}</p>
+          <p v-else class="stat-value stat-empty">未录入</p>
+          <p v-if="selected.income !== null || selected.expenses !== null" class="stat-meta">
+            <span>收入 <span>{{ money(selected.income) }}</span></span><span>支出 <span>{{ money(selected.expenses) }}</span></span>
+          </p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">{{ data.cashFlow.recorded === 12 ? '年度结余' : '今年累计结余' }}</p>
+          <p class="stat-value">{{ money(data.cashFlow.surplus) }}</p>
+          <p class="stat-meta">
+            <span>收入 <span>{{ money(data.cashFlow.income) }}</span></span><span>支出 <span>{{ money(data.cashFlow.expenses) }}</span></span>
+          </p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">年末同比增减</p>
+          <p v-if="data.yearChange !== null" class="stat-value">{{ data.yearChange > 0 ? '+' : '' }}{{ money(data.yearChange) }}</p>
+          <p v-else class="stat-value stat-empty">暂无对比</p>
+        </div>
+      </div>
+      <div class="record-board wealth-progress">
         <TaskProgress label="年度收支录入进度" :completed="data.cashFlow.recorded" :total="data.months.length" unit="个月" />
         <TaskProgress label="年度盘点确认进度" :completed="confirmedMonths" :total="data.months.length" unit="个月" />
       </div>
-      <h3 class="wealth-subheading">{{ data.cashFlow.recorded === 12 ? '年度收支' : '截至目前合计' }}</h3>
-      <dl class="wealth-totals">
-        <div><dt>总收入</dt><dd>{{ money(data.cashFlow.income) }}</dd></div>
-        <div><dt>总支出</dt><dd>{{ money(data.cashFlow.expenses) }}</dd></div>
-        <div><dt>结余</dt><dd>{{ money(data.cashFlow.surplus) }}</dd></div>
-      </dl>
       <p v-if="data.cashFlow.missing.length" class="planning-meta">
         待补录月份 {{ data.cashFlow.missing.join('、') }} 月
       </p>
-      <div class="planning-subsection">
-        <h3>净资产</h3>
-        <dl class="wealth-totals">
-          <div v-if="data.yearEnd !== null"><dt>年末净资产</dt><dd>{{ money(data.yearEnd) }}</dd></div>
-          <div v-else>
-            <dt>最近确认的净资产</dt>
-            <dd v-if="data.latestConfirmed">
-              {{ money(data.latestConfirmed.netWorth) }}
-              <span class="planning-meta">{{ monthLabel(data.latestConfirmed.month) }}</span>
-            </dd>
-            <dd v-else class="planning-meta">暂无已确认盘点</dd>
-          </div>
-          <div>
-            <dt>年末同比增减</dt>
-            <dd v-if="data.yearChange !== null">{{ data.yearChange > 0 ? '+' : '' }}{{ money(data.yearChange) }}</dd>
-            <dd v-else class="planning-meta">暂无对比</dd>
-          </div>
-        </dl>
-      </div>
     </section>
 
     <div class="planning-year month-control">
@@ -208,17 +244,9 @@ watch(year, () => {
 </template>
 
 <style scoped>
-.wealth-subheading { margin-top: var(--space-4); }
-.wealth-totals {
-  display: flex;
-  gap: var(--space-3) var(--space-6);
-  flex-wrap: wrap;
-  margin: var(--space-3) 0;
-}
+.wealth-figures { margin-top: var(--space-5); }
+.wealth-progress { margin-top: var(--space-6); }
 
-.wealth-totals dt { color: var(--muted); font-size: var(--text-caption); }
-.wealth-totals dd { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
-.wealth-totals dd.planning-meta { font-weight: 400; }
 .month-control select {
   min-height: 38px;
   padding: 8px 12px;
