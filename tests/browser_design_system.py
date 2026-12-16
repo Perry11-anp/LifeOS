@@ -112,6 +112,13 @@ class DesignSystemBrowserTest(unittest.TestCase):
 
     def test_home_bento_uses_varied_spans_and_stays_within_viewport(self):
         page = self.page
+        for resource, fields in (
+            ("annual-goals", {"title": "摄影练习", "year": TODAY.year}),
+            ("career-contacts", {"name": "田老师", "nextDate": "2026-11-30"}),
+            ("health-records", {"kind": "weight", "date": str(TODAY), "value": 7030}),
+        ):
+            response = page.request.post(f"{self.origin}/api/{resource}", data=fields)
+            self.assertTrue(response.ok, response.text())
         page.goto(self.origin)
         expect(page.get_by_role("region", name="今日事项")).to_be_visible()
         layout = page.evaluate("""() => {

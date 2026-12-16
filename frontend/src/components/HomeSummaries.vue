@@ -17,6 +17,7 @@ import type { WealthSummary } from '../wealth'
 
 interface ModuleSummary {
   description: string
+  empty?: boolean
   to?: RouteLocationRaw
   action?: string
   caption?: string
@@ -73,9 +74,11 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
     dreams: goals ? {
       metric: { value: String(goals.dreams.length), label: '项理想' },
       description: goals.dreams.length ? goals.dreams[0].title : '记录一项人生理想',
+      empty: !goals.dreams.length,
     } : { description: '记录一项人生理想' },
     'annual-plan': goals ? {
       caption: '本年目标',
+      empty: !totalGoals,
       headline: totalGoals ? undefined : '还没有年度目标',
       description: firstMonthGoal
         ? `本月 ${monthGoals.length} 项月目标` +
@@ -90,6 +93,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
     } : { description: '目标进度暂不可用' },
     career: careerData ? {
       caption: overdue ? '跟进已逾期' : '待跟进',
+      empty: !nextContact && !activeProjects,
       headline: nextContact?.name ?? '暂无跟进安排',
       description: nextContact ? `${followUps.length} 项待跟进 · ${activeProjects} 个项目进行中`
         : activeProjects ? `${activeProjects} 个项目进行中` : '管理项目和联系人',
@@ -105,17 +109,21 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
     health: {
       description: lastHealth ? `${lastHealth.date} · ${lastHealth.name || healthKinds[lastHealth.kind]} ${healthValue(lastHealth)}` : '记录第一条健康数据',
       to: lastHealth ? undefined : { name: 'health', query: { record: 'new' } },
+      empty: !lastHealth,
     },
     wealth: {
       description: wealth.value?.month ? `${monthLabel(wealth.value.month)} · 净资产 ${money(wealth.value.netWorth)}` : '填写第一次月度盘点',
       to: wealth.value?.month ? wealthMonthLink(wealth.value.month) : undefined,
+      empty: !wealth.value?.month,
     },
     practice: {
       description: mostRecent?.result ? mostRecent.result.feedback || `${mostRecent.title} · ${mostRecent.result.minutes} 分钟` : '记录第一次练习',
       to: mostRecent ? { name: 'practice', query: { action: mostRecent.id } } : { name: 'practice', query: { record: 'new' } },
+      empty: !mostRecent,
     },
     learning: learning.value ? {
       caption: ongoingResource ? `在学 · ${resourceKinds[ongoingResource.kind]}` : '学习进度',
+      empty: !resources.length && !learning.value.directions.length,
       headline: ongoingResource?.name ?? '暂无在学资料',
       description: resources.length ? `在学 ${studying.length} 项 · 已学完 ${learned}/${resources.length} 项`
         : learning.value.directions.length ? `${learning.value.directions.length} 个学习方向` : '建立第一个学习方向',
@@ -128,20 +136,54 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
     hobbies: {
       description: lastHobby ? `${lastHobby.date} · ${lastHobby.name}` : '收藏作品或记录一次活动',
       to: lastHobby ? { name: 'hobbies', query: { hobby: lastHobby.hobbyId } } : undefined,
+      empty: !lastHobby,
     },
     moments: {
       description: lastMoment ? `${lastMoment.date ?? `${lastMoment.year} 年`} · ${lastMoment.title}` : '记录一个值得回看的时刻',
       to: lastMoment ? { name: 'moments', query: { year: lastMoment.year } } : undefined,
+      empty: !lastMoment,
     },
   }
 })
 
-const cards = computed(() => summaryModules.flatMap((module) => {
-  const name = module.name
-  if (!visible.value.includes(name)) return []
-  const { to = { name }, action = '打开板块', ...summary } = summaries.value[name]
-  return [{ ...module, ...summary, to, action, featured: featuredNames.has(name) }]
-}))
+// Cards with data come first and get the room; modules without data shrink to compact entries.
+// Spans fill each row of the 12-column grid: the annual plan takes half a row, other cards a quarter,
+// and a row that would be left short shares the free columns among its cards.
+function rowSpans(wide: boolean[]) {
+  const spans: number[] = []
+  let row: boolean[] = []
+  const close = () => {
+    const wideCount = row.filter(Boolean).length
+    const narrowCount = row.length - wideCount
+    const narrow = narrowCount ? (12 - wideCount * 6) / narrowCount : 0
+    spans.push(...row.map((isWide) => isWide ? (narrowCount ? 6 : 12 / wideCount) : narrow))
+    row = []
+  }
+  for (const isWide of wide) {
+    const used = row.reduce((sum, item) => sum + (item ? 6 : 3), 0)
+    if (used + (isWide ? 6 : 3) > 12) close()
+    row.push(isWide)
+  }
+  if (row.length) close()
+  return spans
+}
+
+const cards = computed(() => {
+  const all = summaryModules.flatMap((module) => {
+    const name = module.name
+    if (!visible.value.includes(name)) return []
+    const { to = { name }, action = '打开板块', empty = false, ...summary } = summaries.value[name]
+    return [{ ...module, ...summary, to, action, empty, featured: featuredNames.has(name) }]
+  })
+  const filled = all.filter((card) => !card.empty)
+  const spans = rowSpans(filled.map((card) => card.name === 'annual-plan'))
+  const compact = all.filter((card) => card.empty)
+  const lastRow = compact.length % 3 || 3
+  return [
+    ...filled.map((card, index) => ({ ...card, span: spans[index] })),
+    ...compact.map((card, index) => ({ ...card, span: index < compact.length - lastRow ? 4 : 12 / lastRow })),
+  ]
+})
 const available = computed(() => !loading.value && (cards.value.length > 0 || Boolean(error.value)))
 watch(available, (value) => emit('availability', value), { immediate: true })
 
@@ -192,8 +234,18 @@ onMounted(loadSummaries)
     <div v-if="!loading" class="bento-grid">
       <RouterLink
         v-for="card in cards" :key="card.name" :to="card.to" class="summary-card"
-        :class="[`span-${card.name}`, { 'is-featured': card.featured }]" :data-module="card.name"
+        :class="[`span-${card.name}`, { 'is-featured': card.featured, 'is-empty': card.empty }]"
+        :style="{ '--span': card.span }" :data-module="card.name"
       >
+        <template v-if="card.empty">
+          <AppIcon :name="card.icon" class="summary-icon" />
+          <span class="summary-compact-copy">
+            <h3>{{ card.label }}</h3>
+            <span class="summary-description">{{ card.description }}</span>
+          </span>
+          <AppIcon name="chevronRight" class="summary-compact-arrow" />
+        </template>
+        <template v-else>
         <div class="summary-head">
           <AppIcon :name="card.icon" class="summary-icon" />
           <h3>{{ card.label }}</h3>
@@ -222,6 +274,7 @@ onMounted(loadSummaries)
           :aria-label="card.progress.label" :value="card.progress.completed" :max="card.progress.total"
         />
         <span class="summary-action">{{ card.action }} <AppIcon name="chevronRight" /></span>
+        </template>
       </RouterLink>
     </div>
   </section>
@@ -255,7 +308,7 @@ onMounted(loadSummaries)
 .summary-card {
   display: flex;
   flex-direction: column;
-  grid-column: span 3;
+  grid-column: span var(--span, 3);
   gap: var(--space-4);
   min-width: 0;
   min-height: 168px;
@@ -268,20 +321,50 @@ onMounted(loadSummaries)
   transition: border-color var(--duration-fast) var(--ease);
 }
 
-.summary-card.span-annual-plan {
-  grid-column: span 6;
+.summary-card.span-annual-plan:not(.is-empty) {
   min-height: 220px;
   padding: var(--space-6);
 }
 
-.summary-card.span-career,
-.summary-card.span-learning {
-  grid-column: span 3;
+.summary-card.is-empty {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-4) var(--space-5);
 }
 
-.summary-card.span-hobbies,
-.summary-card.span-moments {
-  grid-column: span 6;
+.summary-compact-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+}
+
+.summary-compact-copy h3 {
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.summary-compact-copy .summary-description {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary-compact-arrow {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--faint);
+  transition: transform var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.summary-card.is-empty:hover .summary-compact-arrow,
+.summary-card.is-empty:focus-visible .summary-compact-arrow {
+  color: var(--ink);
+  transform: translateX(2px);
 }
 
 .summary-card:hover,
@@ -471,17 +554,8 @@ onMounted(loadSummaries)
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
-  .summary-card,
-  .summary-card.span-annual-plan,
-  .summary-card.span-career,
-  .summary-card.span-learning,
-  .summary-card.span-hobbies,
-  .summary-card.span-moments {
+  .summary-card {
     grid-column: span 3;
-  }
-
-  .summary-card.span-moments {
-    grid-column: span 6;
   }
 }
 
@@ -490,12 +564,7 @@ onMounted(loadSummaries)
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .summary-card,
-  .summary-card.span-annual-plan,
-  .summary-card.span-career,
-  .summary-card.span-learning,
-  .summary-card.span-hobbies,
-  .summary-card.span-moments {
+  .summary-card {
     grid-column: 1;
     min-height: 0;
   }

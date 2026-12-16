@@ -95,6 +95,36 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(page).to_have_url(f"{self.origin}/#/learning?resource={resource['id']}")
         expect(page.get_by_role("heading", name="摄影基础", exact=True)).to_be_in_viewport()
 
+    def test_board_entries_with_data_lead_and_empty_ones_shrink_to_compact_rows(self):
+        page = self.page
+        page.set_viewport_size({"width": 1440, "height": 900})
+        self.create("annual-goals", year=2026, title="摄影练习")
+        self.create("career-contacts", name="田老师", nextDate="2026-11-30")
+        self.create("health-records", kind="weight", date=str(TODAY), value=7030)
+        page.goto(self.origin)
+        summaries = page.get_by_role("region", name="模块摘要")
+        cards = summaries.locator(".summary-card")
+        expect(cards).to_have_count(9)
+        modules = cards.evaluate_all("cards => cards.map((card) => card.dataset.module)")
+        self.assertEqual(modules[:3], ["annual-plan", "career", "health"])
+        self.assertEqual(modules[3:], ["dreams", "wealth", "practice", "learning", "hobbies", "moments"])
+
+        boxes = {name: summaries.locator(f'[data-module="{name}"]').bounding_box() for name in modules}
+        grid = summaries.locator(".bento-grid").bounding_box()
+        self.assertEqual(boxes["annual-plan"]["y"], boxes["health"]["y"])
+        self.assertAlmostEqual(boxes["health"]["x"] + boxes["health"]["width"], grid["x"] + grid["width"], delta=1)
+        self.assertAlmostEqual(boxes["annual-plan"]["width"], grid["width"] / 2, delta=12)
+        for name in modules[3:]:
+            self.assertLess(boxes[name]["height"], boxes["career"]["height"] / 2, name)
+            self.assertGreater(boxes[name]["y"], boxes["career"]["y"], name)
+        self.assertEqual(boxes["dreams"]["y"], boxes["practice"]["y"])
+        self.assertAlmostEqual(
+            boxes["moments"]["x"] + boxes["moments"]["width"], grid["x"] + grid["width"], delta=1,
+        )
+        expect(summaries.locator('[data-module="wealth"]')).to_contain_text("填写第一次月度盘点")
+        summaries.locator('[data-module="practice"]').click()
+        expect(page).to_have_url(f"{self.origin}/#/practice?record=new")
+
     def test_linked_action_keeps_source_with_the_row_actions_across_widths(self):
         page = self.page
         skill = self.create("skills", name="协作沟通")
@@ -188,6 +218,9 @@ class DashboardBrowserTest(unittest.TestCase):
     def test_dashboard_reflows_and_hides_disabled_board_entries(self):
         page = self.page
         page.set_viewport_size({"width": 1440, "height": 900})
+        self.create("annual-goals", year=2026, title="摄影练习")
+        self.create("career-contacts", name="田老师", nextDate="2026-11-30")
+        self.create("health-records", kind="weight", date=str(TODAY), value=7030)
         page.goto(self.origin)
         panel = page.get_by_role("region", name="今日事项")
         summaries = page.get_by_role("region", name="模块摘要")
