@@ -58,7 +58,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
 }
 
 .task-progress-title {
-  color: var(--green);
+  color: var(--ink);
   font-weight: 600;
 }
 
@@ -128,7 +128,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
 .task-progress progress {
   display: block;
   width: 100%;
-  height: 8px;
+  height: 6px;
   accent-color: var(--green);
 }
 
@@ -148,12 +148,12 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
 
   progress::-webkit-progress-value {
     border-radius: 999px;
-    background: currentColor;
+    background: var(--tint-sheen), currentColor;
   }
 
   progress::-moz-progress-bar {
     border-radius: 999px;
-    background: currentColor;
+    background: var(--tint-sheen), currentColor;
   }
 }
 </style>

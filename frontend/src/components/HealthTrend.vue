@@ -85,9 +85,8 @@ watchEffect((onCleanup) => {
 
 <style scoped>
 .health-trend {
-  margin: var(--space-3) 0 0;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-4);
   border-radius: var(--radius-card);
   background: var(--surface-subtle);
 }

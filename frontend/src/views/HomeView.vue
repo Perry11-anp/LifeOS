@@ -323,13 +323,6 @@ onUnmounted(() => {
 
 .home-date-controls input {
   width: auto;
-  min-height: 36px;
-  padding: 4px 8px;
-}
-
-.home-date-controls .ghost-button {
-  min-height: 36px;
-  padding-inline: var(--space-2);
 }
 
 @media (width < 768px) {
@@ -358,27 +351,6 @@ onUnmounted(() => {
 .day-progress {
   display: block;
   width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 999px;
-  accent-color: var(--accent);
-  background: var(--line);
-}
-
-.day-progress::-webkit-progress-bar {
-  background: var(--line);
-}
-
-.day-progress::-webkit-progress-value {
-  border-radius: 999px;
-  background: var(--accent);
-  transition: width var(--duration) var(--ease);
-}
-
-.day-progress::-moz-progress-bar {
-  border-radius: 999px;
-  background: var(--accent);
 }
 
 .day-panel .add-form {
@@ -394,6 +366,11 @@ onUnmounted(() => {
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
+}
+
+/* Activities have no checkbox; their titles line up with the titles of the checkable rows. */
+.day-actions :deep(.health-action > :first-child) {
+  padding-inline-start: calc(22px + var(--space-3));
 }
 
 @media (width < 768px) {
@@ -413,7 +390,8 @@ onUnmounted(() => {
 
 .section-heading h2 {
   font-size: var(--heading-size);
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   line-height: 1.3;
 }
 
@@ -439,6 +417,20 @@ onUnmounted(() => {
   flex: 1;
   width: 100%;
   min-width: 0;
+}
+
+.day-panel .form-controls :is(input, .primary-button) {
+  min-height: 48px;
+}
+
+.day-panel .form-controls input {
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-lg);
+  font-size: 15px;
+}
+
+.day-panel .form-controls .primary-button {
+  padding-inline: var(--space-5);
 }
 
 #action-title, .home-dashboard :deep(.action-row) {

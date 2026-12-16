@@ -79,6 +79,8 @@ defineExpose({ focusCurrent })
 </template>
 
 <style scoped>
+/* A floating capsule of glass. The nav box still spans the bottom edge and the safe area,
+   so content padding and touch targets keep their measurements. */
 .mobile-navigation {
   position: fixed;
   z-index: 7;
@@ -87,26 +89,48 @@ defineExpose({ focusCurrent })
   grid-template-columns: repeat(5, minmax(0, 1fr));
   align-items: center;
   height: var(--mobile-bar-height);
-  padding-block: var(--space-1) calc(var(--space-1) + var(--safe-area-bottom));
-  padding-left: max(var(--space-2), var(--safe-area-left));
-  padding-right: max(var(--space-2), var(--safe-area-right));
-  border-top: 1px solid var(--line);
-  background: var(--chrome-surface);
+  padding-block: var(--space-3) calc(var(--space-3) + var(--safe-area-bottom));
+  padding-left: max(var(--space-5), var(--safe-area-left));
+  padding-right: max(var(--space-5), var(--safe-area-right));
+  pointer-events: none;
+}
+
+.mobile-navigation::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: var(--space-2) max(var(--space-3), var(--safe-area-right)) calc(var(--space-2) + var(--safe-area-bottom))
+    max(var(--space-3), var(--safe-area-left));
+  border-radius: var(--radius-pill);
+  background-color: var(--chrome-surface);
+  box-shadow:
+    var(--glass-rim),
+    0 1px 2px rgb(24 24 28 / 8%),
+    0 12px 32px -8px rgb(24 24 28 / 22%);
+  pointer-events: auto;
+}
+
+.mobile-navigation > * {
+  pointer-events: auto;
 }
 
 .mobile-nav-link {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: var(--space-1);
+  gap: 2px;
   min-height: var(--touch-target);
   min-width: var(--touch-target);
-  border-radius: var(--radius-md);
+  margin-inline: 2px;
+  border-radius: var(--radius-pill);
   color: var(--muted);
   font-size: var(--mobile-tab-text);
   line-height: 1;
   text-decoration: none;
-  transition: color var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease);
+  transition:
+    color var(--duration-fast) var(--ease),
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration) var(--ease-spring);
 }
 
 .mobile-nav-link,
@@ -116,12 +140,13 @@ defineExpose({ focusCurrent })
 }
 
 .mobile-nav-link[aria-current] {
+  background: var(--surface-selected);
   color: var(--accent);
   font-weight: 600;
 }
 
 .mobile-nav-link:active {
-  background: var(--surface-hover);
+  transform: scale(0.94);
 }
 
 .mobile-create {
@@ -133,12 +158,23 @@ defineExpose({ focusCurrent })
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--accent);
-  color: var(--surface);
+  background: var(--tint-sheen), var(--accent);
+  box-shadow: var(--tint-rim), 0 1px 2px rgb(14 53 39 / 28%), 0 8px 18px -6px var(--accent-glow);
+  color: #fff;
+  transition: transform var(--duration) var(--ease-spring), filter var(--duration-fast) var(--ease);
 }
 
 .mobile-create:active {
-  background: var(--accent-hover);
+  transform: scale(0.92);
+  filter: brightness(1.08);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .mobile-navigation::before {
+    background-color: var(--glass-nav-surface);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
 }
 
 .quick-create-sheet {
@@ -151,12 +187,11 @@ defineExpose({ focusCurrent })
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--line);
-  border-bottom: 0;
+  border: 0;
   border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
   background: var(--surface);
   color: var(--ink);
-  box-shadow: var(--shadow-float);
+  box-shadow: var(--glass-rim), var(--shadow-float);
 }
 
 .quick-create-sheet[open] {
@@ -209,11 +244,4 @@ defineExpose({ focusCurrent })
   to { transform: translateY(0); }
 }
 
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .mobile-navigation {
-    background-color: var(--glass-nav-surface);
-    -webkit-backdrop-filter: var(--frost);
-    backdrop-filter: var(--frost);
-  }
-}
 </style>

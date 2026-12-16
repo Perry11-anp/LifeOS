@@ -290,7 +290,8 @@ onMounted(loadSummaries)
 .home-summaries h2 {
   margin-bottom: var(--space-4);
   font-size: var(--heading-size);
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   line-height: 1.3;
 }
 
@@ -311,14 +312,18 @@ onMounted(loadSummaries)
   grid-column: span var(--span, 3);
   gap: var(--space-4);
   min-width: 0;
-  min-height: 168px;
+  min-height: 176px;
   padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: var(--radius-2xl);
   background-color: var(--surface);
+  box-shadow: var(--glass-rim), var(--shadow-glass);
   color: var(--ink);
   text-decoration: none;
-  transition: border-color var(--duration-fast) var(--ease);
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    box-shadow var(--duration) var(--ease),
+    transform var(--duration) var(--ease-spring);
 }
 
 .summary-card.span-annual-plan:not(.is-empty) {
@@ -332,6 +337,7 @@ onMounted(loadSummaries)
   gap: var(--space-3);
   min-height: 0;
   padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
 }
 
 .summary-compact-copy {
@@ -343,7 +349,7 @@ onMounted(loadSummaries)
 
 .summary-compact-copy h3 {
   font-size: var(--text-small);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -369,8 +375,12 @@ onMounted(loadSummaries)
 
 .summary-card:hover,
 .summary-card:focus-visible {
-  border-color: var(--line-strong);
-  background-color: var(--surface-hover);
+  box-shadow: var(--glass-rim), 0 2px 4px rgb(24 24 28 / 6%), 0 24px 48px -24px rgb(24 24 28 / 32%);
+  transform: translateY(-2px);
+}
+
+.summary-card:active {
+  transform: scale(0.985);
 }
 
 .summary-head {
@@ -381,14 +391,14 @@ onMounted(loadSummaries)
 }
 
 .summary-icon {
-  color: var(--faint);
+  color: var(--accent);
 }
 
 .summary-head h3 {
   margin: 0;
   overflow: hidden;
   font-size: var(--text-small);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -426,10 +436,10 @@ onMounted(loadSummaries)
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: var(--subheading-size);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.35;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
 
 .summary-metric {
@@ -443,11 +453,11 @@ onMounted(loadSummaries)
 
 .summary-metric strong {
   color: var(--ink);
-  font-size: 28px;
-  font-weight: 600;
+  font-size: 36px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
 .summary-metric strong span {
@@ -458,50 +468,31 @@ onMounted(loadSummaries)
 }
 
 .span-annual-plan .summary-metric strong {
-  font-size: 40px;
+  font-size: 48px;
 }
 
 .summary-progress {
   width: 100%;
-  height: 4px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 999px;
-  accent-color: var(--accent);
-  background: var(--line);
-}
-
-.summary-progress::-webkit-progress-bar {
-  background: var(--line);
-}
-
-.summary-progress::-webkit-progress-value {
-  border-radius: 999px;
-  background: var(--accent);
-}
-
-.summary-progress::-moz-progress-bar {
-  border-radius: 999px;
-  background: var(--accent);
 }
 
 .follow-up-date {
   display: grid;
   justify-items: center;
   gap: 2px;
-  min-width: 44px;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-xs);
+  min-width: 48px;
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
   color: var(--ink);
-  background: var(--surface-hover);
+  background: var(--surface-selected);
   font-size: 12px;
   line-height: 1.2;
 }
 
 .follow-up-date strong {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 .follow-up-date.overdue {
@@ -511,12 +502,17 @@ onMounted(loadSummaries)
 
 .summary-action {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
-  gap: var(--space-1);
-  margin-inline-start: calc(var(--space-2) * -1);
-  color: var(--muted);
+  gap: 2px;
+  min-height: 32px;
+  padding-inline: var(--space-3) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-selected);
+  color: var(--ink-soft);
   font-size: var(--text-caption);
   font-weight: 500;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
 .summary-action .app-icon {
@@ -528,24 +524,25 @@ onMounted(loadSummaries)
 
 .summary-card:hover .summary-action,
 .summary-card:focus-visible .summary-action {
-  color: var(--ink);
+  background: var(--tint-sheen), var(--accent);
+  color: #fff;
 }
 
 .summary-card:hover .summary-action .app-icon,
 .summary-card:focus-visible .summary-action .app-icon {
-  color: var(--ink);
+  color: #fff;
   transform: translateX(2px);
 }
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .summary-card {
-    background-color: rgb(252 252 250 / 74%);
+    background-color: rgb(255 255 255 / 68%);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
   }
 
   .summary-card:hover {
-    background-color: rgb(255 255 255 / 88%);
+    background-color: rgb(255 255 255 / 86%);
   }
 }
 
