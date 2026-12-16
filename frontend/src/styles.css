@@ -865,8 +865,10 @@ label {
   min-height: var(--space-8);
 }
 
-/* Secondary row actions appear on hover or keyboard focus; touch screens open them with the more button. */
-.action-row {
+/* Secondary row actions appear on hover or keyboard focus; touch screens open them with the more button.
+   Action rows keep them visible when narrow because they wrap onto their own line there. */
+.action-row,
+.hover-row {
   container-type: inline-size;
 }
 
@@ -883,6 +885,10 @@ label {
     .action-row:not(:hover, :focus-within) .row-optional {
       opacity: 0;
     }
+  }
+
+  .hover-row:not(:hover, :focus-within) .row-optional {
+    opacity: 0;
   }
 }
 

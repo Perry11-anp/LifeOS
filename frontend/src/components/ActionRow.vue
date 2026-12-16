@@ -5,6 +5,7 @@ import { currentActionLink, saveActionLink, updateAction } from '../api'
 import type { Action, PracticeResult } from '../api'
 import { actionDetailLink, patchPlannedAction } from '../planning'
 import AppIcon from './AppIcon.vue'
+import RowMoreButton from './RowMoreButton.vue'
 import PracticeResultForm from './PracticeResultForm.vue'
 import ActionSourceEditor from './ActionSourceEditor.vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
@@ -200,10 +201,7 @@ async function unlink() {
           <span v-if="showDate"> · <time :datetime="action.date">{{ action.date }}</time></span>
         </p>
       </div>
-      <button
-        type="button" class="icon-button row-more" :aria-expanded="moreOpen" :aria-controls="actionsId"
-        :aria-label="moreOpen ? '收起事项操作' : '更多事项操作'" @click="moreOpen = !moreOpen"
-      ><AppIcon name="more" /></button>
+      <RowMoreButton :expanded="moreOpen" label="事项操作" :controls="actionsId" @toggle="moreOpen = !moreOpen" />
       <div :id="actionsId" class="action-buttons row-optional" :class="{ expanded: moreOpen }" role="group" aria-label="事项操作">
         <HomeSourceLink
           v-if="detailLink && !hideSource && returnToPlan"

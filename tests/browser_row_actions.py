@@ -91,13 +91,14 @@ class RowActionsBrowserTest(unittest.TestCase):
             self.assertGreaterEqual(bounds["width"], 44)
             self.assertGreaterEqual(bounds["height"], 44)
 
-        more_top = more.bounding_box()["y"]
+        offset = more.bounding_box()["y"] - first.bounding_box()["y"]
         more.tap()
         collapse = first.get_by_role("button", name="收起事项操作")
         expect(collapse).to_have_attribute("aria-expanded", "true")
         expect(reschedule).to_be_visible()
-        self.assertEqual(collapse.bounding_box()["y"], more_top)
-        self.assertGreater(reschedule.bounding_box()["y"], more_top)
+        row_top = first.bounding_box()["y"]
+        self.assertEqual(collapse.bounding_box()["y"] - row_top, offset)
+        self.assertGreater(reschedule.bounding_box()["y"] - row_top, offset)
         expect(page.locator(".action-row", has_text="归还图书").get_by_role("button", name="改期")).to_be_hidden()
 
         reschedule.tap()
@@ -108,6 +109,77 @@ class RowActionsBrowserTest(unittest.TestCase):
         expect(swim.get_by_role("button", name="删除本次运动")).to_be_visible()
         swim.get_by_role("button", name="收起运动操作").tap()
         expect(swim.get_by_role("button", name="改期", exact=True)).to_be_hidden()
+
+    def seed_records(self, page):
+        for day, value in (("2026-11-21", 7100), ("2026-11-22", 7030)):
+            response = page.request.post(f"{self.origin}/api/health-records", data={
+                "kind": "weight", "date": day, "value": value,
+            })
+            self.assertTrue(response.ok, response.text())
+        for name, kind in (("储蓄", "asset"), ("信用卡", "liability")):
+            response = page.request.post(f"{self.origin}/api/wealth-items", data={"name": name, "kind": kind})
+            self.assertTrue(response.ok, response.text())
+
+    def test_desktop_health_and_wealth_rows_reveal_actions_on_hover_and_focus(self):
+        page = self.open_page(viewport={"width": 1440, "height": 900})
+        self.seed_records(page)
+        page.goto(f"{self.origin}/#/health")
+        history = page.get_by_role("list", name="健康记录历史").locator("li")
+        latest, earlier = history.nth(0), history.nth(1)
+        correct = latest.get_by_role("button", name="更正记录")
+        self.expect_opacity(correct, 0)
+        self.expect_opacity(latest.get_by_role("button", name="删除健康记录"), 0)
+        latest.hover()
+        self.expect_opacity(correct, 1)
+        self.expect_opacity(earlier.get_by_role("button", name="更正记录"), 0)
+        correct.click()
+        expect(page.get_by_role("form", name="健康数据")).to_be_visible()
+
+        page.get_by_text("全部运动安排", exact=True).click()
+        schedule = page.get_by_role("group", name="运动安排操作")
+        page.mouse.move(0, 0)
+        self.expect_opacity(schedule.get_by_role("button", name="设置结束日期"), 0)
+        schedule.get_by_role("button", name="设置结束日期").hover()
+        self.expect_opacity(schedule.get_by_role("button", name="设置结束日期"), 1)
+
+        page.goto(f"{self.origin}/#/wealth")
+        rename = page.get_by_role("button", name="更正储蓄名称")
+        page.mouse.move(0, 0)
+        self.expect_opacity(rename, 0)
+        expect(page.get_by_label("储蓄（元）")).to_be_visible()
+        page.get_by_label("储蓄（元）").focus()
+        self.expect_opacity(rename, 1)
+        self.expect_opacity(page.get_by_role("button", name="更正信用卡名称"), 0)
+        expect(page.get_by_role("button", name="更多储蓄项目操作")).to_be_hidden()
+
+    def test_touch_health_and_wealth_rows_open_actions_with_the_more_button(self):
+        page = self.open_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        self.seed_records(page)
+        page.goto(f"{self.origin}/#/health")
+        latest = page.get_by_role("list", name="健康记录历史").locator("li").nth(0)
+        more = latest.get_by_role("button", name="更多健康记录操作")
+        expect(latest.get_by_role("button", name="更正记录")).to_be_hidden()
+        more_box = more.bounding_box()
+        self.assertGreaterEqual(more_box["width"], 44)
+        self.assertGreaterEqual(more_box["height"], 44)
+        offset = more_box["y"] - latest.bounding_box()["y"]
+        more.tap()
+        collapse = latest.get_by_role("button", name="收起健康记录操作")
+        expect(collapse).to_have_attribute("aria-expanded", "true")
+        self.assertEqual(collapse.bounding_box()["y"] - latest.bounding_box()["y"], offset)
+        expect(latest.get_by_role("button", name="更正记录")).to_be_visible()
+        expect(page.get_by_role("list", name="健康记录历史").locator("li").nth(1)
+               .get_by_role("button", name="更正记录")).to_be_hidden()
+
+        page.goto(f"{self.origin}/#/wealth")
+        rename = page.get_by_role("button", name="更正储蓄名称")
+        expect(page.get_by_label("储蓄（元）")).to_be_visible()
+        expect(rename).to_be_hidden()
+        page.get_by_role("button", name="更多储蓄项目操作").tap()
+        expect(rename).to_be_visible()
+        expect(page.get_by_role("button", name="更正信用卡名称")).to_be_hidden()
+        page.get_by_role("button", name="收起储蓄项目操作").tap()
+        expect(rename).to_be_hidden()
 
 
 if __name__ == "__main__":

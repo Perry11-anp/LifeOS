@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { activityLink, deleteOccurrence, saveOccurrence } from '../health'
 import type { HealthActivity } from '../health'
 import AppIcon from './AppIcon.vue'
+import RowMoreButton from './RowMoreButton.vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
 import HomeSourceLink from './HomeSourceLink.vue'
 
@@ -83,10 +84,7 @@ async function removeActivity() {
           <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
             {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
           </button>
-          <button
-            type="button" class="icon-button row-more" :aria-expanded="moreOpen" :aria-controls="actionsId"
-            :aria-label="moreOpen ? '收起运动操作' : '更多运动操作'" @click="moreOpen = !moreOpen"
-          ><AppIcon name="more" /></button>
+          <RowMoreButton :expanded="moreOpen" label="运动操作" :controls="actionsId" @toggle="moreOpen = !moreOpen" />
         </div>
       </div>
     </div>
