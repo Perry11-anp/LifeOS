@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, useId } from 'vue'
 import { RouterLink } from 'vue-router'
 import { activityLink, deleteOccurrence, saveOccurrence } from '../health'
 import type { HealthActivity } from '../health'
@@ -16,6 +16,8 @@ const date = ref('')
 const minutes = ref<number | string>('')
 const error = ref('')
 const saving = ref(false)
+const moreOpen = ref(false)
+const actionsId = useId()
 
 function open(mode: 'result' | 'date') {
   editing.value = mode
@@ -58,27 +60,33 @@ async function removeActivity() {
           <span v-if="activity.originalDate !== activity.date"> · 原定 {{ activity.originalDate }}</span>
         </p>
       </div>
-      <div class="action-buttons" role="group" aria-label="运动操作">
-        <HomeSourceLink
-          v-if="showLink && returnToPlan"
-          :id="`daily-source-health-${activity.scheduleId}-${activity.originalDate}`"
-          class="link-action"
-          :to="activityLink(activity)"
-          :plan-date="planDate"
-        >查看来源<AppIcon name="chevronRight" /></HomeSourceLink>
-        <RouterLink v-else-if="showLink" class="link-action" :to="activityLink(activity)">
-          查看来源<AppIcon name="chevronRight" />
-        </RouterLink>
-        <button class="secondary-button" type="button" :disabled="saving" @click="open('date')">改期</button>
-        <div class="action-buttons-end">
-          <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
-            {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
-          </button>
+      <div class="health-buttons" role="group" aria-label="运动操作">
+        <div :id="actionsId" class="action-buttons row-optional" :class="{ expanded: moreOpen }">
+          <HomeSourceLink
+            v-if="showLink && returnToPlan"
+            :id="`daily-source-health-${activity.scheduleId}-${activity.originalDate}`"
+            class="link-action"
+            :to="activityLink(activity)"
+            :plan-date="planDate"
+          >查看来源<AppIcon name="chevronRight" /></HomeSourceLink>
+          <RouterLink v-else-if="showLink" class="link-action" :to="activityLink(activity)">
+            查看来源<AppIcon name="chevronRight" />
+          </RouterLink>
+          <button class="secondary-button" type="button" :disabled="saving" @click="open('date')">改期</button>
           <DeleteRecordButton
             :label="activity.minutes === null ? '删除本次运动' : '删除运动结果'"
             :details="activity.minutes === null ? '只移除这一天的安排。' : '本次运动会恢复为待完成。'"
             :disabled="saving" :remove="removeActivity"
           />
+        </div>
+        <div class="action-buttons">
+          <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
+            {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
+          </button>
+          <button
+            type="button" class="icon-button row-more" :aria-expanded="moreOpen" :aria-controls="actionsId"
+            :aria-label="moreOpen ? '收起运动操作' : '更多运动操作'" @click="moreOpen = !moreOpen"
+          ><AppIcon name="more" /></button>
         </div>
       </div>
     </div>
@@ -98,7 +106,13 @@ async function removeActivity() {
 
 <style scoped>
 .health-action { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.health-action .action-buttons { justify-content: flex-start; }
+.health-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+
+@media (hover: none) {
+  .health-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .health-buttons { display: contents; }
+  .health-buttons .action-buttons.expanded { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; }
+}
 [aria-current="true"] {
   padding-inline: var(--space-3);
   border-radius: var(--radius-control);

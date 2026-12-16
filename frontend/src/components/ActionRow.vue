@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, useId } from 'vue'
 import { RouterLink } from 'vue-router'
 import { currentActionLink, saveActionLink, updateAction } from '../api'
 import type { Action, PracticeResult } from '../api'
@@ -23,6 +23,8 @@ const pending = ref(false)
 const errorMessage = ref('')
 const editInput = ref<HTMLInputElement>()
 const editButton = ref<HTMLButtonElement>()
+const moreOpen = ref(false)
+const actionsId = useId()
 const detailLink = computed(() => actionDetailLink(props.action))
 const sourceLabels = {
   temporary: '临时事项', plan: '年度计划', practice: '刻意练习', project: '事业发展 · 项目',
@@ -198,7 +200,11 @@ async function unlink() {
           <span v-if="showDate"> · <time :datetime="action.date">{{ action.date }}</time></span>
         </p>
       </div>
-      <div class="action-buttons" role="group" aria-label="事项操作">
+      <button
+        type="button" class="icon-button row-more" :aria-expanded="moreOpen" :aria-controls="actionsId"
+        :aria-label="moreOpen ? '收起事项操作' : '更多事项操作'" @click="moreOpen = !moreOpen"
+      ><AppIcon name="more" /></button>
+      <div :id="actionsId" class="action-buttons row-optional" :class="{ expanded: moreOpen }" role="group" aria-label="事项操作">
         <HomeSourceLink
           v-if="detailLink && !hideSource && returnToPlan"
           :id="`daily-source-action-${action.id}`"
@@ -237,10 +243,6 @@ async function unlink() {
 </template>
 
 <style scoped>
-.action-row {
-  container-type: inline-size;
-}
-
 .action-completion {
   display: grid;
   place-items: center;
@@ -262,6 +264,17 @@ async function unlink() {
   .action-controls {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: var(--space-1);
+  }
+
+  .action-buttons {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+@media (hover: none) {
+  .action-controls {
+    grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
   .action-buttons {
