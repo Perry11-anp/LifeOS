@@ -213,17 +213,26 @@ async function unlink() {
         <RouterLink v-else-if="detailLink && !hideSource" class="link-action" :to="detailLink">
           查看来源<AppIcon name="chevronRight" />
         </RouterLink>
-        <button v-if="action.kind === 'practice' && action.completed" type="button" class="secondary-button" @click="startPracticeResult">
-          更正练习结果
-        </button>
-        <button type="button" class="secondary-button" :disabled="pending" @click="startReschedule">改期</button>
-        <button v-if="action.kind !== 'contact'" ref="editButton" type="button" class="secondary-button" :disabled="pending" @click="startEdit">更正</button>
+        <button
+          v-if="action.kind === 'practice' && action.completed"
+          type="button" class="icon-button" aria-label="更正练习结果" data-tooltip="更正练习结果" @click="startPracticeResult"
+        ><AppIcon name="clipboard" /></button>
+        <button
+          type="button" class="icon-button" aria-label="改期" data-tooltip="改期" :disabled="pending" @click="startReschedule"
+        ><AppIcon name="calendarEdit" /></button>
+        <button
+          v-if="action.kind !== 'contact'" ref="editButton"
+          type="button" class="icon-button" aria-label="更正" data-tooltip="更正" :disabled="pending" @click="startEdit"
+        ><AppIcon name="edit" /></button>
         <div class="action-buttons-end">
           <button
             v-if="canEditSource && (action.kind !== 'contact' || !action.completed)"
-            type="button" class="secondary-button" :disabled="pending" @click="startSourceEdit"
-          >设置关联</button>
-          <button v-if="canUnlink" type="button" class="secondary-button" :disabled="pending" @click="unlink">解除事项关联</button>
+            type="button" class="icon-button" aria-label="设置关联" data-tooltip="设置关联" :disabled="pending" @click="startSourceEdit"
+          ><AppIcon name="link" /></button>
+          <button
+            v-if="canUnlink"
+            type="button" class="icon-button" aria-label="解除事项关联" data-tooltip="解除事项关联" :disabled="pending" @click="unlink"
+          ><AppIcon name="linkOff" /></button>
           <DeleteRecordButton
             resource="actions"
             :id="action.id"
@@ -275,9 +284,10 @@ async function unlink() {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 
+  /* Opened actions line up under the more button that revealed them. */
   .action-buttons {
     grid-column: 1 / -1;
-    justify-content: flex-start;
+    justify-content: flex-end;
   }
 }
 </style>

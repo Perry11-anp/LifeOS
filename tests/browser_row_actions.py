@@ -110,6 +110,75 @@ class RowActionsBrowserTest(unittest.TestCase):
         swim.get_by_role("button", name="收起运动操作").tap()
         expect(swim.get_by_role("button", name="改期", exact=True)).to_be_hidden()
 
+    def post(self, page, resource, **fields):
+        response = page.request.post(f"{self.origin}/api/{resource}", data=fields)
+        self.assertTrue(response.ok, response.text())
+        return response.json()
+
+    def test_row_actions_are_icon_buttons_named_by_tooltips_above_them(self):
+        page = self.open_page(viewport={"width": 1440, "height": 900})
+        run = self.post(page, "health-schedules", name="晨跑", startsOn=str(TODAY), intervalDays=1)
+        done = page.request.patch(f"{self.origin}/api/health-occurrence", data={
+            "scheduleId": run["id"], "originalDate": str(TODAY), "performedOn": str(TODAY), "minutes": 30,
+        })
+        self.assertTrue(done.ok, done.text())
+        page.reload()
+        first = page.locator(".action-row", has_text="整理笔记")
+        run_row = page.locator(".action-row", has_text="晨跑")
+
+        first.hover()
+        names = ("改期", "更正", "设置关联", "删除事项")
+        controls = [first.get_by_role("button", name=name, exact=True) for name in names]
+        boxes = [control.bounding_box() for control in controls]
+        for control, name, box in zip(controls, names, boxes):
+            expect(control).to_have_attribute("data-tooltip", name)
+            expect(control).to_have_text("")
+            self.assertEqual((box["width"], box["height"]), (32, 32))
+        for previous, following in zip(boxes, boxes[1:]):
+            self.assertEqual(following["x"] - previous["x"] - previous["width"], 8)
+
+        controls[0].hover()
+        tooltip = controls[0].evaluate("""button => {
+            const style = getComputedStyle(button, '::after')
+            return { display: style.display, content: style.content, bottom: parseFloat(style.bottom) }
+        }""")
+        self.assertEqual(tooltip["display"], "block")
+        self.assertEqual(tooltip["content"], '"改期"')
+        self.assertGreater(tooltip["bottom"], boxes[0]["height"])
+
+        # A finished activity corrects its result from the row actions instead of a second main button.
+        expect(run_row.get_by_role("button", name="完成运动")).to_have_count(0)
+        correct = run_row.get_by_role("button", name="更正运动结果", exact=True)
+        self.expect_opacity(correct, 0)
+        run_row.hover()
+        self.expect_opacity(correct, 1)
+        expect(correct).to_have_attribute("data-tooltip", "更正运动结果")
+        expect(correct).to_have_text("")
+        run_delete = run_row.get_by_role("button", name="删除运动结果").bounding_box()
+        self.assertEqual(run_delete["x"] + run_delete["width"], boxes[-1]["x"] + boxes[-1]["width"])
+
+    def test_touch_row_opens_a_full_set_of_actions_on_one_line_under_the_more_button(self):
+        page = self.open_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        skill = self.post(page, "skills", name="指弹")
+        practice = self.post(page, "actions", kind="practice", title="练习音阶", date=str(TODAY), skillId=skill["id"])
+        saved = page.request.patch(f"{self.origin}/api/actions/{practice['id']}", data={
+            "result": {"minutes": 15, "practicedOn": str(TODAY)},
+        })
+        self.assertTrue(saved.ok, saved.text())
+        page.reload()
+        row = page.locator(".action-row", has_text="练习音阶")
+        row.get_by_role("button", name="更多事项操作").tap()
+        group = row.get_by_role("group", name="事项操作")
+        controls = [group.get_by_role("link", name="查看来源"), *(
+            group.get_by_role("button", name=name, exact=True)
+            for name in ("更正练习结果", "改期", "更正", "设置关联", "删除事项")
+        )]
+        boxes = [control.bounding_box() for control in controls]
+        self.assertEqual({box["y"] for box in boxes}, {boxes[0]["y"]})
+        self.assertTrue(all(min(box["width"], box["height"]) >= 44 for box in boxes))
+        collapse = row.get_by_role("button", name="收起事项操作").bounding_box()
+        self.assertEqual(boxes[-1]["x"] + boxes[-1]["width"], collapse["x"] + collapse["width"])
+
     def seed_records(self, page):
         for day, value in (("2026-11-21", 7100), ("2026-11-22", 7030)):
             response = page.request.post(f"{self.origin}/api/health-records", data={

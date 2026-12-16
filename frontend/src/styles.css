@@ -308,7 +308,8 @@ h1, h2, h3, h4 {
 }
 
 .icon-button:hover:enabled {
-  background: var(--surface-hover);
+  background: var(--glass-fill);
+  box-shadow: var(--glass-rim), var(--glass-shadow);
   color: var(--ink);
 }
 
@@ -322,6 +323,7 @@ h1, h2, h3, h4 {
 
 :is(.ghost-button, .icon-button, .danger-button):active:enabled {
   background: var(--surface-pressed);
+  box-shadow: none;
 }
 
 .primary-button:disabled,
@@ -483,6 +485,18 @@ h1, h2, h3, h4 {
   display: block;
   opacity: 1;
   transform: translate(0, -50%);
+}
+
+.icon-button[data-tooltip]::after {
+  left: 50%;
+  top: auto;
+  bottom: calc(100% + var(--space-2));
+  transform: translate(-50%, 4px);
+}
+
+.icon-button[data-tooltip]:hover::after,
+.icon-button[data-tooltip]:focus-visible::after {
+  transform: translate(-50%, 0);
 }
 
 @media (pointer: coarse) {
@@ -1090,7 +1104,7 @@ input.action-checkbox::after {
 .action-buttons-end {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
 }
 
 .action-buttons {
@@ -1098,7 +1112,7 @@ input.action-checkbox::after {
   justify-content: flex-end;
 }
 
-.action-buttons :is(.link-action, .secondary-button) {
+.action-buttons .link-action {
   min-height: var(--space-8);
   padding: 0 var(--space-3);
   border: 0;
@@ -1106,19 +1120,6 @@ input.action-checkbox::after {
   font-size: var(--text-caption);
   line-height: 1;
   white-space: nowrap;
-}
-
-.action-buttons .secondary-button:enabled {
-  background: transparent;
-  box-shadow: none;
-  color: var(--muted);
-  transform: none;
-}
-
-.action-buttons .secondary-button:hover:enabled {
-  background: var(--glass-fill);
-  box-shadow: var(--glass-rim), var(--glass-shadow);
-  color: var(--ink);
 }
 
 .action-buttons .link-action:hover {
@@ -1145,6 +1146,11 @@ input.action-checkbox::after {
 
 .row-more {
   display: none;
+}
+
+.row-more[aria-expanded="true"] {
+  background: var(--surface-selected);
+  color: var(--ink);
 }
 
 @media (hover: hover) {
@@ -1176,9 +1182,19 @@ input.action-checkbox::after {
 }
 
 @media (width < 768px) or (pointer: coarse) {
-  .action-buttons :is(.link-action, .secondary-button, .primary-button, .icon-button) {
+  .action-buttons :is(.link-action, .primary-button, .icon-button) {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
+  }
+
+  /* 44px targets already hold the glyphs apart, so a full set of row actions fits one phone-width line. */
+  .action-buttons.row-optional,
+  .action-buttons-end {
+    gap: 0;
+  }
+
+  .action-buttons.row-optional .link-action {
+    padding-inline: var(--space-2);
   }
 }
 

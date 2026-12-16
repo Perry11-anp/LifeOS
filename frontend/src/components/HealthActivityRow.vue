@@ -73,7 +73,14 @@ async function removeActivity() {
           <RouterLink v-else-if="showLink" class="link-action" :to="activityLink(activity)">
             查看来源<AppIcon name="chevronRight" />
           </RouterLink>
-          <button class="secondary-button" type="button" :disabled="saving" @click="open('date')">改期</button>
+          <button
+            v-if="activity.minutes !== null"
+            class="icon-button" type="button" aria-label="更正运动结果" data-tooltip="更正运动结果" :disabled="saving"
+            @click="open('result')"
+          ><AppIcon name="clipboard" /></button>
+          <button
+            class="icon-button" type="button" aria-label="改期" data-tooltip="改期" :disabled="saving" @click="open('date')"
+          ><AppIcon name="calendarEdit" /></button>
           <DeleteRecordButton
             :label="activity.minutes === null ? '删除本次运动' : '删除运动结果'"
             :details="activity.minutes === null ? '只移除这一天的安排。' : '本次运动会恢复为待完成。'"
@@ -81,8 +88,8 @@ async function removeActivity() {
           />
         </div>
         <div class="action-buttons">
-          <button class="primary-button" type="button" :disabled="saving" @click="open('result')">
-            {{ activity.minutes === null ? '完成运动' : '更正运动结果' }}
+          <button v-if="activity.minutes === null" class="primary-button" type="button" :disabled="saving" @click="open('result')">
+            完成运动
           </button>
           <RowMoreButton :expanded="moreOpen" label="运动操作" :controls="actionsId" @toggle="moreOpen = !moreOpen" />
         </div>
@@ -104,12 +111,17 @@ async function removeActivity() {
 
 <style scoped>
 .health-action { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
-.health-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); }
+.health-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+
+/* The more button only exists for touch; without it a completed row's last group would hold an empty gap open. */
+@media (hover: hover) {
+  .health-buttons > .action-buttons:not(.row-optional) { display: contents; }
+}
 
 @media (hover: none) {
   .health-action { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .health-buttons { display: contents; }
-  .health-buttons .action-buttons.expanded { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; }
+  .health-buttons .action-buttons.expanded { grid-row: 2; grid-column: 1 / -1; justify-content: flex-end; }
 }
 [aria-current="true"] {
   padding-inline: var(--space-3);

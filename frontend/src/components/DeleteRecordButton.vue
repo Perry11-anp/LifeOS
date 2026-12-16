@@ -92,6 +92,10 @@ async function submit() {
 </template>
 
 <style scoped>
+.record-delete > .icon-button:hover:enabled {
+  color: var(--error);
+}
+
 .record-delete-dialog {
   position: fixed;
   inset: 0;
