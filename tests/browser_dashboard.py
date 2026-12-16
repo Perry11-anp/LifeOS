@@ -27,28 +27,26 @@ class DashboardBrowserTest(unittest.TestCase):
         self.assertTrue(response.ok, response.text())
         return response.json()
 
-    def test_today_widgets_show_progress_and_jump_to_the_pending_item(self):
+    def test_day_panel_shows_progress_and_adds_from_the_top_of_the_list(self):
         first = self.create("actions", title="整理笔记")
-        second = self.create("actions", title="归还图书")
+        self.create("actions", title="归还图书")
         self.page.goto(self.origin)
-        overview = self.page.get_by_role("region", name="事项概览")
-        progress = overview.get_by_role("progressbar", name="今日事项完成进度")
+        panel = self.page.get_by_role("region", name="今日事项")
+        progress = panel.get_by_role("progressbar", name="今日事项完成进度")
         expect(progress).to_have_attribute("aria-valuetext", "已完成 0 / 2 项")
-        expect(overview.get_by_text("整理笔记", exact=True)).to_be_visible()
-        overview.get_by_role("button", name="查看事项").click()
-        row = self.page.locator(f"#daily-action-{first['id']}")
-        expect(row).to_be_focused()
+        expect(panel.get_by_text("0 / 2", exact=True)).to_be_visible()
 
-        row.get_by_role("checkbox").click()
+        composer = panel.get_by_role("form", name="新增事项")
+        first_row = self.page.locator(f"#daily-action-{first['id']}")
+        self.assertLess(composer.bounding_box()["y"], first_row.bounding_box()["y"])
+        first_row.get_by_role("checkbox").click()
         expect(progress).to_have_attribute("aria-valuetext", "已完成 1 / 2 项")
-        expect(overview.get_by_text("归还图书", exact=True)).to_be_visible()
-        overview.get_by_role("button", name="查看事项").click()
-        row = self.page.locator(f"#daily-action-{second['id']}")
-        expect(row).to_be_focused()
-        row.get_by_role("checkbox").click()
-        expect(overview.get_by_text("所有事项已完成")).to_be_visible()
-        overview.get_by_role("button", name="新增事项").click()
-        expect(self.page.get_by_role("textbox", name="事项名称")).to_be_focused()
+
+        composer.get_by_role("textbox", name="事项名称").fill("预约体检")
+        composer.get_by_role("button", name="添加事项").click()
+        expect(panel.get_by_role("checkbox", name="为「预约体检」标记完成")).to_be_visible()
+        expect(progress).to_have_attribute("aria-valuetext", "已完成 1 / 3 项")
+        expect(self.page.get_by_role("region", name="事项概览")).to_have_count(0)
 
     def test_featured_cards_use_real_data_and_open_the_matching_records(self):
         page = self.page
@@ -122,6 +120,8 @@ class DashboardBrowserTest(unittest.TestCase):
         for width in (1920, 1440, 1024, 768, 390, 375, 320):
             with self.subTest(width=width):
                 page.set_viewport_size({"width": width, "height": 844})
+                # The sidebar collapses after the resize; measure once the layout has settled.
+                page.wait_for_timeout(250)
                 row_box = row.bounding_box()
                 title_box = title.bounding_box()
                 buttons = [control.bounding_box() for control in controls]
@@ -189,7 +189,7 @@ class DashboardBrowserTest(unittest.TestCase):
         page = self.page
         page.set_viewport_size({"width": 1440, "height": 900})
         page.goto(self.origin)
-        overview = page.get_by_role("region", name="事项概览")
+        panel = page.get_by_role("region", name="今日事项")
         summaries = page.get_by_role("region", name="模块摘要")
         cards = summaries.locator(".summary-card")
         expect(cards).to_have_count(9)
@@ -197,10 +197,6 @@ class DashboardBrowserTest(unittest.TestCase):
         career = summaries.locator('[data-module="career"]')
         self.assertEqual(annual.bounding_box()["y"], career.bounding_box()["y"])
         self.assertGreater(annual.bounding_box()["width"], career.bounding_box()["width"] * 1.5)
-        self.assertLess(
-            overview.locator(".overview-progress").bounding_box()["y"],
-            overview.locator(".overview-next").bounding_box()["y"],
-        )
 
         for width in (768, 390, 320):
             with self.subTest(width=width):
@@ -211,14 +207,10 @@ class DashboardBrowserTest(unittest.TestCase):
                 if width <= 390:
                     self.assertGreater(cards.last.bounding_box()["y"], cards.first.bounding_box()["y"])
                     self.assertAlmostEqual(cards.first.bounding_box()["width"], summaries.bounding_box()["width"])
-                    self.assertGreater(
-                        overview.locator(".overview-next").bounding_box()["y"],
-                        overview.locator(".overview-progress").bounding_box()["y"],
-                    )
 
         response = page.request.patch(f"{self.origin}/api/settings", data={"homeSummaries": []})
         self.assertTrue(response.ok, response.text())
         page.reload()
-        expect(overview.get_by_text("今天还没有事项。")).to_be_visible()
+        expect(panel.get_by_text("今天还没有事项。")).to_be_visible()
         expect(summaries).to_have_count(0)
         expect(page.get_by_role("button", name="板块入口")).to_have_count(0)

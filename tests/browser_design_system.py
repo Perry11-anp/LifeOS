@@ -113,25 +113,25 @@ class DesignSystemBrowserTest(unittest.TestCase):
     def test_home_bento_uses_varied_spans_and_stays_within_viewport(self):
         page = self.page
         page.goto(self.origin)
-        expect(page.get_by_role("region", name="事项概览")).to_be_visible()
+        expect(page.get_by_role("region", name="今日事项")).to_be_visible()
         layout = page.evaluate("""() => {
             const box = (selector) => document.querySelector(selector).getBoundingClientRect()
             const annual = box('[data-module="annual-plan"]')
             const career = box('[data-module="career"]')
             const day = box('.day-panel')
-            const overview = box('.home-overview')
+            const summaries = box('.home-summaries')
             return {
                 annual: { y: annual.y, width: annual.width },
                 career: { y: career.y, width: career.width },
-                day: { y: day.y, right: day.right },
-                overview: { y: overview.y },
+                day: { left: day.left, right: day.right },
+                summaries: { left: summaries.left, right: summaries.right },
                 scroll: document.documentElement.scrollWidth,
                 viewport: document.documentElement.clientWidth,
             }
         }""")
         self.assertEqual(layout["annual"]["y"], layout["career"]["y"])
         self.assertGreater(layout["annual"]["width"], layout["career"]["width"] * 1.5)
-        self.assertEqual(layout["day"]["y"], layout["overview"]["y"])
+        self.assertEqual(layout["day"], layout["summaries"])
         self.assertEqual(layout["scroll"], layout["viewport"])
 
         for width, height in ((1920, 1080), (1280, 800), (1024, 768), (768, 900), (390, 844), (320, 720)):
@@ -150,7 +150,7 @@ class DesignSystemBrowserTest(unittest.TestCase):
             const values = {}
             const style = getComputedStyle(document.querySelector('.day-panel'))
             values.panelRadius = parseFloat(style.borderTopLeftRadius)
-            values.panelPadding = parseFloat(getComputedStyle(document.querySelector('.day-panel .action-list')).paddingTop)
+            values.panelPadding = parseFloat(getComputedStyle(document.querySelector('.day-panel')).paddingTop)
             values.headerGap = parseFloat(getComputedStyle(document.querySelector('.brand')).gap)
             values.navGap = parseFloat(getComputedStyle(document.querySelector('.sidebar nav')).gap)
             values.buttonHeight = parseFloat(getComputedStyle(document.querySelector('.primary-button')).height)

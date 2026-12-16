@@ -175,7 +175,7 @@ class AppearanceBrowserTest(unittest.TestCase):
         page.get_by_role("button", name="删除事项").click()
         expect(page.get_by_role("alertdialog")).to_be_visible()
         decorative = (".sidebar", ".summary-card", ".record-delete-dialog")
-        work = (".panel.day-panel", ".panel.home-shortcuts")
+        work = (".panel.day-panel",)
         can_blur = page.evaluate("""() => (
             CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)')
         )""")

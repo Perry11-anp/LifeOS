@@ -227,7 +227,7 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
                 select_action("新增事项")
                 action = f"手机事项 {width}"
                 draft = page.get_by_role("textbox", name="事项名称", exact=True)
-                expect(page.get_by_role("region", name="快捷操作")).to_be_focused()
+                expect(page.get_by_role("form", name="新增事项")).to_be_focused()
                 draft.fill(action)
                 page.get_by_role("button", name="添加事项", exact=True).tap()
                 expect(page.get_by_role("checkbox", name=f"为「{action}」标记完成")).to_be_visible()
@@ -269,5 +269,5 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
                 plan_date.fill((TODAY - timedelta(days=1)).isoformat())
                 expect(page.get_by_role("heading", name="每日计划", exact=True)).to_be_visible()
                 select_action("新增事项")
-                expect(page.get_by_role("region", name="快捷操作")).to_be_focused()
+                expect(page.get_by_role("form", name="新增事项")).to_be_focused()
                 expect(plan_date).to_have_value(TODAY.isoformat())

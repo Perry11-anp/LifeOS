@@ -320,7 +320,7 @@ class WindowsReleaseTest(unittest.TestCase):
                     expect(sheet).to_be_visible()
                     sheet.get_by_text("新增事项", exact=True).click()
                     expect(sheet).to_be_hidden()
-                    expect(page.get_by_role("region", name="快捷操作")).to_be_focused()
+                    expect(page.get_by_role("form", name="新增事项")).to_be_focused()
 
     def test_complete_backup_restored_into_blank_profile(self):
         guide = RELEASE.with_name("USER_GUIDE.txt")

@@ -48,7 +48,7 @@ class HomeBrowserTest(unittest.TestCase):
         with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin, isolated_browser() as browser:
             page = self.visit_home(browser, origin)
             nav = page.get_by_role("navigation")
-            shortcuts = page.get_by_role("region", name="快捷操作")
+            shortcuts = page.get_by_role("region", name="今日事项")
             summaries = page.get_by_role("region", name="模块摘要")
             expect(summaries.get_by_role("heading", level=3)).to_have_count(9)
             shortcuts.get_by_role("link", name="记健康数据").click()

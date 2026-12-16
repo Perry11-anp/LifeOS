@@ -7,7 +7,6 @@ import ActionRow from '../components/ActionRow.vue'
 import HomeSummaries from '../components/HomeSummaries.vue'
 import HomeSourceLink from '../components/HomeSourceLink.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
-import TaskProgress from '../components/TaskProgress.vue'
 import type { HealthActivity } from '../health'
 import { clearDailyPlanOrigin, readDailyPlanOrigin, restoreDailyPlanOrigin } from '../home-source'
 import { useQuickCreate } from '../quick-create'
@@ -45,16 +44,10 @@ const completedCount = computed(
 const totalCount = computed(() => (day.value?.actions.length ?? 0) + Number(Boolean(day.value?.wealthReview))
   + (day.value?.healthActivities?.length ?? 0))
 
-const pendingItem = computed(() => {
-  const review = day.value?.wealthReview
-  if (review && !review.completed) {
-    return { title: `${monthNumber(review.month)} 月月底盘点`, target: 'daily-wealth' }
-  }
-  const action = day.value?.actions.find((item) => !item.completed)
-  if (action) return { title: action.title, target: `daily-action-${action.id}` }
-  const activity = day.value?.healthActivities?.find((item) => item.minutes === null)
-  if (activity) return { title: activity.name, target: activityTarget(activity) }
-})
+const progressLabel = computed(() => selectedDate.value ? '每日事项完成进度' : '今日事项完成进度')
+const progressText = computed(() => totalCount.value
+  ? `已完成 ${completedCount.value} / ${totalCount.value} 项`
+  : selectedDate.value ? '这一天还没有事项。' : '今天还没有事项。')
 
 function activityTarget(activity: HealthActivity) {
   return `daily-activity-${activity.scheduleId}-${activity.originalDate}`
@@ -216,110 +209,87 @@ onUnmounted(() => {
       </button>
     </div>
 
-    <div v-if="day && !loading && !loadError" class="home-bento">
-      <section v-if="!loading && !loadError" class="panel day-panel" :aria-label="selectedDate ? '每日事项' : '今日事项'">
-        <div class="action-list">
-          <div class="section-heading">
-            <h2>事项</h2>
-            <span v-if="totalCount" class="section-count">{{ completedCount }} / {{ totalCount }}</span>
-          </div>
-          <ul v-if="totalCount">
-            <li v-if="day.wealthReview" id="daily-wealth" class="action-row wealth-reminder" tabindex="-1">
-              <div>
-                <p class="action-title" :class="{ completed: day.wealthReview.completed }">
-                  {{ monthNumber(day.wealthReview.month) }} 月月底盘点
-                </p>
-                <p class="action-source">财富管理 · {{ day.wealthReview.completed ? '已完成' : '待完成' }}</p>
-              </div>
-              <div class="action-buttons">
-                <HomeSourceLink
-                  id="daily-source-wealth" class="link-action" :to="wealthMonthLink(day.wealthReview.month)"
-                  :plan-date="selectedDate"
-                >
-                  打开月度盘点 <AppIcon name="chevronRight" />
-                </HomeSourceLink>
-              </div>
-            </li>
-            <ActionRow
-              v-for="action in day.actions"
-              :id="`daily-action-${action.id}`"
-              :key="action.id"
-              :action="action"
-              tabindex="-1"
-              can-edit-source
-              return-to-plan
-              :plan-date="selectedDate"
-              @updated="replaceAction"
-              @deleted="removeAction"
-            />
-            <HealthActivityRow
-              v-for="activity in day.healthActivities" :key="`${activity.scheduleId}-${activity.originalDate}`"
-              :id="activityTarget(activity)" :activity="activity" tabindex="-1"
-              show-link return-to-plan :plan-date="selectedDate" @updated="replaceHealthActivity"
-            />
-          </ul>
-          <p v-else class="empty-action-list">暂无事项记录</p>
+    <section v-if="day && !loading && !loadError" class="panel day-panel" :aria-label="selectedDate ? '每日事项' : '今日事项'">
+      <div class="section-heading">
+        <div class="day-heading">
+          <h2>事项</h2>
+          <span v-if="totalCount" class="section-count">{{ completedCount }} / {{ totalCount }}</span>
         </div>
-      </section>
+        <div v-if="!selectedDate" class="day-shortcuts">
+          <RouterLink class="link-action" :to="{ name: 'practice', query: { record: 'new' } }">
+            <AppIcon name="repeat" />记一次练习
+          </RouterLink>
+          <RouterLink class="link-action" :to="{ name: 'health', query: { record: 'new' } }">
+            <AppIcon name="health" />记健康数据
+          </RouterLink>
+        </div>
+      </div>
+      <progress
+        class="day-progress" :class="{ 'is-empty': !totalCount }" :aria-label="progressLabel"
+        :aria-valuetext="progressText" :value="completedCount" :max="Math.max(totalCount, 1)"
+      ></progress>
 
-      <section class="home-overview" aria-label="事项概览">
-        <div class="overview-card overview-progress">
-          <TaskProgress
-            variant="ring" :label="selectedDate ? '每日事项完成进度' : '今日事项完成进度'"
-            :completed="completedCount" :total="totalCount"
-            :empty="selectedDate ? '这一天还没有事项。' : '今天还没有事项。'"
-          />
-        </div>
-        <div class="overview-card overview-next">
-          <h2>{{ selectedDate ? '待完成事项' : '下一件事' }}</h2>
-          <p class="next-item-title">{{ pendingItem?.title ?? (totalCount ? '所有事项已完成' : '暂无待办') }}</p>
-          <div v-if="pendingItem || !selectedDate" class="overview-actions">
-            <button v-if="pendingItem" type="button" class="link-action" @click="focusDashboardTarget(pendingItem.target)">
-              查看事项 <AppIcon name="chevronDown" />
-            </button>
-            <button v-if="!selectedDate" type="button" class="link-action" @click="focusDashboardTarget('action-title')">
-              新增事项 <AppIcon name="chevronDown" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section
-        v-if="!selectedDate" ref="action-composer" class="panel home-shortcuts" aria-labelledby="home-shortcuts" tabindex="-1"
+      <form
+        v-if="!selectedDate" ref="action-composer" class="add-form" aria-label="新增事项" tabindex="-1"
+        @submit.prevent="submitAction"
       >
-        <form class="add-form" @submit.prevent="submitAction">
-          <div class="section-heading">
-            <h2 id="home-shortcuts">快捷操作</h2>
+        <label for="action-title" class="sr-only">事项名称</label>
+        <div class="form-controls">
+          <input
+            id="action-title"
+            v-model="draft"
+            type="text"
+            maxlength="200"
+            autocomplete="off"
+            placeholder="接下来要做什么？"
+            :readonly="saving"
+          />
+          <button type="submit" class="primary-button" :disabled="saving || loading || Boolean(loadError) || !draft.trim()">
+            <AppIcon name="plus" />
+            {{ saving ? '正在添加…' : '添加事项' }}
+          </button>
+        </div>
+        <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
+        <p class="sr-only" role="status">{{ saveNotice }}</p>
+      </form>
+
+      <ul v-if="totalCount" class="day-actions">
+        <li v-if="day.wealthReview" id="daily-wealth" class="action-row wealth-reminder" tabindex="-1">
+          <div>
+            <p class="action-title" :class="{ completed: day.wealthReview.completed }">
+              {{ monthNumber(day.wealthReview.month) }} 月月底盘点
+            </p>
+            <p class="action-source">财富管理 · {{ day.wealthReview.completed ? '已完成' : '待完成' }}</p>
           </div>
-          <label for="action-title">事项名称</label>
-          <div class="form-controls">
-            <input
-              id="action-title"
-              v-model="draft"
-              type="text"
-              maxlength="200"
-              autocomplete="off"
-              placeholder="接下来要做什么？"
-              :readonly="saving"
-            />
-            <button type="submit" class="primary-button" :disabled="saving || loading || Boolean(loadError) || !draft.trim()">
-              <AppIcon name="plus" />
-              {{ saving ? '正在添加…' : '添加事项' }}
-            </button>
+          <div class="action-buttons">
+            <HomeSourceLink
+              id="daily-source-wealth" class="link-action" :to="wealthMonthLink(day.wealthReview.month)"
+              :plan-date="selectedDate"
+            >
+              打开月度盘点 <AppIcon name="chevronRight" />
+            </HomeSourceLink>
           </div>
-          <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
-          <p class="sr-only" role="status">{{ saveNotice }}</p>
-          <div class="planning-controls">
-            <RouterLink class="link-action" :to="{ name: 'practice', query: { record: 'new' } }">
-              <AppIcon name="repeat" />记一次练习
-            </RouterLink>
-            <RouterLink class="link-action" :to="{ name: 'health', query: { record: 'new' } }">
-              <AppIcon name="health" />记健康数据
-            </RouterLink>
-          </div>
-        </form>
-      </section>
-    </div>
+        </li>
+        <ActionRow
+          v-for="action in day.actions"
+          :id="`daily-action-${action.id}`"
+          :key="action.id"
+          :action="action"
+          tabindex="-1"
+          can-edit-source
+          return-to-plan
+          :plan-date="selectedDate"
+          @updated="replaceAction"
+          @deleted="removeAction"
+        />
+        <HealthActivityRow
+          v-for="activity in day.healthActivities" :key="`${activity.scheduleId}-${activity.originalDate}`"
+          :id="activityTarget(activity)" :activity="activity" tabindex="-1"
+          show-link return-to-plan :plan-date="selectedDate" @updated="replaceHealthActivity"
+        />
+      </ul>
+      <p v-else class="empty-action-list">{{ progressText }}</p>
+    </section>
     <HomeSummaries v-if="!selectedDate" @availability="hasSummaries = $event" @settled="summariesLoaded" />
   </div>
 </template>
@@ -368,76 +338,66 @@ onUnmounted(() => {
   }
 }
 
-.home-bento {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  align-items: stretch;
-  gap: var(--space-4);
-}
-
 .day-panel {
-  grid-column: span 8;
-  grid-row: span 2;
-}
-
-.home-overview {
-  display: grid;
-  grid-column: span 4;
-  gap: var(--space-4);
-}
-
-.home-shortcuts {
-  grid-column: span 4;
-}
-
-.overview-card {
-  display: grid;
-  align-content: space-between;
-  gap: var(--space-3);
-  min-width: 0;
   padding: var(--space-6);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-panel);
 }
 
-.overview-next h2 {
-  color: var(--muted);
-  font-size: var(--text-caption);
-  font-weight: 500;
+.day-heading {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
 }
 
-.next-item-title {
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
-  font-size: var(--subheading-size);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.35;
-}
-
-.overview-actions {
+.day-shortcuts {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
-  margin-inline-start: calc(var(--space-2) * -1);
+  margin-inline-end: calc(var(--space-2) * -1);
 }
 
-.overview-actions .link-action {
+.day-progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
   border: 0;
-  background: transparent;
+  border-radius: 999px;
+  accent-color: var(--accent);
+  background: var(--line);
 }
 
-.day-panel .action-list {
-  padding: var(--space-6);
+.day-progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+.day-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width var(--duration) var(--ease);
+}
+
+.day-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.day-panel .add-form {
+  margin-top: var(--space-5);
+  scroll-margin-top: 80px;
+}
+
+.day-panel .add-form:focus {
+  outline: none;
+}
+
+.day-actions {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 @media (width < 768px) {
-  .day-panel .action-list {
+  .day-panel {
     padding-inline: var(--space-4);
   }
 }
@@ -446,8 +406,9 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
 }
 
 .section-heading h2 {
@@ -463,23 +424,9 @@ onUnmounted(() => {
 }
 
 .empty-action-list {
-  margin-top: var(--space-2);
+  margin-top: var(--space-4);
   color: var(--faint);
   font-size: var(--text-small);
-}
-
-.home-shortcuts h2 {
-  font-size: var(--heading-size);
-  font-weight: 600;
-  line-height: 1.3;
-}
-
-.home-shortcuts label {
-  display: block;
-  margin: var(--space-4) 0 var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-caption);
-  font-weight: 500;
 }
 
 .form-controls {
@@ -494,18 +441,12 @@ onUnmounted(() => {
   min-width: 0;
 }
 
-.home-shortcuts .planning-controls {
-  gap: var(--space-1);
-  margin-top: var(--space-3);
-  margin-inline-start: calc(var(--space-2) * -1);
-}
-
 #action-title, .home-dashboard :deep(.action-row) {
   scroll-margin-top: 80px;
 }
 
 @media (pointer: coarse) {
-  .home-dashboard :is(.overview-actions button, .home-date-controls input, .home-date-controls button, .home-shortcuts .primary-button) {
+  .home-dashboard :is(.home-date-controls input, .home-date-controls button, .add-form .primary-button, .day-shortcuts .link-action) {
     min-height: 44px;
   }
 }
@@ -518,28 +459,7 @@ onUnmounted(() => {
   gap: var(--space-2);
 }
 
-@container (max-width: 900px) {
-  .home-bento {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .day-panel,
-  .home-overview,
-  .home-shortcuts {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .home-overview {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  }
-}
-
-@container (max-width: 680px) {
-  .home-overview {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
+@container (max-width: 560px) {
   .form-controls {
     flex-wrap: wrap;
   }
