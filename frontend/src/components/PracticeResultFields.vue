@@ -56,7 +56,7 @@ input, textarea {
   padding: 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
-  background: var(--field-surface);
+  background-color: var(--field-surface);
   color: var(--ink);
   font: inherit;
   font-weight: 400;

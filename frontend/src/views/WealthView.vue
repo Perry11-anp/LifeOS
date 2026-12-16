@@ -248,11 +248,11 @@ watch(year, () => {
 .wealth-progress { margin-top: var(--space-6); }
 
 .month-control select {
-  min-height: 38px;
-  padding: 8px 12px;
+  min-height: 40px;
+  padding: 8px 36px 8px 12px;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
-  background: var(--field-surface);
+  background-color: var(--field-surface);
   color: inherit;
   font: inherit;
 }

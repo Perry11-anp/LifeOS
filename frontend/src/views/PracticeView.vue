@@ -501,6 +501,10 @@ onMounted(loadPractice)
   padding: var(--panel-padding);
 }
 
+.practice-panel + .practice-panel {
+  margin-top: var(--space-6);
+}
+
 .practice-heading {
   display: flex;
   flex-wrap: wrap;
@@ -590,12 +594,16 @@ input, select, textarea {
   width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
-  background: var(--field-surface);
+  border-radius: var(--radius-field);
+  background-color: var(--field-surface);
   color: var(--ink);
   font: inherit;
   font-size: var(--text-small);
   font-weight: 400;
+}
+
+select {
+  padding-right: 36px;
 }
 
 textarea {
