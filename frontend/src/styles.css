@@ -865,6 +865,39 @@ label {
   min-height: var(--space-8);
 }
 
+/* Secondary row actions appear on hover or keyboard focus; touch screens open them with the more button. */
+.action-row {
+  container-type: inline-size;
+}
+
+.row-more {
+  display: none;
+}
+
+@media (hover: hover) {
+  .row-optional {
+    transition: opacity var(--duration-fast) var(--ease);
+  }
+
+  @container (min-width: 521px) {
+    .action-row:not(:hover, :focus-within) .row-optional {
+      opacity: 0;
+    }
+  }
+}
+
+@media (hover: none) {
+  .row-more {
+    display: inline-flex;
+    width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  .row-optional:not(.expanded) {
+    display: none;
+  }
+}
+
 @media (width < 768px) or (pointer: coarse) {
   .action-buttons :is(.link-action, .secondary-button, .primary-button, .icon-button) {
     min-width: var(--touch-target);
