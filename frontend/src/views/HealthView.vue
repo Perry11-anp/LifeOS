@@ -38,6 +38,51 @@ const selectedDate = computed(() => {
   return typeof value === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) ? value : undefined
 })
 const history = computed(() => data.value?.records.filter((record) => filter.value === 'all' || filter.value === record.kind))
+function daysBefore(date: string, days: number) {
+  const day = new Date(`${date}T00:00:00Z`)
+  day.setUTCDate(day.getUTCDate() - days)
+  return day.toISOString().slice(0, 10)
+}
+
+function signedWeight(delta: number) {
+  const value = Math.abs(delta) / 100
+  return `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${value} 公斤`
+}
+
+function duration(minutes: number) {
+  const hours = Math.floor(minutes / 60)
+  const rest = Math.round(minutes % 60)
+  return hours ? `${hours} 小时${rest ? ` ${rest} 分` : ''}` : `${rest} 分钟`
+}
+
+// The overview leads with the latest weight and compares it with the last weighing at least a week earlier,
+// falling back to the earliest one; sleep and exercise summarise the seven days up to today.
+const overview = computed(() => {
+  if (!data.value) return
+  const { records, today } = data.value
+  const weights = records.filter((record) => record.kind === 'weight')
+  const latest = weights[0]
+  const weekBefore = latest && daysBefore(latest.date, 7)
+  const reference = latest && (weights.find((record) => record.date <= weekBefore!) ?? weights[weights.length - 1])
+  const since = daysBefore(today, 6)
+  const recent = records.filter((record) => record.date >= since && record.date <= today)
+  const sleep = recent.filter((record) => record.kind === 'sleep')
+  const exercise = recent.filter((record) => record.kind === 'exercise')
+  if (!latest && !sleep.length && !exercise.length) return
+  return {
+    weight: latest && {
+      value: latest.value / 100,
+      date: latest.date,
+      change: reference && reference !== latest
+        ? { text: signedWeight(latest.value - reference.value), since: reference.date }
+        : undefined,
+    },
+    sleep: sleep.length ? duration(sleep.reduce((sum, record) => sum + record.value, 0) / sleep.length) : undefined,
+    sleepNights: sleep.length,
+    exercise: exercise.length ? exercise.reduce((sum, record) => sum + record.value, 0) : undefined,
+    exerciseCount: exercise.length,
+  }
+})
 const completedActivities = computed(() => (data.value?.activities ?? []).filter((activity) => activity.performedOn))
 
 const activityColumns = computed(() => {
@@ -166,6 +211,34 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
   </div>
   <p v-else-if="!data" class="loading" role="status">正在读取健康记录…</p>
   <div v-if="data" class="planning-view">
+    <section v-if="overview" class="panel planning-panel stat-panel" aria-label="健康概览">
+      <div class="stat-row" style="--stat-count: 2">
+        <div v-if="overview.weight" class="stat stat-primary">
+          <p class="stat-label">当前体重</p>
+          <p class="stat-hero">{{ overview.weight.value }}<span>公斤</span></p>
+          <p class="stat-meta">
+            <span v-if="overview.weight.change">
+              较 <time :datetime="overview.weight.change.since">{{ overview.weight.change.since }}</time>&nbsp;<strong
+                class="stat-delta">{{ overview.weight.change.text }}</strong> ·
+            </span>
+            <span>记录于 <time :datetime="overview.weight.date">{{ overview.weight.date }}</time></span>
+          </p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">近 7 天平均睡眠</p>
+          <p v-if="overview.sleep" class="stat-value">{{ overview.sleep }}</p>
+          <p v-else class="stat-value stat-empty">暂无记录</p>
+          <p v-if="overview.sleep" class="stat-meta">{{ overview.sleepNights }} 晚记录</p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">近 7 天运动</p>
+          <p v-if="overview.exercise" class="stat-value">{{ overview.exercise }}<span>分钟</span></p>
+          <p v-else class="stat-value stat-empty">暂无记录</p>
+          <p v-if="overview.exercise" class="stat-meta">{{ overview.exerciseCount }} 次</p>
+        </div>
+      </div>
+      <HealthTrend :records="data.records" kind="weight" />
+    </section>
     <section class="panel planning-panel" aria-labelledby="activities">
       <div class="planning-header">
         <h2 id="activities">活动安排</h2>
@@ -283,7 +356,6 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
           <button class="secondary-button" type="button" @click="recordForm = undefined">取消</button>
         </div>
       </form>
-      <HealthTrend :records="data.records" kind="weight" />
       <HealthTrend :records="data.records" kind="sleep" />
       <label class="planning-controls health-filter">筛选记录
         <select v-model="filter"><option value="all">全部</option>
