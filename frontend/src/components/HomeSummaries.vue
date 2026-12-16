@@ -6,6 +6,7 @@ import AppIcon from './AppIcon.vue'
 import { readCareer } from '../career'
 import type { Contact } from '../career'
 import { healthKinds, healthValue, readHealth } from '../health'
+import type { HealthRecord } from '../health'
 import { dashboardRecordKey } from '../home-source'
 import { readHobbies, readLearning, readMoments, resourceKinds } from '../library'
 import { monthGoalLink, readPlanning, readPractice } from '../planning'
@@ -63,6 +64,8 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
   const nextContact = followUps[0]
   const overdue = Boolean(nextContact && careerData && nextContact.nextDate < careerData.today)
   const lastHealth = health.value?.records[0]
+  // The newest weight leads, as on the health page; otherwise the newest record of any kind.
+  const featuredHealth = health.value?.records.find((record) => record.kind === 'weight') ?? lastHealth
   const resources = learning.value?.resources ?? []
   const studying = resources.filter((resource) => resource.status === 'active')
   const ongoingResource = studying[0]
@@ -107,12 +110,18 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
         : undefined,
     } : { description: '跟进安排暂不可用' },
     health: {
-      description: lastHealth ? `${lastHealth.date} · ${lastHealth.name || healthKinds[lastHealth.kind]} ${healthValue(lastHealth)}` : '记录第一条健康数据',
+      caption: featuredHealth
+        ? featuredHealth.kind === 'weight' ? '当前体重' : featuredHealth.name || `最近${healthKinds[featuredHealth.kind]}`
+        : undefined,
+      metric: featuredHealth ? healthMetric(featuredHealth) : undefined,
+      description: featuredHealth ? `记录于 ${featuredHealth.date}` : '记录第一条健康数据',
       to: lastHealth ? undefined : { name: 'health', query: { record: 'new' } },
       empty: !lastHealth,
     },
     wealth: {
-      description: wealth.value?.month ? `${monthLabel(wealth.value.month)} · 净资产 ${money(wealth.value.netWorth)}` : '填写第一次月度盘点',
+      caption: wealth.value?.month ? '净资产' : undefined,
+      metric: wealth.value?.month ? { value: money(wealth.value.netWorth), label: '' } : undefined,
+      description: wealth.value?.month ? `${monthLabel(wealth.value.month)}盘点` : '填写第一次月度盘点',
       to: wealth.value?.month ? wealthMonthLink(wealth.value.month) : undefined,
       empty: !wealth.value?.month,
     },
@@ -145,6 +154,11 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
     },
   }
 })
+
+function healthMetric(record: HealthRecord) {
+  const [value, label] = healthValue(record).split(' ')
+  return { value, label }
+}
 
 // Cards with data come first and get the room; modules without data shrink to compact entries.
 // Spans fill each row of the 12-column grid: the annual plan takes half a row, other cards a quarter,

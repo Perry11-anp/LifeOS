@@ -56,7 +56,9 @@ class HomeBrowserTest(unittest.TestCase):
             page.get_by_role("button", name="保存健康记录").click()
             expect(page.get_by_text("71.25 公斤")).to_be_visible()
             nav.get_by_role("link", name="首页总览").click()
-            expect(summaries.get_by_text("体重 71.25 公斤")).to_be_visible()
+            health_card = summaries.locator('[data-module="health"]')
+            expect(health_card).to_contain_text("当前体重")
+            expect(health_card).to_contain_text("71.25公斤")
 
             shortcuts.get_by_role("link", name="记一次练习").click()
             page.get_by_label("技能名称").fill("钢琴")
