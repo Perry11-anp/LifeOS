@@ -722,6 +722,93 @@ summary:hover {
   color: var(--ink);
 }
 
+/* Segmented control (SegmentedControl.vue): equal choices in a recessed track; the checked one rides a raised
+   glass thumb. Each label reserves its semibold width so choosing never shifts the row. */
+.segmented-control {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-selected);
+  box-shadow: inset 0 0.5px 1px rgb(24 24 28 / 8%);
+}
+
+.segmented-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.segmented-option > .segmented-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: inherit;
+}
+
+.segmented-option > span {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.segmented-option > span::after {
+  content: attr(data-label);
+  content: attr(data-label) / "";
+  height: 0;
+  overflow: hidden;
+  font-weight: 600;
+  visibility: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.segmented-option:hover {
+  color: var(--ink);
+}
+
+.segmented-option:has(:checked) {
+  background: var(--glass-fill), #fff;
+  box-shadow: var(--glass-rim), var(--glass-shadow);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.segmented-option:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+@media (forced-colors: active) {
+  .segmented-option:has(:checked) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 progress {
   vertical-align: middle;
   accent-color: var(--accent);
@@ -1418,6 +1505,10 @@ input.action-checkbox::after {
   summary {
     min-height: var(--touch-target);
     align-content: center;
+  }
+
+  .segmented-option {
+    min-height: calc(var(--touch-target) - 6px);
   }
 }
 

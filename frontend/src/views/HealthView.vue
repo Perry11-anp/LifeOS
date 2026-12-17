@@ -7,6 +7,7 @@ import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
 import HealthTrend from '../components/HealthTrend.vue'
 import RowActions from '../components/RowActions.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import { deleteOccurrence, healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
 import type { HealthRecord } from '../health'
@@ -19,6 +20,10 @@ const busy = ref(false)
 const loadError = ref('')
 const error = ref('')
 const filter = ref<'all' | HealthRecord['kind']>('all')
+const filterOptions = [
+  { value: 'all', label: '全部' },
+  ...(Object.keys(healthKinds) as HealthRecord['kind'][]).map((kind) => ({ value: kind, label: healthKinds[kind] })),
+] as const
 const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; date: string; name: string; value: number | string }>()
 const recordComposer = useTemplateRef<HTMLFormElement>('record-composer')
 const scheduleForm = ref<{ name: string; startsOn: string; intervalDays: number; endsOn: string }>()
@@ -340,11 +345,7 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
         </div>
       </form>
       <HealthTrend :records="data.records" kind="sleep" />
-      <label class="planning-controls health-filter">筛选记录
-        <select v-model="filter"><option value="all">全部</option>
-          <option v-for="(kind, key) in healthKinds" :key="key" :value="key">{{ kind }}</option>
-        </select>
-      </label>
+      <SegmentedControl v-model="filter" class="health-filter" label="筛选记录" :options="filterOptions" />
       <ul v-if="history?.length" class="planning-action-list" aria-label="健康记录历史">
         <li
           v-for="record in history" :key="record.id ?? `${record.scheduleId}-${record.originalDate}`"
@@ -379,20 +380,5 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
 <style scoped>
 .health-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
 .planning-year input { width: 10rem; }
-.health-filter select {
-  min-height: 40px;
-  padding: 8px 36px 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  background-color: var(--field-surface);
-  color: inherit;
-  font: inherit;
-}
-
-@media (width < 768px) {
-  .health-filter select {
-    min-height: var(--touch-target);
-    font-size: var(--subheading-size);
-  }
-}
+.health-filter { margin-top: var(--space-4); }
 </style>
