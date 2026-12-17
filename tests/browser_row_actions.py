@@ -157,6 +157,9 @@ class RowActionsBrowserTest(unittest.TestCase):
         page.keyboard.press("Escape")
         expect(tooltip).to_be_hidden()
         expect(controls[1]).to_be_focused()
+        controls[1].hover()
+        expect(tooltip).to_have_text("更正")
+        expect(tooltip).to_be_visible()
 
         # A finished activity corrects its result from the row actions instead of a second main button.
         expect(run_row.get_by_role("button", name="完成运动")).to_have_count(0)

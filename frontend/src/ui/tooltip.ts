@@ -10,7 +10,6 @@ let tip: HTMLDivElement | undefined
 let owner: HTMLElement | null = null // trigger whose tooltip is shown
 let hovered = false // the shown tooltip opened from the pointer rather than keyboard focus
 let pointed: HTMLElement | null = null // trigger under the pointer, its tooltip included
-let muted: HTMLElement | null = null // trigger closed with Esc, until the pointer or focus leaves it
 let timer = 0
 
 function triggerOf(target: EventTarget | null) {
@@ -55,8 +54,8 @@ function show(trigger: HTMLElement, byPointer: boolean) {
 function point(next: HTMLElement | null) {
   if (next === pointed) return
   pointed = next
-  if (next !== muted) muted = null
-  if (next && !muted) later(() => show(next, true), owner && hovered ? 0 : hoverDelay)
+  // A trigger shows its tooltip once per visit: after Esc it stays closed until the pointer leaves and returns.
+  if (next) later(() => show(next, true), owner && hovered ? 0 : hoverDelay)
   else if (owner && hovered) later(hide, leaveDelay)
   else window.clearTimeout(timer)
 }
@@ -70,7 +69,6 @@ export function installTooltips() {
   })
   document.addEventListener('focusin', (event) => {
     const trigger = triggerOf(event.target)
-    muted = null
     if (trigger?.matches(':focus-visible')) show(trigger, trigger === pointed)
     else if (owner && !hovered) hide()
   })
@@ -82,7 +80,6 @@ export function installTooltips() {
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopImmediatePropagation()
-      muted = owner
     }
     hide()
   }, true)
