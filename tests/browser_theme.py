@@ -84,10 +84,7 @@ class ThemeBrowserTest(unittest.TestCase):
         page.goto(self.origin)
         expect(page.locator("html")).to_have_css("background-color", DARK_CANVAS)
 
-    def test_dark_text_and_filled_controls_stay_readable(self):
-        page = self.open_page(color_scheme="dark")
-        page.goto(self.origin)
-        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    def assert_text_readable(self, page):
         text = ("--ink", "--muted", "--faint", "--accent-ink", "--error")
         contrast = page.evaluate(CONTRAST, [
             *((token, surface) for token in text for surface in ("--surface", "--canvas", "--surface-subtle")),
@@ -96,6 +93,18 @@ class ThemeBrowserTest(unittest.TestCase):
         for pair, ratio in contrast.items():
             with self.subTest(pair=pair):
                 self.assertGreaterEqual(ratio, 4.5)
+
+    def test_light_text_stays_readable(self):
+        page = self.open_page(color_scheme="light")
+        page.goto(self.origin)
+        expect(page.locator("html")).to_have_attribute("data-theme", "light")
+        self.assert_text_readable(page)
+
+    def test_dark_text_and_filled_controls_stay_readable(self):
+        page = self.open_page(color_scheme="dark")
+        page.goto(self.origin)
+        expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+        self.assert_text_readable(page)
 
         # White labels sit on the deeper fills: the main button and the delete confirmation.
         filled = page.evaluate("""() => {
