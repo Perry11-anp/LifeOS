@@ -213,7 +213,10 @@ class CareerBrowserTest(unittest.TestCase):
             page.get_by_label("认识背景").fill("读书会认识")
             page.get_by_label("联系频率（天）").fill("14")
             page.get_by_role("button", name="保存联系人").click()
-            page.get_by_role("button", name="记录沟通").click()
+            record = page.get_by_role("button", name="记录沟通")
+            # The filled main action keeps white text on blue rather than the plain buttons' gray.
+            expect(record).to_have_css("color", "rgb(255, 255, 255)")
+            record.click()
             page.get_by_label("沟通日期").fill("2026-11-18")
             page.get_by_label("沟通要点").fill("约好看初稿")
             page.get_by_label("安排下次跟进").fill(TODAY)
