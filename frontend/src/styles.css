@@ -595,6 +595,13 @@ progress {
   box-shadow: inset -1px 0 0 var(--line);
 }
 
+/* Forced colors drop the shadow line and the gray backdrop, so the sidebar draws a real edge there. */
+@media (forced-colors: active) {
+  .sidebar {
+    border-inline-end: 1px solid CanvasText;
+  }
+}
+
 .sidebar-overlay .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
