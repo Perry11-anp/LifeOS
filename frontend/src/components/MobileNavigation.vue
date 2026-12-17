@@ -141,7 +141,7 @@ defineExpose({ focusCurrent })
 
 .mobile-nav-link[aria-current] {
   background: var(--surface-selected);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 

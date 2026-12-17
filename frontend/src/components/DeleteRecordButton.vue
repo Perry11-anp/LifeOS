@@ -113,12 +113,12 @@ async function submit() {
 }
 
 .record-delete-dialog::backdrop {
-  background: rgb(24 24 24 / 32%);
+  background: var(--modal-backdrop);
 }
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .record-delete-dialog {
-    background-color: rgb(252 252 250 / 92%);
+    background-color: var(--dialog-glass);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
   }
@@ -148,13 +148,13 @@ async function submit() {
 }
 
 .record-delete-dialog .danger-button:enabled {
-  border-color: var(--error);
-  background: var(--error);
+  border-color: var(--error-fill);
+  background: var(--error-fill);
   color: #fff;
 }
 
 .record-delete-dialog .danger-button:hover:enabled {
-  border-color: var(--error-strong);
-  background: var(--error-strong);
+  border-color: var(--error-fill-hover);
+  background: var(--error-fill-hover);
 }
 </style>

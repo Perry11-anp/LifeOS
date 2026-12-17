@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import AppUpdate from '../components/AppUpdate.vue'
+import SegmentedControl from '../components/SegmentedControl.vue'
 import {
   notifyDataReplaced, previewBackup, readSettings, resetAllData, resetConfirmation, restoreBackup, saveSettings, summaryModules,
 } from '../settings'
 import type { SummaryModule } from '../settings'
+import { setThemePreference, themeOptions, themePreference } from '../theme'
 import { androidApp, cloudMode, lifeosFetch } from '../transport'
 
 const summaries = ref<SummaryModule[]>()
@@ -224,6 +226,15 @@ onMounted(loadWindowsVersion)
   <div class="planning-view">
     <AppUpdate v-if="showUpdate || windowsVersion" :refresh-block="refreshBlock" :windows-version="windowsVersion" />
 
+    <section class="panel planning-panel" aria-labelledby="appearance-heading">
+      <h2 id="appearance-heading">外观</h2>
+      <p class="planning-meta">跟随系统时随设备的浅色或深色设置切换。此选择只保存在当前浏览器或桌面应用中。</p>
+      <SegmentedControl
+        class="appearance-control" label="外观模式" :options="themeOptions"
+        :model-value="themePreference" @update:model-value="setThemePreference"
+      />
+    </section>
+
     <section class="panel planning-panel" aria-label="首页摘要设置">
       <h2>首页摘要设置</h2>
       <p v-if="loading" role="status" class="loading">正在读取设置…</p>
@@ -311,6 +322,10 @@ onMounted(loadWindowsVersion)
 </template>
 
 <style scoped>
+.appearance-control {
+  margin-top: var(--space-4);
+}
+
 .backup-picker {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
