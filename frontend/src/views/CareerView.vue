@@ -563,7 +563,7 @@ onMounted(() => {
 .career-card :is(span, time) { color: var(--muted); font-size: var(--text-caption); }
 .communication-note p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .career-todo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: var(--space-10); }
-.career-todo > label { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
+.career-todo > label { display: flex; align-items: center; gap: var(--space-2); min-width: 0; min-height: var(--space-6); overflow-wrap: anywhere; }
 @media (max-width: 540px) {
   .career-board { grid-template-columns: minmax(0, 1fr); }
 }
