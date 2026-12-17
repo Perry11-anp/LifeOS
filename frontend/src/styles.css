@@ -82,12 +82,6 @@
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
-.primary-button,
-.add-button--primary {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-
 .secondary-button {
   border-color: var(--line-strong);
 }
@@ -96,6 +90,12 @@
 .icon-button,
 .add-button {
   color: var(--muted);
+}
+
+.primary-button,
+.add-button--primary {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .icon-button,
