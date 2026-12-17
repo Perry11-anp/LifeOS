@@ -7,6 +7,7 @@ import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
+import RowActions from '../components/RowActions.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import {
   createProjectTodo, moveCommunication, projectStages, readCareer, saveCommunication, saveContact, saveProject,
@@ -365,7 +366,7 @@ onMounted(() => {
           <h4>项目 To Do</h4>
           <p>已完成 {{ selectedProject.completedTodos }} / {{ selectedProject.todos.length }} 项</p>
           <ul v-if="selectedProject.todos.length">
-            <li v-for="todo in selectedProject.todos" :key="todo.id">
+            <li v-for="todo in selectedProject.todos" :key="todo.id" class="career-todo hover-row">
               <label>
                 <input
                   type="checkbox"
@@ -375,10 +376,15 @@ onMounted(() => {
                 />
                 {{ todo.title }}
               </label>
-              <button class="secondary-button" type="button" :disabled="saving" :aria-label="'编辑 To Do：' + todo.title" @click="editTodo(todo)">编辑 To Do</button>
-              <DeleteRecordButton
-                resource="career-todos" :id="todo.id" label="删除 To Do" :name="todo.title" :disabled="saving" @deleted="todoDeleted(todo.id)"
-              />
+              <RowActions label="To Do 操作">
+                <button
+                  class="icon-button" type="button" :disabled="saving" :aria-label="'编辑 To Do：' + todo.title" data-tooltip="编辑 To Do"
+                  @click="editTodo(todo)"
+                ><AppIcon name="edit" /></button>
+                <DeleteRecordButton
+                  resource="career-todos" :id="todo.id" label="删除 To Do" :name="todo.title" :disabled="saving" @deleted="todoDeleted(todo.id)"
+                />
+              </RowActions>
             </li>
           </ul>
           <form class="planning-form" @submit.prevent="submitTodo">
@@ -501,16 +507,18 @@ onMounted(() => {
         <div class="planning-subsection">
           <h4>沟通历史</h4>
           <ul v-if="communications.length" class="planning-action-list">
-            <li v-for="record in communications" :key="record.id" class="communication-note">
+            <li v-for="record in communications" :key="record.id" class="communication-note hover-row">
               <div class="planning-header">
                 <time :datetime="record.date">{{ record.date }}</time>
-                <div class="planning-actions">
-                  <button class="secondary-button" type="button" @click="editCommunication(record)">更正沟通</button>
+                <RowActions label="沟通操作">
+                  <button
+                    class="icon-button" type="button" aria-label="更正沟通" data-tooltip="更正沟通" @click="editCommunication(record)"
+                  ><AppIcon name="edit" /></button>
                   <DeleteRecordButton
                     resource="career-communications" :id="record.id" label="删除沟通" :disabled="saving"
                     :details="record.actionId ? '已完成的跟进事项会保留。' : undefined" @deleted="communicationDeleted(record.id)"
                   />
-                </div>
+                </RowActions>
               </div>
               <p>{{ record.notes }}</p>
             </li>
@@ -552,6 +560,8 @@ onMounted(() => {
 .career-card[aria-current="true"] { background: var(--active); }
 .career-card :is(span, time) { color: var(--muted); font-size: var(--text-caption); }
 .communication-note p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.career-todo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: var(--space-10); }
+.career-todo > label { display: flex; align-items: center; gap: var(--space-2); min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 540px) {
   .career-board { grid-template-columns: minmax(0, 1fr); }
 }

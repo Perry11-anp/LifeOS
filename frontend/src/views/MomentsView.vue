@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import RowActions from '../components/RowActions.vue'
 import { readMoments, saveMoment, useLibraryRecords } from '../library'
 import type { Moment } from '../library'
 import { useQuickCreate } from '../quick-create'
@@ -122,17 +123,19 @@ function submitMoment() {
           <ul class="planning-action-list timeline">
             <li
               v-for="record in data.moments.filter((item) => item.year === year)" :id="`moment-${record.id}`"
-              :key="record.id" :aria-current="record.id === linkedMoment?.id ? 'true' : undefined" tabindex="-1"
+              :key="record.id" class="hover-row" :aria-current="record.id === linkedMoment?.id ? 'true' : undefined" tabindex="-1"
             >
               <div class="planning-header">
                 <h4>{{ record.title }}</h4>
-                <div class="planning-actions">
-                  <button class="secondary-button" type="button" @click="openMoment(record)">更正时刻</button>
+                <RowActions label="重要时刻操作">
+                  <button
+                    class="icon-button" type="button" aria-label="更正时刻" data-tooltip="更正时刻" @click="openMoment(record)"
+                  ><AppIcon name="edit" /></button>
                   <DeleteRecordButton
                     resource="moments" :id="record.id" label="删除重要时刻" :name="record.title" :disabled="saving"
                     @deleted="momentDeleted(record.id)"
                   />
-                </div>
+                </RowActions>
               </div>
               <p class="planning-meta">{{ record.date ?? `只记得 ${year} 年` }}</p>
               <p v-if="record.significance" class="significance">{{ record.significance }}</p>

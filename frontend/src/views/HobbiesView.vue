@@ -2,10 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
+import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import CloudWorkImage from '../components/CloudWorkImage.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
+import RowActions from '../components/RowActions.vue'
 import { encodeImage, moveHobbyEntry, readHobbies, saveCollection, saveHobbyEntry, useLibraryRecords } from '../library'
 import type { Collection, HobbyEntry } from '../library'
 import { cloudMode } from '../transport'
@@ -172,16 +174,18 @@ function pictureDeleted(id: number) {
         <section v-for="column in entryColumns" :key="column.kind" class="record-board-column" :aria-label="column.label">
           <h3>{{ column.label }}</h3>
           <p v-if="!entries.some((entry) => entry.kind === column.kind)" class="planning-meta">暂无记录</p>
-          <article v-for="entry in entries.filter((item) => item.kind === column.kind)" :key="entry.id" class="planning-subsection">
+          <article v-for="entry in entries.filter((item) => item.kind === column.kind)" :key="entry.id" class="planning-subsection hover-row">
             <div class="planning-header">
               <h4>{{ entry.name }}</h4>
-              <div class="planning-actions">
-                <button class="secondary-button" type="button" @click="openEntry(entry)">编辑记录</button>
+              <RowActions label="爱好记录操作">
+                <button
+                  class="icon-button" type="button" aria-label="编辑记录" data-tooltip="编辑记录" @click="openEntry(entry)"
+                ><AppIcon name="edit" /></button>
                 <DeleteRecordButton
                   resource="hobby-entries" :id="entry.id" label="删除爱好记录" :name="entry.name" :disabled="saving"
                   :details="entry.attachmentId ? '随记录一起删除作品图片。' : undefined" @deleted="entryDeleted(entry.id)"
                 />
-              </div>
+              </RowActions>
             </div>
             <p class="planning-meta">
               {{ entry.kind === 'work' ? '作品' : '活动' }} · <time :datetime="entry.date">{{ entry.date }}</time>

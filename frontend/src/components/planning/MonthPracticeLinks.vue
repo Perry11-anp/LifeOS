@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import AppIcon from '../AppIcon.vue'
 import { patchPlannedAction, readPractice } from '../../planning'
 import type { Action } from '../../api'
 
@@ -48,8 +49,10 @@ function setLink(actionId: number, monthGoalId: number | null) {
       <ul v-if="attached.length" class="planning-action-list">
         <li v-for="action in attached" :key="action.id" class="planning-header">
           <RouterLink :to="{ name: 'practice', query: { action: action.id } }">{{ action.title }} · {{ action.date }}</RouterLink>
-          <button class="secondary-button" type="button" :disabled="busy" :aria-label="'解除练习关联：' + action.title"
-            @click="setLink(action.id, null)">解除关联</button>
+          <button
+            class="icon-button row-icon" type="button" :disabled="busy" :aria-label="'解除练习关联：' + action.title"
+            data-tooltip="解除关联" @click="setLink(action.id, null)"
+          ><AppIcon name="linkOff" /></button>
         </li>
       </ul>
       <form v-if="candidates.length" class="planning-form" @submit.prevent="chosen !== undefined && setLink(chosen, monthGoalId)">
