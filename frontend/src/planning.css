@@ -46,6 +46,7 @@
 .planning-menu,
 .planning-action-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding: 0;
   list-style: none;
 }
@@ -207,6 +208,10 @@
 
 .planning-action-list {
   margin-top: var(--space-2);
+}
+
+.planning-action-list strong {
+  overflow-wrap: anywhere;
 }
 
 .planning-action-list li {
