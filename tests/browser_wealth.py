@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -64,7 +65,8 @@ class WealthBrowserTest(unittest.TestCase):
             page, external = local_page(browser, origin)
             page.goto(origin)
             navigate(page, "财富管理")
-            confirmation = page.get_by_role("alertdialog").get_by_role("button", name="确认删除", exact=True)
+            # The confirmation names what it deletes, so match any of them.
+            confirmation = page.get_by_role("alertdialog").get_by_role("button", name=re.compile("^删除"))
             month_progress = page.get_by_role("progressbar", name="本月财务事项进度")
             review_progress = page.get_by_role("progressbar", name="年度盘点确认进度")
             enter_cash_flow(page, "350", "120")

@@ -75,13 +75,21 @@ h1, h2, h3, h4 {
   outline: none;
 }
 
-.sr-only {
+/* Empty status regions stay in the page, so the next message is announced, but take no room. */
+.sr-only,
+[role="status"]:empty {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+:root.theme-switching *,
+:root.theme-switching *::before,
+:root.theme-switching *::after {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

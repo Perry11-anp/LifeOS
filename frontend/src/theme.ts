@@ -28,10 +28,15 @@ function readPreference(): ThemePreference {
   }
 }
 
+// Every color swaps in the same frame: transitions pause until the new theme has been drawn once.
 function apply() {
   const theme = resolvedTheme.value
-  document.documentElement.dataset.theme = theme
+  const root = document.documentElement
+  root.classList.add('theme-switching')
+  root.dataset.theme = theme
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', chromeColors[theme])
+  void root.offsetHeight
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
 }
 
 // The choice belongs to this browser or desktop app, like the sidebar preference; "system" follows the device.

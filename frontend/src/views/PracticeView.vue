@@ -375,7 +375,7 @@ onMounted(loadPractice)
             <dd>{{ lastFeedback.nextStep }}</dd>
           </template>
         </dl>
-        <p v-if="feedbackNotice" class="practice-notice" role="status">{{ feedbackNotice }}</p>
+        <p class="practice-notice" role="status">{{ feedbackNotice }}</p>
       </section>
 
       <section v-if="editor" class="panel practice-panel" aria-label="编辑练习">
