@@ -48,6 +48,17 @@ class WealthBrowserTest(unittest.TestCase):
             static_dir=STATIC, today=lambda: date(2026, 11, 30),
         )
 
+    def test_year_switch_by_keyboard_keeps_focus_in_the_year_field(self):
+        with serving(self.profile()) as origin, isolated_browser() as browser:
+            page, _ = local_page(browser, origin)
+            page.goto(f"{origin}/#/wealth")
+            year = page.get_by_label("查看年份")
+            expect(year).to_have_value("2026")
+            year.fill("2025")
+            year.press("Enter")
+            expect(page.get_by_role("heading", name="2025 年汇总")).to_be_visible()
+            expect(year).to_be_focused()
+
     def test_delete_cash_review_stages_and_wealth_item(self):
         with serving(self.profile()) as origin, isolated_browser() as browser:
             page, external = local_page(browser, origin)
