@@ -66,6 +66,52 @@ class HealthBrowserTest(unittest.TestCase):
             expect(page.get_by_text("所选日期没有运动安排。")).to_be_visible()
             self.assertEqual(external, [])
 
+    def test_record_filter_is_a_segmented_control(self):
+        directory = self.enterContext(TemporaryDirectory())
+        today = date(2026, 11, 22)
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC, today=lambda: today)
+        with serving(server) as origin, isolated_browser() as browser:
+            page, external = local_page(browser, origin, viewport={"width": 1440, "height": 900})
+            for record in (
+                {"kind": "weight", "value": 7030}, {"kind": "sleep", "value": 420},
+                {"kind": "exercise", "name": "跑步", "value": 30},
+            ):
+                response = page.request.post(f"{origin}/api/health-records", data={**record, "date": str(today)})
+                self.assertTrue(response.ok, response.text())
+            page.goto(f"{origin}/#/health")
+            control = page.get_by_role("radiogroup", name="筛选记录")
+            history = page.get_by_role("list", name="健康记录历史").get_by_role("listitem")
+            names = ("全部", "体重", "睡眠", "运动")
+            choices = [control.get_by_role("radio", name=name, exact=True) for name in names]
+            segments = [control.locator("label", has_text=name) for name in names]
+            expect(choices[0]).to_be_checked()
+            expect(history).to_have_count(3)
+            bounds = control.bounding_box()
+            self.assertEqual(bounds["height"], 40)
+            self.assertEqual(len({segment.bounding_box()["width"] for segment in segments}), 1)
+
+            segments[2].click()
+            expect(choices[2]).to_be_checked()
+            expect(choices[0]).not_to_be_checked()
+            expect(history).to_have_count(1)
+            expect(history).to_contain_text("420 分钟")
+            # The checked choice alone rides the glass thumb.
+            expect(segments[0]).to_have_css("box-shadow", "none")
+            expect(segments[2]).not_to_have_css("box-shadow", "none")
+            self.assertEqual(control.bounding_box()["width"], bounds["width"])
+
+            # Arrow keys move the choice as in any radio group.
+            choices[2].focus()
+            page.keyboard.press("ArrowRight")
+            expect(choices[3]).to_be_checked()
+            expect(history).to_have_count(1)
+            expect(history).to_contain_text("跑步")
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            expect(control).to_be_visible()
+            self.assertEqual(control.bounding_box()["height"], 44)
+            self.assertEqual(external, [])
+
     def test_a05_two_measurements_one_result_and_later_occurrences(self):
         directory = self.enterContext(TemporaryDirectory())
         today = date(2026, 11, 22)
