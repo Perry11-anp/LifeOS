@@ -36,15 +36,26 @@
   --accent-soft: rgb(29 107 79 / 10%);
   --accent-line: rgb(29 107 79 / 26%);
   --accent-glow: rgb(29 107 79 / 30%);
+  --accent-ink: var(--accent);
   --focus: #181818;
   --error: #b42318;
   --error-strong: #891f16;
   --error-surface: #fef3f2;
   --error-edge: #f3c7c2;
+  --error-soft: rgb(180 35 24 / 8%);
+  --error-fill: var(--error);
+  --error-fill-hover: var(--error-strong);
   --disabled-surface: rgb(24 24 28 / 6%);
   --disabled-ink: #a1a1a6;
+  --on-ink: #fff;
+  --control-surface: #fff;
+  --control-border: rgb(24 24 28 / 24%);
+  --track: rgb(24 24 28 / 8%);
+  --panel-edge: rgb(24 24 28 / 6%);
+  --tooltip-surface: rgb(28 28 32 / 92%);
+  --tooltip-glass: rgb(28 28 32 / 80%);
 
-  --green: var(--accent);
+  --green: var(--accent-ink);
   --green-hover: var(--accent-hover);
   --active: var(--accent-soft);
   --active-line: var(--accent-line);
@@ -93,6 +104,7 @@
   /* Liquid glass material. Glass belongs on controls and chrome; panels stay plain and opaque.
      Rim and sheen are the only gradients: white light on the upper edge of a control. */
   --glass-fill: linear-gradient(180deg, rgb(255 255 255 / 96%), rgb(250 250 252 / 82%));
+  --glass-base: #fff;
   --glass-rim:
     inset 0 1px 0.5px rgb(255 255 255 / 95%),
     inset 0 -1px 0.5px rgb(255 255 255 / 45%),
@@ -110,12 +122,90 @@
   --chrome-glass: rgb(247 247 249 / 72%);
   --glass-nav-surface: rgb(250 250 252 / 70%);
   --modal-backdrop: rgb(24 24 28 / 28%);
+  --dialog-glass: rgb(252 252 250 / 92%);
+  --card-glass: rgb(255 255 255 / 68%);
+  --card-glass-hover: rgb(255 255 255 / 86%);
   --chrome-highlight: none;
 
   --duration-fast: 120ms;
   --duration: 200ms;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* Dark appearance: the same roles re-stepped for a dark canvas, not an automatic inversion. Panels sit one step above
+   the canvas with a hairline rim; glass turns into translucent white over a dark base; shadows are black.
+   The green splits in two: a deeper fill that keeps white labels at 5:1, and a lighter ink for text, icons and bars. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ink: #f2f2f4;
+  --ink-soft: #d9d9de;
+  --muted: #a5a5ad;
+  --faint: #8b8b93;
+  --canvas: #111113;
+  --surface: #1c1c1f;
+  --surface-subtle: #242428;
+  --surface-hover: rgb(255 255 255 / 6%);
+  --surface-pressed: rgb(255 255 255 / 11%);
+  --surface-selected: rgb(255 255 255 / 9%);
+  --field-surface: #242428;
+  --line: rgb(255 255 255 / 9%);
+  --line-strong: rgb(255 255 255 / 16%);
+
+  --accent: #1f7a58;
+  --accent-hover: #22865f;
+  --accent-soft: rgb(92 196 151 / 16%);
+  --accent-line: rgb(92 196 151 / 34%);
+  --accent-glow: rgb(31 122 88 / 45%);
+  --accent-ink: #5cc497;
+  --focus: #f2f2f4;
+  --error: #ff7b72;
+  --error-strong: #ffa198;
+  --error-surface: rgb(255 123 114 / 12%);
+  --error-edge: rgb(255 123 114 / 32%);
+  --error-soft: rgb(255 123 114 / 12%);
+  --error-fill: #c4372c;
+  --error-fill-hover: #d1453b;
+  --disabled-surface: rgb(255 255 255 / 6%);
+  --disabled-ink: #6c6c73;
+  --on-ink: #111113;
+  --control-surface: #242428;
+  --control-border: rgb(255 255 255 / 36%);
+  --track: rgb(255 255 255 / 10%);
+  --panel-edge: rgb(255 255 255 / 7%);
+  --tooltip-surface: rgb(58 58 64 / 96%);
+  --tooltip-glass: rgb(58 58 64 / 84%);
+
+  --glass-fill: linear-gradient(180deg, rgb(255 255 255 / 14%), rgb(255 255 255 / 8%));
+  --glass-base: #2b2b2f;
+  --glass-rim:
+    inset 0 1px 0.5px rgb(255 255 255 / 16%),
+    inset 0 -1px 0.5px rgb(255 255 255 / 4%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 10%);
+  --glass-shadow: 0 0.5px 1px rgb(0 0 0 / 50%), 0 2px 8px -2px rgb(0 0 0 / 55%);
+  --glass-shadow-raised: 0 1px 2px rgb(0 0 0 / 50%), 0 8px 20px -6px rgb(0 0 0 / 60%);
+  --tint-sheen: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 0%) 55%);
+  --tint-rim: inset 0 1px 0.5px rgb(255 255 255 / 24%), inset 0 0 0 0.5px rgb(255 255 255 / 10%);
+  --shadow-panel: 0 0.5px 1px rgb(0 0 0 / 40%), 0 12px 32px -16px rgb(0 0 0 / 60%);
+  --shadow-glass: 0 1px 2px rgb(0 0 0 / 40%), 0 16px 40px -20px rgb(0 0 0 / 70%);
+  --shadow-float: 0 32px 80px -24px rgb(0 0 0 / 70%), 0 2px 6px rgb(0 0 0 / 40%);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 10%);
+  --chrome-surface: #161618;
+  --chrome-glass: rgb(22 22 24 / 72%);
+  --glass-nav-surface: rgb(38 38 42 / 72%);
+  --modal-backdrop: rgb(0 0 0 / 50%);
+  --dialog-glass: rgb(36 36 40 / 90%);
+  --card-glass: rgb(36 36 40 / 62%);
+  --card-glass-hover: rgb(44 44 48 / 80%);
+}
+
+/* Until the app script settles the appearance, a dark system already paints a dark canvas instead of a white flash. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --canvas: #111113;
+  }
 }
 
 * {
@@ -318,7 +408,7 @@ h1, h2, h3, h4 {
 }
 
 .danger-button:hover:enabled {
-  background: rgb(180 35 24 / 8%);
+  background: var(--error-soft);
 }
 
 :is(.ghost-button, .icon-button, .danger-button):active:enabled {
@@ -467,7 +557,7 @@ h1, h2, h3, h4 {
   top: 50%;
   padding: 6px 10px;
   border-radius: var(--radius-xs);
-  background: rgb(28 28 32 / 92%);
+  background: var(--tooltip-surface);
   box-shadow: 0 4px 16px -4px rgb(24 24 28 / 30%);
   color: #fff;
   font-size: 12px;
@@ -540,7 +630,7 @@ textarea:hover:enabled {
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 select:focus,
 textarea:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-ink);
   outline: 3px solid var(--accent-soft);
   outline-offset: 0;
 }
@@ -582,9 +672,9 @@ input[type="radio"] {
   width: 20px;
   height: 20px;
   margin: 0;
-  border: 1.5px solid rgb(24 24 28 / 24%);
+  border: 1.5px solid var(--control-border);
   border-radius: 6px;
-  background-color: #fff;
+  background-color: var(--control-surface);
   box-shadow: inset 0 1px 1px rgb(24 24 28 / 5%);
   cursor: pointer;
   vertical-align: middle;
@@ -601,7 +691,7 @@ input[type="radio"] {
 
 input[type="checkbox"]:hover:enabled,
 input[type="radio"]:hover:enabled {
-  border-color: var(--accent);
+  border-color: var(--accent-ink);
 }
 
 input[type="checkbox"]::after {
@@ -791,7 +881,7 @@ summary:hover {
 }
 
 .segmented-option:has(:checked) {
-  background: var(--glass-fill), #fff;
+  background: var(--glass-fill), var(--glass-base);
   box-shadow: var(--glass-rim), var(--glass-shadow);
   color: var(--ink);
   font-weight: 600;
@@ -821,8 +911,8 @@ progress {
     overflow: hidden;
     border: 0;
     border-radius: var(--radius-pill);
-    background: rgb(24 24 28 / 8%);
-    color: var(--accent);
+    background: var(--track);
+    color: var(--accent-ink);
   }
 
   progress::-webkit-progress-bar {
@@ -845,7 +935,7 @@ progress {
 
 .panel {
   min-width: 0;
-  border: 1px solid rgb(24 24 28 / 6%);
+  border: 1px solid var(--panel-edge);
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-panel);
@@ -856,7 +946,7 @@ progress {
   padding-inline: var(--space-4);
   border-color: transparent;
   border-radius: var(--radius-pill);
-  background-color: #fff;
+  background-color: var(--glass-base);
   box-shadow: var(--glass-rim), var(--glass-shadow);
 }
 
@@ -870,7 +960,7 @@ progress {
 }
 
 .page-header :is(input:not([type="checkbox"]):not([type="radio"]), select):focus {
-  border-color: var(--accent);
+  border-color: var(--accent-ink);
 }
 
 .page-header .secondary-button,
@@ -961,8 +1051,8 @@ progress {
   height: 5px;
   top: 8px;
   left: 8px;
-  border-bottom: 1.5px solid #fff;
-  border-left: 1.5px solid #fff;
+  border-bottom: 1.5px solid var(--on-ink);
+  border-left: 1.5px solid var(--on-ink);
   transform: rotate(-45deg);
 }
 
@@ -1069,14 +1159,14 @@ progress {
 
 /* The current page sits on a raised glass thumb, like the selection in a segmented control. */
 .navigation-link.router-link-exact-active {
-  background: var(--glass-fill), #fff;
+  background: var(--glass-fill), var(--glass-base);
   box-shadow: var(--glass-rim), var(--glass-shadow);
   color: var(--ink);
   font-weight: 600;
 }
 
 .navigation-link.router-link-exact-active .app-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .navigation-label {
@@ -1537,7 +1627,7 @@ input.action-checkbox::after {
   }
 
   [data-tooltip]::after {
-    background: rgb(28 28 32 / 80%);
+    background: var(--tooltip-glass);
     -webkit-backdrop-filter: blur(12px) saturate(160%);
     backdrop-filter: blur(12px) saturate(160%);
   }

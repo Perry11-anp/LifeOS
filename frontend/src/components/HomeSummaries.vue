@@ -405,7 +405,7 @@ onMounted(loadSummaries)
 }
 
 .summary-icon {
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .summary-head h3 {
@@ -550,13 +550,13 @@ onMounted(loadSummaries)
 
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .summary-card {
-    background-color: rgb(255 255 255 / 68%);
+    background-color: var(--card-glass);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
   }
 
   .summary-card:hover {
-    background-color: rgb(255 255 255 / 86%);
+    background-color: var(--card-glass-hover);
   }
 }
 
