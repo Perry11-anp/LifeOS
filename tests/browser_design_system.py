@@ -34,9 +34,8 @@ class DesignSystemBrowserTest(unittest.TestCase):
                 return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, center: rect.x + rect.width / 2 }
             }
             const sidebar = document.querySelector('.sidebar')
-            const toggle = document.querySelector('.navigation-toggle')
             const links = [...document.querySelectorAll('.navigation-link')]
-            const icons = links.map((link) => box(link.querySelector('.app-icon')))
+            const icons = links.map((link) => box(link.querySelector('.navigation-icon')))
             const labels = links.map((link) => box(link.querySelector('.navigation-label')))
             const root = getComputedStyle(document.documentElement)
             return {
@@ -44,14 +43,13 @@ class DesignSystemBrowserTest(unittest.TestCase):
                 fontFaces: document.fonts.size,
                 ink: root.getPropertyValue('--ink').trim(),
                 muted: root.getPropertyValue('--muted').trim(),
-                canvas: root.getPropertyValue('--canvas').trim(),
                 bodyImage: getComputedStyle(document.body).backgroundImage,
                 sidebar: box(sidebar),
-                toggleIconCenter: box(toggle.querySelector('.app-icon')).center,
                 navHeights: links.map((link) => box(link).height),
                 iconSizes: icons.map((icon) => [icon.width, icon.height]),
                 iconCenters: icons.map((icon) => icon.center),
                 labelStarts: labels.map((label) => label.x),
+                emoji: links.map((link) => link.querySelector('.navigation-icon:not(.app-icon)')?.textContent ?? null),
                 activeBackground: getComputedStyle(document.querySelector('.navigation-link.router-link-exact-active')).backgroundColor,
             }
         }""")
@@ -61,32 +59,34 @@ class DesignSystemBrowserTest(unittest.TestCase):
         self.assertTrue(metrics["fontFamily"].startswith("ui-sans-serif, -apple-system"))
         self.assertEqual(metrics["fontFaces"], 0)
         self.assertEqual(metrics["bodyImage"], "none")
-        self.assertAlmostEqual(metrics["sidebar"]["width"], 216, delta=0.5)
-        self.assertTrue(all(abs(height - 40) < 0.5 for height in metrics["navHeights"]))
+        self.assertAlmostEqual(metrics["sidebar"]["height"], 900, delta=0.5)
+        self.assertAlmostEqual(metrics["sidebar"]["width"], 240, delta=0.5)
+        self.assertTrue(all(abs(height - 32) < 0.5 for height in metrics["navHeights"]))
         self.assertTrue(all(size == [24, 24] for size in metrics["iconSizes"]))
-        self.assertTrue(all(abs(center - 32) < 0.5 for center in metrics["iconCenters"]))
+        self.assertTrue(all(abs(center - 28) < 0.5 for center in metrics["iconCenters"]))
         self.assertTrue(all(abs(start - metrics["labelStarts"][0]) < 0.5 for start in metrics["labelStarts"]))
-        self.assertAlmostEqual(metrics["toggleIconCenter"], metrics["iconCenters"][0], delta=0.5)
+        # Pages carry emoji; settings, a tool, keeps its line icon.
+        self.assertEqual(metrics["emoji"], ["🏠", "✨", "🎯", "💼", "🏃", "💰", "🔁", "📚", "🎨", "🏆", None])
         self.assertNotEqual(metrics["activeBackground"], "rgba(0, 0, 0, 0)")
 
         page.get_by_role("button", name="收起侧栏").click()
         page.wait_for_timeout(300)
         collapsed = page.evaluate("""() => {
             const box = (element) => element.getBoundingClientRect()
+            const center = (element) => { const rect = box(element); return rect.x + rect.width / 2 }
             const links = [...document.querySelectorAll('.navigation-link')]
             return {
                 sidebarWidth: box(document.querySelector('.sidebar')).width,
                 linkWidths: links.map((link) => box(link).width),
-                iconCenters: links.map((link) => {
-                    const rect = link.querySelector('.app-icon').getBoundingClientRect()
-                    return rect.x + rect.width / 2
-                }),
+                iconCenters: links.map((link) => center(link.querySelector('.navigation-icon'))),
+                toggleCenter: center(document.querySelector('.navigation-toggle')),
                 labelWidths: links.map((link) => box(link.querySelector('.navigation-label')).width),
             }
         }""")
-        self.assertAlmostEqual(collapsed["sidebarWidth"], 64, delta=0.5)
-        self.assertTrue(all(39 <= width <= 40 for width in collapsed["linkWidths"]))
-        self.assertTrue(all(abs(center - 32) < 0.5 for center in collapsed["iconCenters"]))
+        self.assertAlmostEqual(collapsed["sidebarWidth"], 56, delta=0.5)
+        self.assertTrue(all(abs(width - 40) < 0.5 for width in collapsed["linkWidths"]))
+        self.assertTrue(all(abs(center - 28) < 0.5 for center in collapsed["iconCenters"]))
+        self.assertAlmostEqual(collapsed["toggleCenter"], 28, delta=0.5)
         self.assertTrue(all(width <= 1 for width in collapsed["labelWidths"]))
 
     def test_module_add_buttons_and_link_actions(self):

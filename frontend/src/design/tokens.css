@@ -87,11 +87,12 @@
   --radius-dialog: 12px;
   --radius-pill: 999px;
 
-  /* Layout */
-  --app-header-height: 60px;
-  --sidebar-width: 216px;
-  --sidebar-rail: 64px;
-  --content-width: 1120px;
+  /* Layout: page padding is 96px on desktops, 24px on tablets and 16px on phones. */
+  --app-header-height: 44px;
+  --sidebar-width: 240px;
+  --sidebar-rail: 56px;
+  --content-width: 1200px;
+  --page-padding: 96px;
   --touch-target: 44px;
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
@@ -150,6 +151,18 @@
   --tooltip-ink: #e8e7e4;
   --modal-backdrop: rgb(0 0 0 / 60%);
   --shadow-float: 0 0 0 1px rgb(255 255 255 / 9%), 0 3px 6px rgb(0 0 0 / 40%), 0 9px 24px rgb(0 0 0 / 50%);
+}
+
+@media (width < 1024px) {
+  :root {
+    --page-padding: 24px;
+  }
+}
+
+@media (width < 768px) {
+  :root {
+    --page-padding: 16px;
+  }
 }
 
 /* Until the app script settles the appearance, a dark system already paints a dark canvas instead of a white flash. */

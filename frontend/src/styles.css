@@ -566,48 +566,96 @@ progress {
   margin-top: var(--space-2);
 }
 
-/* ---------- App shell ---------- */
+/* ---------- App shell ----------
+   A full-height sidebar beside the page: 240px, or a 56px rail when collapsed. Below 1024px the rail stays and the
+   full sidebar opens over the page. The 44px top bar carries the location and page actions. */
 
 .app-shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-  grid-template-rows: var(--app-header-height) 1fr;
   min-height: 100vh;
   min-height: 100dvh;
-  transition: grid-template-columns var(--duration) var(--ease);
 }
 
-.app-shell.sidebar-collapsed {
+.app-shell.sidebar-collapsed,
+.app-shell.sidebar-overlay {
   grid-template-columns: var(--sidebar-rail) minmax(0, 1fr);
 }
 
-.app-header {
+.skip-link {
+  position: fixed;
+  z-index: 40;
+  top: var(--space-2);
+  left: var(--space-2);
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.sidebar {
   position: sticky;
+  z-index: 8;
   top: 0;
-  z-index: 6;
   display: flex;
-  grid-column: 1 / -1;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  padding: 0 var(--space-2) var(--space-3);
+  background-color: var(--surface-subtle);
+  box-shadow: inset -1px 0 0 var(--line);
+}
+
+.sidebar-overlay .sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--sidebar-width);
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-float);
+}
+
+.sidebar-header {
+  display: flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-4) 0 var(--space-3);
-  border-bottom: 1px solid var(--line);
-  background-color: var(--canvas);
+  gap: var(--space-1);
+  height: var(--app-header-height);
 }
 
 .brand {
   display: inline-flex;
-  flex: none;
+  flex: 1;
   align-items: center;
   gap: var(--space-2);
-  margin-inline-start: var(--space-2);
-  font-size: var(--subheading-size);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--text-small);
   font-weight: 600;
   text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease);
 }
 
 .brand-mark {
   position: relative;
   display: block;
+  flex: none;
   width: 24px;
   height: 24px;
   border-radius: var(--radius-control);
@@ -626,77 +674,47 @@ progress {
   transform: rotate(-45deg);
 }
 
-.navigation-toggle {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  min-height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--muted);
-  order: -1;
-  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
-}
-
-@media (hover: hover) {
-  .navigation-toggle:hover {
-    background: var(--surface-hover);
-    color: var(--ink);
-  }
-}
-
 .navigation-toggle[data-tooltip]::after {
   left: 50%;
-  top: calc(100% + var(--space-2));
+  top: calc(100% + var(--space-1));
+  bottom: auto;
   transform: translateX(-50%);
 }
 
-.home-source-return {
-  color: var(--muted);
-}
-
-.sidebar {
-  position: sticky;
-  top: var(--app-header-height);
-  align-self: start;
-  height: calc(100vh - var(--app-header-height));
-  height: calc(100dvh - var(--app-header-height));
-  padding: var(--space-3);
-  overflow: visible;
-  overscroll-behavior: contain;
-  background-color: var(--surface-subtle);
-  box-shadow: inset -1px 0 0 var(--line);
-}
-
 .sidebar nav {
-  display: grid;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   gap: var(--space-1);
+  min-height: 0;
 }
 
 .navigation-link {
   position: relative;
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
+  min-height: 32px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-control);
   color: var(--muted);
   font-size: var(--text-small);
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.2;
   text-decoration: none;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
+/* Settings is a tool rather than a page, so it sits apart at the foot of the sidebar. */
+.navigation-link:last-child {
+  margin-top: auto;
+}
+
 @media (hover: hover) {
-  .navigation-link:hover {
+  :is(.brand, .navigation-link):hover {
     background: var(--surface-hover);
     color: var(--ink);
   }
@@ -709,11 +727,29 @@ progress {
   font-weight: 600;
 }
 
+.navigation-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  font-size: var(--subheading-size);
+  line-height: 1;
+}
+
 .navigation-label {
   display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.sidebar-collapsed .brand {
+  display: none;
+}
+
+.sidebar-collapsed .sidebar-header {
+  justify-content: center;
 }
 
 .sidebar-collapsed .navigation-link {
@@ -737,17 +773,63 @@ progress {
   display: none;
 }
 
-.workspace {
-  width: min(100%, var(--content-width));
-  min-width: 0;
-  padding: var(--space-10) clamp(var(--space-5), 4vw, var(--space-12)) var(--space-12);
-  margin-inline: auto;
+@media (pointer: coarse) {
+  .navigation-link {
+    min-height: var(--touch-target);
+  }
 }
 
-.workspace-home {
+/* Always the last column, so the page keeps its lane while the sidebar floats over it. */
+.app-main {
+  display: flex;
+  flex-direction: column;
+  grid-column: -2 / -1;
+  min-width: 0;
+}
+
+.app-topbar {
+  position: sticky;
+  z-index: 6;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--app-header-height);
+  padding: 0 var(--space-3);
+  background-color: var(--canvas);
+}
+
+.breadcrumb {
+  min-width: 0;
+}
+
+.breadcrumb ol {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  list-style: none;
+}
+
+.breadcrumb li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-2);
+  overflow: hidden;
+  color: var(--ink);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace {
+  flex: 1;
   width: 100%;
-  max-width: 1360px;
-  padding-inline: clamp(var(--space-5), 3.4vw, var(--space-12));
+  max-width: calc(var(--content-width) + 2 * var(--page-padding));
+  min-width: 0;
+  margin-inline: auto;
+  padding: var(--space-8) var(--page-padding) var(--space-12);
 }
 
 /* ---------- Lists and rows ---------- */
@@ -1045,13 +1127,12 @@ input.action-checkbox {
 
 @media (width < 768px) {
   :root {
-    --app-header-height: calc(56px + var(--safe-area-top));
+    --app-header-height: calc(48px + var(--safe-area-top));
     --text-title: var(--text-h1);
     scroll-padding-bottom: calc(var(--mobile-bar-height) + var(--space-4));
   }
 
-  .app-shell,
-  .app-shell.sidebar-collapsed {
+  .app-shell {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1059,23 +1140,23 @@ input.action-checkbox {
     overflow: hidden;
   }
 
-  .app-header {
-    justify-content: space-between;
+  .app-topbar {
     padding-top: var(--safe-area-top);
-    padding-left: max(var(--space-4), var(--safe-area-left));
-    padding-right: max(var(--space-4), var(--safe-area-right));
+    padding-left: max(var(--page-padding), var(--safe-area-left));
+    padding-right: max(var(--page-padding), var(--safe-area-right));
   }
 
-  .brand {
-    margin-inline-start: 0;
+  .app-topbar .brand {
+    flex: none;
     min-height: var(--touch-target);
+    padding-inline: 0;
   }
 
-  .workspace, .workspace-home {
+  .workspace {
     padding-top: var(--space-6);
     padding-bottom: calc(var(--mobile-bar-height) + var(--space-6));
-    padding-left: max(var(--space-4), var(--safe-area-left));
-    padding-right: max(var(--space-4), var(--safe-area-right));
+    padding-left: max(var(--page-padding), var(--safe-area-left));
+    padding-right: max(var(--page-padding), var(--safe-area-right));
   }
 
   .page-header {

@@ -122,36 +122,34 @@ class AppearanceBrowserTest(unittest.TestCase):
         toggle = page.locator('button[aria-controls="main-navigation"]')
         nav = page.get_by_role("navigation", name="主导航")
         sidebar = page.locator(".sidebar")
-        workspace = page.locator("main.workspace")
+        workspace = page.locator(".app-main")
         draft = page.get_by_role("textbox", name="事项名称")
         draft.fill("侧栏切换时保留的草稿")
 
         expect(toggle).to_have_attribute("aria-expanded", "true")
         expect(toggle).to_have_text("收起侧栏")
         expect(nav).to_be_visible()
-        self.assertAlmostEqual(sidebar.bounding_box()["width"], 216, delta=0.5)
+        self.assertAlmostEqual(sidebar.bounding_box()["width"], 240, delta=0.5)
         expanded_nav = workspace.bounding_box()
-        self.assertAlmostEqual(expanded_nav["x"], 216, delta=0.5)
+        self.assertAlmostEqual(expanded_nav["x"], 240, delta=0.5)
         toggle.click()
         expect(toggle).to_have_attribute("aria-expanded", "false")
         expect(toggle).to_have_text("展开侧栏")
         expect(nav).to_be_visible()
         page.wait_for_timeout(300)
         collapsed_sidebar = sidebar.bounding_box()
-        self.assertAlmostEqual(collapsed_sidebar["width"], 64, delta=0.5)
+        self.assertAlmostEqual(collapsed_sidebar["width"], 56, delta=0.5)
         collapsed_nav = workspace.bounding_box()
-        self.assertLess(collapsed_nav["x"], expanded_nav["x"])
-        self.assertGreater(collapsed_nav["width"], expanded_nav["width"])
-        self.assertGreaterEqual(collapsed_nav["x"], 64)
-        self.assertLess(collapsed_nav["x"], 64 + 16)
-        self.assertLessEqual(
+        self.assertAlmostEqual(collapsed_nav["x"], 56, delta=0.5)
+        self.assertAlmostEqual(
             collapsed_nav["width"],
-            page.evaluate("document.documentElement.clientWidth") - 64,
+            page.evaluate("document.documentElement.clientWidth") - 56,
+            delta=0.5,
         )
-        icon_center = page.locator(".navigation-link .app-icon").first.evaluate(
+        icon_center = page.locator(".navigation-link .navigation-icon").first.evaluate(
             "element => { const box = element.getBoundingClientRect(); return box.x + box.width / 2 }"
         )
-        self.assertAlmostEqual(icon_center, 32, delta=0.5)
+        self.assertAlmostEqual(icon_center, 28, delta=0.5)
         expect(draft).to_have_value("侧栏切换时保留的草稿")
 
         page.set_viewport_size({"width": 390, "height": 720})
@@ -174,7 +172,7 @@ class AppearanceBrowserTest(unittest.TestCase):
         page.get_by_role("button", name="添加事项").click()
         page.get_by_role("button", name="删除事项").click()
         expect(page.get_by_role("alertdialog")).to_be_visible()
-        surfaces = (".app-header", ".sidebar", ".panel.day-panel", ".summary-card", ".record-delete-dialog")
+        surfaces = (".app-topbar", ".sidebar", ".panel.day-panel", ".summary-card", ".record-delete-dialog")
 
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme)

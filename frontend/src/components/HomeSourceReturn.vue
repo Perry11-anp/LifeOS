@@ -38,6 +38,7 @@ function returnToPlan() {
 <style scoped>
 .home-source-return {
   display: inline-flex;
+  margin-inline-start: auto;
   align-items: center;
   justify-content: center;
   gap: 8px;

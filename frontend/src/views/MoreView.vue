@@ -11,7 +11,8 @@ import { moreNavigation, morePage } from '../navigation'
     </header>
     <nav class="more-navigation" aria-label="更多功能">
       <RouterLink v-for="page in moreNavigation" :key="page.name" class="link-action more-link" :to="{ name: page.name }">
-        <AppIcon :name="page.icon" />
+        <span v-if="page.emoji" class="more-emoji" aria-hidden="true">{{ page.emoji }}</span>
+        <AppIcon v-else :name="page.icon" />
         {{ page.label }}
         <AppIcon class="more-chevron" name="chevronRight" />
       </RouterLink>
@@ -26,6 +27,14 @@ import { moreNavigation, morePage } from '../navigation'
   border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--surface);
+}
+
+.more-emoji {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  line-height: 1;
 }
 
 .more-navigation .more-link {

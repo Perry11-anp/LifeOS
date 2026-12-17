@@ -285,7 +285,7 @@ class WindowsReleaseTest(unittest.TestCase):
             toggle = page.locator('button[aria-controls="main-navigation"]')
             nav = page.get_by_role("navigation", name="主导航")
             tabs = page.get_by_role("navigation", name="底部导航")
-            for width, sidebar_width in ((1280, 216), (768, 64)):
+            for width, sidebar_width in ((1280, 240), (768, 56)):
                 with self.subTest(width=width):
                     page.set_viewport_size({"width": width, "height": 844})
                     expect(nav).to_be_visible()
@@ -295,10 +295,11 @@ class WindowsReleaseTest(unittest.TestCase):
                         nav.get_by_role("link", name=label, exact=True).click()
                         expect(page).to_have_url(f"{origin}/#{path}")
 
+            page.set_viewport_size({"width": 1280, "height": 844})
             toggle.click()
             page.reload()
-            expect(toggle).to_have_attribute("aria-expanded", "true")
-            expect(page.locator(".sidebar")).to_have_css("width", "216px")
+            expect(toggle).to_have_attribute("aria-expanded", "false")
+            expect(page.locator(".sidebar")).to_have_css("width", "56px")
             primary_labels = {"首页总览": "首页", "年度计划": "计划", "健康管理": "健康"}
             for width in (767, 390):
                 with self.subTest(width=width):
