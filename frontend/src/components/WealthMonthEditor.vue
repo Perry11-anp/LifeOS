@@ -232,7 +232,7 @@ function itemDeleted(id: number) {
       </form>
     </section>
     <p v-if="error" class="error-message wealth-feedback" role="alert">{{ error }}</p>
-    <p v-if="notice" class="planning-meta wealth-feedback" role="status">{{ notice }}</p>
+    <p class="planning-meta wealth-feedback" role="status">{{ notice }}</p>
   </section>
 </template>
 

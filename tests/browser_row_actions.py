@@ -137,14 +137,26 @@ class RowActionsBrowserTest(unittest.TestCase):
         for previous, following in zip(boxes, boxes[1:]):
             self.assertEqual(following["x"] - previous["x"] - previous["width"], 8)
 
+        # One shared tooltip sits 8px above the hovered button, stays while the pointer moves onto it and
+        # closes with Esc; keyboard focus shows it at once (WCAG 1.4.13).
         controls[0].hover()
-        tooltip = controls[0].evaluate("""button => {
-            const style = getComputedStyle(button, '::after')
-            return { display: style.display, content: style.content, bottom: parseFloat(style.bottom) }
-        }""")
-        self.assertEqual(tooltip["display"], "block")
-        self.assertEqual(tooltip["content"], '"改期"')
-        self.assertGreater(tooltip["bottom"], boxes[0]["height"])
+        tooltip = page.locator(".tooltip")
+        expect(tooltip).to_have_text("改期")
+        expect(tooltip).to_be_visible()
+        tip = tooltip.bounding_box()
+        self.assertAlmostEqual(tip["y"] + tip["height"], boxes[0]["y"] - 8, delta=1)
+        self.assertAlmostEqual(tip["x"] + tip["width"] / 2, boxes[0]["x"] + boxes[0]["width"] / 2, delta=1)
+        page.mouse.move(tip["x"] + tip["width"] / 2, tip["y"] + tip["height"] / 2, steps=4)
+        page.wait_for_timeout(300)
+        expect(tooltip).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(tooltip).to_be_hidden()
+        controls[1].focus()
+        expect(tooltip).to_have_text("更正")
+        expect(tooltip).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(tooltip).to_be_hidden()
+        expect(controls[1]).to_be_focused()
 
         # A finished activity corrects its result from the row actions instead of a second main button.
         expect(run_row.get_by_role("button", name="完成运动")).to_have_count(0)

@@ -189,19 +189,13 @@
   }
 }
 
-/* ---------- Tooltip ---------- */
+/* ---------- Tooltip: one shared element placed by ui/tooltip.ts ---------- */
 
-[data-tooltip] {
-  position: relative;
-}
-
-[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  z-index: 30;
-  left: calc(100% + var(--space-2));
-  top: 50%;
-  display: none;
+.tooltip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
   padding: 4px 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
@@ -213,30 +207,10 @@
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
-  transform: translateY(-50%);
 }
 
-[data-tooltip]:focus-visible::after {
-  display: block;
-}
-
-@media (hover: hover) {
-  [data-tooltip]:hover::after {
-    display: block;
-  }
-}
-
-.icon-button[data-tooltip]::after {
-  left: 50%;
-  top: auto;
-  bottom: calc(100% + var(--space-2));
-  transform: translateX(-50%);
-}
-
-@media (pointer: coarse) {
-  [data-tooltip]::after {
-    display: none;
-  }
+.tooltip-hoverable {
+  pointer-events: auto;
 }
 
 /* ---------- Form controls ---------- */
@@ -674,13 +648,6 @@ progress {
   transform: rotate(-45deg);
 }
 
-.navigation-toggle[data-tooltip]::after {
-  left: 50%;
-  top: calc(100% + var(--space-1));
-  bottom: auto;
-  transform: translateX(-50%);
-}
-
 .sidebar nav {
   display: flex;
   flex: 1;
@@ -763,10 +730,6 @@ progress {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-.sidebar-collapsed [data-tooltip]::after {
-  left: calc(100% + var(--space-3));
 }
 
 .sidebar-collapsed .sidebar .cloud-account {

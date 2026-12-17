@@ -33,7 +33,7 @@ class LibraryBrowserTest(unittest.TestCase):
 
             def confirm(label):
                 page.get_by_role("button", name=label, exact=True).click()
-                page.get_by_role("alertdialog").get_by_role("button", name="确认删除").click()
+                page.get_by_role("alertdialog").get_by_role("button", name=label, exact=True).click()
 
             direction = create("learning-directions", {"name": "色彩学"})
             resource = create("learning-resources", {"directionId": direction, "name": "色彩辞典", "kind": "book", "status": "active"})
@@ -56,7 +56,7 @@ class LibraryBrowserTest(unittest.TestCase):
             page.goto(f"{origin}/#/hobbies?hobby={hobby}")
             expect(page.get_by_role("img", name="窗边")).to_be_visible()
             page.get_by_role("button", name="删除作品图片").click()
-            page.get_by_role("alertdialog").get_by_role("button", name="取消删除").click()
+            page.get_by_role("alertdialog").get_by_role("button", name="取消", exact=True).click()
             expect(page.get_by_role("img", name="窗边")).to_be_visible()
             page.get_by_role("button", name="编辑记录").click()
             notes = page.get_by_role("textbox", name="记录与感受")

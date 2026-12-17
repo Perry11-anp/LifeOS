@@ -148,6 +148,7 @@ onUnmounted(() => {
           :to="{ name: page.name }"
           class="navigation-link"
           :data-tooltip="sidebarExpanded ? undefined : page.label"
+          data-tooltip-side="right"
         >
           <span v-if="page.emoji" class="navigation-icon" aria-hidden="true">{{ page.emoji }}</span>
           <AppIcon v-else class="navigation-icon" :name="page.icon" />
