@@ -55,6 +55,8 @@ class WealthBrowserTest(unittest.TestCase):
             page.goto(f"{origin}/#/wealth")
             year = page.get_by_label("查看年份")
             expect(year).to_have_value("2026")
+            # Only the scrolling table is a named region, so landmark lists show it once.
+            expect(page.get_by_role("region", name="全年盘点表")).to_have_count(1)
             year.fill("2025")
             year.press("Enter")
             expect(page.get_by_role("heading", name="2025 年汇总")).to_be_visible()

@@ -200,7 +200,7 @@ watch(year, () => {
       </div>
     </section>
 
-    <section class="panel planning-panel" aria-labelledby="wealth-year-table">
+    <section class="panel planning-panel">
       <h2 id="wealth-year-table">全年盘点表</h2>
       <div class="wealth-table-scroll" role="region" aria-labelledby="wealth-year-table" tabindex="0">
         <table aria-label="全年收支与资产负债">
