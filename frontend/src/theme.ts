@@ -10,7 +10,7 @@ export const themeOptions = [
 
 const storageKey = 'lifeos:theme'
 // Browser chrome (address bar, status bar) matches the canvas of each appearance.
-const chromeColors = { light: '#f6f7f3', dark: '#111113' }
+const chromeColors = { light: '#ffffff', dark: '#191919' }
 const darkSystem = window.matchMedia('(prefers-color-scheme: dark)')
 const systemDark = ref(darkSystem.matches)
 

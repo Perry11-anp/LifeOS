@@ -272,13 +272,13 @@ thead th, thead th:first-child, .wealth-group > *, .wealth-group > th:first-chil
 thead a {
   display: inline-block;
   padding: 4px 8px;
-  color: var(--green);
+  color: var(--accent-ink);
   text-underline-offset: 3px;
 }
 thead a[aria-current="true"] {
   border-radius: var(--radius-control);
-  background: var(--active);
-  box-shadow: inset 0 0 0 1px var(--active-line);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
   text-decoration-thickness: 2px;
 }
 tbody:last-child tr:last-child > * { border-bottom: 0; }

@@ -116,7 +116,7 @@ class HealthBrowserTest(unittest.TestCase):
             expect(choices[0]).to_be_checked()
             expect(history).to_have_count(3)
             bounds = control.bounding_box()
-            self.assertEqual(bounds["height"], 40)
+            self.assertEqual(bounds["height"], 32)
             self.assertEqual(len({segment.bounding_box()["width"] for segment in segments}), 1)
 
             segments[2].click()
@@ -124,7 +124,7 @@ class HealthBrowserTest(unittest.TestCase):
             expect(choices[0]).not_to_be_checked()
             expect(history).to_have_count(1)
             expect(history).to_contain_text("420 分钟")
-            # The checked choice alone rides the glass thumb.
+            # The checked choice alone carries the underline.
             expect(segments[0]).to_have_css("box-shadow", "none")
             expect(segments[2]).not_to_have_css("box-shadow", "none")
             self.assertEqual(control.bounding_box()["width"], bounds["width"])

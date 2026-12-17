@@ -454,7 +454,9 @@ class WindowsReleaseTest(unittest.TestCase):
                     page, external_requests = local_page(browser, origin)
                     self.assertEqual(page.goto(origin).status, 200)
                     expect(page.locator("body")).to_have_css(
-                        "font-family", 'Geist, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif',
+                        "font-family",
+                        'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", '
+                        '"Microsoft YaHei", "Noto Sans CJK SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"',
                     )
                     expect(page.locator(".brand-mark")).to_be_visible()
                     for label, control in (

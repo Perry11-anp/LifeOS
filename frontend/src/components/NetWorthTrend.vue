@@ -95,7 +95,7 @@ path {
   height: 8px;
   border: 2px solid var(--surface);
   border-radius: 50%;
-  background: var(--faint);
+  background: var(--muted);
   transform: translate(-50%, -50%);
 }
 
@@ -111,9 +111,9 @@ path {
   bottom: calc(100% + var(--space-1));
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-control);
   background: var(--surface);
-  box-shadow: var(--shadow-panel);
+  box-shadow: var(--shadow-float);
   color: var(--ink);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;

@@ -24,7 +24,7 @@ import { moreNavigation, morePage } from '../navigation'
   display: grid;
   padding: var(--space-2);
   border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 

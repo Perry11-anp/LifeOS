@@ -167,52 +167,31 @@ class AppearanceBrowserTest(unittest.TestCase):
         self.assertEqual(workspace.bounding_box(), expanded_nav)
         expect(draft).to_have_value("侧栏切换时保留的草稿")
 
-    def test_decorative_glass_keeps_daily_work_surfaces_opaque(self):
+    def test_surfaces_stay_flat_and_opaque_in_both_themes(self):
         page = self.page
         page.goto(self.origin)
         page.get_by_role("textbox", name="事项名称").fill("检查删除浮层")
         page.get_by_role("button", name="添加事项").click()
         page.get_by_role("button", name="删除事项").click()
         expect(page.get_by_role("alertdialog")).to_be_visible()
-        decorative = (".sidebar", ".summary-card", ".record-delete-dialog")
-        work = (".panel.day-panel",)
-        can_blur = page.evaluate("""() => (
-            CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)')
-        )""")
+        surfaces = (".app-header", ".sidebar", ".panel.day-panel", ".summary-card", ".record-delete-dialog")
 
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme)
-            with self.subTest(scheme=scheme):
-                expect(page.locator(":root")).to_have_css("color-scheme", "light")
-                for selector in decorative:
+            expect(page.locator("html")).to_have_attribute("data-theme", scheme)
+            for selector in surfaces:
+                with self.subTest(scheme=scheme, selector=selector):
                     style = page.locator(selector).first.evaluate(SURFACE_STYLE)
-                    if can_blur:
-                        self.assertIn("blur(", style["backdrop"], selector)
-                        self.assertGreater(style["alpha"], 0, selector)
-                        self.assertLess(style["alpha"], 255, selector)
-                    else:
-                        self.assertEqual(style, {"alpha": 255, "backdrop": "none"}, selector)
-                for selector in work:
-                    style = page.locator(selector).evaluate(SURFACE_STYLE)
-                    self.assertEqual(style, {"alpha": 255, "backdrop": "none"}, selector)
+                    self.assertEqual(style, {"alpha": 255, "backdrop": "none"})
 
-        # Leave the base styles in place and remove only the feature-gated enhancement.
-        page.evaluate("""() => {
-            function removeBackdropQueries(group) {
-                for (let index = group.cssRules.length - 1; index >= 0; index--) {
-                    const rule = group.cssRules[index]
-                    if (rule instanceof CSSSupportsRule && rule.conditionText.includes('backdrop-filter')) {
-                        group.deleteRule(index)
-                    } else if (rule instanceof CSSGroupingRule) {
-                        removeBackdropQueries(rule)
-                    }
-                }
-            }
-            for (const sheet of document.styleSheets) removeBackdropQueries(sheet)
-        }""")
-        for selector in decorative:
-            style = page.locator(selector).first.evaluate(SURFACE_STYLE)
-            self.assertEqual(style, {"alpha": 255, "backdrop": "none"}, selector)
+        # No rule anywhere blurs what lies behind a surface.
+        blurring = page.evaluate("""() => [...document.styleSheets].flatMap(function walk(group) {
+            return [...group.cssRules].flatMap((rule) => [
+                ...(rule.cssText.includes('backdrop-filter') ? [rule.cssText.slice(0, 80)] : []),
+                ...(rule.cssRules ? walk(rule) : []),
+            ])
+        })""")
+        self.assertEqual(blurring, [])
 
     def test_work_surfaces_fit_narrow_viewports(self):
         page = self.page
