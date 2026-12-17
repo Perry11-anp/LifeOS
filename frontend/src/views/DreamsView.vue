@@ -194,8 +194,10 @@ onMounted(loadDreams)
             <RouterLink :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }">
               {{ goal.title }} <span class="planning-meta">{{ goal.year }} 年 · {{ goal.completed ? '已完成' : '进行中' }}</span>
             </RouterLink>
-            <button class="secondary-button" type="button" :disabled="saving"
-              :aria-label="'解除关联：' + goal.title" @click="updateGoalLink(goal.id, null)">解除关联</button>
+            <button
+              class="icon-button row-icon" type="button" :disabled="saving" :aria-label="'解除关联：' + goal.title"
+              data-tooltip="解除关联" @click="updateGoalLink(goal.id, null)"
+            ><AppIcon name="linkOff" /></button>
           </li>
         </ul>
         <form v-if="availableGoals.length" class="planning-form" @submit.prevent="attachGoal">

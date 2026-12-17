@@ -30,9 +30,9 @@ function updateLink(id: number, goalId: number | null) {
           {{ record.title }} · {{ record.year }} 年<AppIcon name="chevronRight" />
         </RouterLink>
         <button
-          type="button" class="secondary-button" :aria-label="'解除关联：' + record.title"
+          type="button" class="icon-button row-icon" :aria-label="'解除关联：' + record.title" data-tooltip="解除关联"
           :disabled="saving" @click="updateLink(record.id, null)"
-        >解除关联</button>
+        ><AppIcon name="linkOff" /></button>
       </li>
     </ul>
     <template v-if="goal.completed">

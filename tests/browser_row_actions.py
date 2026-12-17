@@ -179,6 +179,90 @@ class RowActionsBrowserTest(unittest.TestCase):
         collapse = row.get_by_role("button", name="收起事项操作").bounding_box()
         self.assertEqual(boxes[-1]["x"] + boxes[-1]["width"], collapse["x"] + collapse["width"])
 
+    def test_list_rows_on_other_pages_use_icon_buttons_revealed_on_hover(self):
+        page = self.open_page(viewport={"width": 1440, "height": 900})
+        dream = self.post(page, "dreams", title="出版作品集")
+        goal = self.post(page, "annual-goals", title="完成作品集", year=TODAY.year, dreamId=dream["id"])
+        month = self.post(page, "month-goals", annualGoalId=goal["id"], month="2026-11", title="整理初稿")
+        self.post(page, "actions", title="检查论据", kind="plan", date=str(TODAY), monthGoalId=month["id"])
+        skill = self.post(page, "skills", name="指弹")
+        self.post(page, "actions", kind="practice", title="练习音阶", date=str(TODAY), skillId=skill["id"])
+        done = self.post(page, "actions", kind="practice", title="练习琶音", date=str(TODAY), skillId=skill["id"])
+        saved = page.request.patch(f"{self.origin}/api/actions/{done['id']}", data={
+            "result": {"minutes": 15, "practicedOn": str(TODAY)},
+        })
+        self.assertTrue(saved.ok, saved.text())
+        self.post(page, "moments", title="第一次发表", year=TODAY.year)
+        project = self.post(page, "career-projects", name="报告")
+        self.post(page, "career-todos", projectId=project["id"], title="整理图表")
+        contact = self.post(page, "career-contacts", name="顾敏")
+        self.post(page, "career-communications", contactId=contact["id"], date=str(TODAY), notes="分享资料")
+        hobby = self.post(page, "hobbies", name="绘画")
+        self.post(page, "hobby-entries", hobbyId=hobby["id"], name="窗边", kind="work", date=str(TODAY))
+
+        cases = (
+            ("moments", "第一次发表", "更正时刻", "更正时刻"),
+            (f"career?project={project['id']}", "整理图表", "编辑 To Do：整理图表", "编辑 To Do"),
+            (f"career?contact={contact['id']}", "分享资料", "更正沟通", "更正沟通"),
+            (f"annual-plan?year={TODAY.year}&goal={goal['id']}&month={month['id']}", "检查论据", "更正行动", "更正行动"),
+            (f"annual-plan?year={TODAY.year}&goal={goal['id']}&month={month['id']}", "检查论据", "解除事项关联", "解除事项关联"),
+            (f"practice?skill={skill['id']}", "练习音阶", "更正练习信息", "更正练习信息"),
+            (f"practice?skill={skill['id']}", "练习琶音", "更正练习结果", "更正练习结果"),
+            (f"hobbies?hobby={hobby['id']}", "窗边", "编辑记录", "编辑记录"),
+        )
+        for path, text, name, tooltip in cases:
+            with self.subTest(path=path, name=name):
+                page.goto(f"{self.origin}/#/{path}")
+                row = page.locator(".hover-row", has_text=text)
+                button = row.get_by_role("button", name=name, exact=True)
+                expect(button).to_be_attached()
+                page.mouse.move(0, 0)
+                self.expect_opacity(button, 0)
+                row.hover()
+                self.expect_opacity(button, 1)
+                expect(button).to_have_attribute("data-tooltip", tooltip)
+                expect(button).to_have_text("")
+                box = button.bounding_box()
+                self.assertEqual((box["width"], box["height"]), (32, 32))
+
+        # A practice keeps one main button until it is done; afterwards its result is corrected from the icons.
+        page.goto(f"{self.origin}/#/practice?skill={skill['id']}")
+        page.mouse.move(0, 0)
+        self.expect_opacity(page.locator(".hover-row", has_text="练习音阶").get_by_role("button", name="完成练习"), 1)
+        expect(page.locator(".hover-row", has_text="练习琶音").get_by_role("button", name="完成练习")).to_have_count(0)
+
+        # Rows that only link elsewhere keep their single unlink icon in view.
+        page.goto(f"{self.origin}/#/dreams?dream={dream['id']}")
+        unlink = page.get_by_role("button", name="解除关联：完成作品集")
+        self.expect_opacity(unlink, 1)
+        expect(unlink).to_have_attribute("data-tooltip", "解除关联")
+        expect(unlink).to_have_text("")
+        box = unlink.bounding_box()
+        self.assertEqual((box["width"], box["height"]), (32, 32))
+
+    def test_touch_list_rows_on_other_pages_open_icons_under_the_more_button(self):
+        page = self.open_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        skill = self.post(page, "skills", name="指弹")
+        self.post(page, "actions", kind="practice", title="练习音阶", date=str(TODAY), skillId=skill["id"])
+        page.goto(f"{self.origin}/#/practice?skill={skill['id']}")
+        row = page.locator(".hover-row", has_text="练习音阶")
+        finish = row.get_by_role("button", name="完成练习")
+        edit = row.get_by_role("button", name="更正练习信息")
+        expect(finish).to_be_visible()
+        expect(edit).to_be_hidden()
+
+        row.get_by_role("button", name="更多练习操作").tap()
+        collapse = row.get_by_role("button", name="收起练习操作")
+        expect(collapse).to_have_attribute("aria-expanded", "true")
+        expect(edit).to_be_visible()
+        more_box, finish_box = collapse.bounding_box(), finish.bounding_box()
+        self.assertAlmostEqual(finish_box["y"] + finish_box["height"] / 2, more_box["y"] + more_box["height"] / 2, delta=1)
+        boxes = [edit.bounding_box(), row.get_by_role("button", name="删除练习").bounding_box()]
+        self.assertEqual({box["y"] for box in boxes}, {boxes[0]["y"]})
+        self.assertGreaterEqual(boxes[0]["y"], more_box["y"] + more_box["height"])
+        self.assertTrue(all(min(box["width"], box["height"]) >= 44 for box in boxes))
+        self.assertAlmostEqual(boxes[-1]["x"] + boxes[-1]["width"], more_box["x"] + more_box["width"], delta=0.5)
+
     def seed_records(self, page):
         for day, value in (("2026-11-21", 7100), ("2026-11-22", 7030)):
             response = page.request.post(f"{self.origin}/api/health-records", data={

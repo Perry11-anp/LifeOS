@@ -13,6 +13,7 @@ import Clock from 'reicon/icons/Clock'
 import Download from 'reicon/icons/Download'
 import Dumbbells from 'reicon/icons/Dumbbells'
 import Edit2 from 'reicon/icons/Edit2'
+import Flag from 'reicon/icons/Flag'
 import HeartPulse from 'reicon/icons/HeartPulse'
 import Home from 'reicon/icons/Home'
 import Image from 'reicon/icons/Image'
@@ -53,6 +54,7 @@ export const icons = {
   download: Download,
   dumbbells: Dumbbells,
   edit: Edit2,
+  flag: Flag,
   health: HeartPulse,
   home: Home,
   image: Image,

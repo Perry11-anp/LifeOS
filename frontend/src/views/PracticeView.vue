@@ -6,6 +6,7 @@ import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import RowActions from '../components/RowActions.vue'
 import PracticeResultFields from '../components/PracticeResultFields.vue'
 import PracticeResultForm from '../components/PracticeResultForm.vue'
 import { practiceResultDraft, practiceResultFrom } from '../components/practice-form'
@@ -439,7 +440,7 @@ onMounted(loadPractice)
               v-for="action in group.actions"
               :id="`practice-action-${action.id}`"
               :key="action.id"
-              class="practice-record"
+              class="practice-record hover-row"
               :class="{ highlighted: action.id === linkedActionId }"
             >
               <div class="practice-heading">
@@ -450,9 +451,15 @@ onMounted(loadPractice)
                     <template v-if="action.result"> · {{ action.result.minutes }} 分钟</template>
                   </p>
                 </div>
-                <div class="practice-buttons">
-                  <button type="button" class="secondary-button" :disabled="busy" @click="openEditor('edit', action)">更正练习信息</button>
-                  <button type="button" class="primary-button" :disabled="busy" @click="openResult(action)">{{ action.result ? '更正练习结果' : '完成练习' }}</button>
+                <RowActions label="练习操作">
+                  <button
+                    v-if="action.result" type="button" class="icon-button" aria-label="更正练习结果" data-tooltip="更正练习结果"
+                    :disabled="busy" @click="openResult(action)"
+                  ><AppIcon name="clipboard" /></button>
+                  <button
+                    type="button" class="icon-button" aria-label="更正练习信息" data-tooltip="更正练习信息"
+                    :disabled="busy" @click="openEditor('edit', action)"
+                  ><AppIcon name="edit" /></button>
                   <DeleteRecordButton
                     resource="actions"
                     :id="action.id"
@@ -462,7 +469,10 @@ onMounted(loadPractice)
                     :disabled="busy"
                     @deleted="removePractice(action.id)"
                   />
-                </div>
+                  <template #main>
+                    <button v-if="!action.result" type="button" class="primary-button" :disabled="busy" @click="openResult(action)">完成练习</button>
+                  </template>
+                </RowActions>
               </div>
               <dl v-if="action.difficulty || action.method || action.result?.feedback || action.result?.nextStep" class="record-details">
                 <template v-if="action.difficulty"><dt>难点</dt><dd>{{ action.difficulty }}</dd></template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import AppIcon from './AppIcon.vue'
 import DeleteRecordButton from './DeleteRecordButton.vue'
 import RowMoreButton from './RowMoreButton.vue'
 import TaskProgress from './TaskProgress.vue'
@@ -188,9 +189,9 @@ function itemDeleted(id: number) {
                 :class="{ expanded: openItem === item.id }" role="group" :aria-label="`${item.name}项目操作`"
               >
                 <button
-                  type="button" class="secondary-button" :aria-label="`更正${item.name}名称`"
+                  type="button" class="icon-button" :aria-label="`更正${item.name}名称`" data-tooltip="更名"
                   @click="startRename(item)"
-                >更名</button>
+                ><AppIcon name="edit" /></button>
                 <DeleteRecordButton
                   resource="wealth-items" :id="item.id" label="删除项目" :name="item.name"
                   details="会清除此项目在所有月份的余额，并重新计算受影响的净资产。"
@@ -246,7 +247,7 @@ function itemDeleted(id: number) {
 .balance-form legend { padding: 0; color: var(--muted); font-size: var(--text-small); font-weight: 600; }
 .balance-controls { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
 .balance-controls input { flex: 1; min-width: 0; }
-.balance-controls .planning-actions { flex-wrap: nowrap; gap: var(--space-1); }
+.balance-controls .planning-actions { flex-wrap: nowrap; gap: var(--space-2); }
 .project-form { border-top: 1px solid var(--line); padding-top: 16px; }
 .wealth-feedback { margin-top: var(--space-3); }
 </style>

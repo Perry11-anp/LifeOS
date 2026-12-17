@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { currentActionLink, saveActionLink } from '../api'
 import type { Action } from '../api'
 import { actionDetailLink, annualPlanCards, readPlanning } from '../planning'
 import type { AnnualGoal, MonthGoal, PlanningData } from '../planning'
@@ -8,6 +9,7 @@ import ActionLinkPicker from '../components/ActionLinkPicker.vue'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import RowActions from '../components/RowActions.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import AnnualGoalForm from '../components/planning/AnnualGoalForm.vue'
 import AnnualMomentLinks from '../components/planning/AnnualMomentLinks.vue'
@@ -27,6 +29,8 @@ const annualForm = ref<'new' | 'edit'>()
 const annualComposer = useTemplateRef<HTMLElement>('annual-composer')
 const monthForm = ref<'new' | 'edit'>()
 const actionForm = ref<number | 'new'>()
+const unlinking = ref(false)
+const actionError = ref<{ id: number; message: string }>()
 let loadAttempt = 0
 
 const requestedYear = computed(() => {
@@ -199,6 +203,21 @@ async function planDeleted(level: 'year' | 'month') {
 
 function actionDeleted(id: number) {
   if (data.value) data.value.actions = data.value.actions.filter((action) => action.id !== id)
+}
+
+// Unlinking keeps the action on its day as a temporary item, so it simply leaves this month's list.
+async function unlinkAction(action: Action) {
+  if (unlinking.value) return
+  unlinking.value = true
+  actionError.value = undefined
+  try {
+    await saveActionLink(action.id, { kind: 'temporary' }, currentActionLink(action))
+    actionDeleted(action.id)
+  } catch (cause) {
+    actionError.value = { id: action.id, message: (cause as Error).message }
+  } finally {
+    unlinking.value = false
+  }
 }
 </script>
 
@@ -373,6 +392,7 @@ function actionDeleted(id: number) {
                     v-for="action in monthActions"
                     :id="`annual-action-${action.id}`"
                     :key="action.id"
+                    class="hover-row"
                     :aria-current="action.id === selectedAction?.id ? 'true' : undefined"
                   >
                     <div class="planning-header">
@@ -383,19 +403,27 @@ function actionDeleted(id: number) {
                           <template v-if="action.kind === 'practice' && action.result"> · {{ action.result.minutes }} 分钟</template>
                         </p>
                       </div>
-                      <div v-if="actionForm !== action.id" class="planning-actions">
+                      <RowActions v-if="actionForm !== action.id" label="行动操作">
                         <RouterLink v-if="action.kind === 'practice'" class="link-action" :to="actionDetailLink(action)!">
                           查看练习<AppIcon name="chevronRight" />
                         </RouterLink>
-                        <button v-else type="button" class="secondary-button" @click="actionForm = action.id">更正行动</button>
-                        <DeleteRecordButton v-if="action.kind === 'plan'" resource="actions"
-                          :id="action.id" label="删除行动" :name="action.title" details="此事项也会从首页对应日期移除。"
-                          @deleted="actionDeleted(action.id)" />
-                      </div>
+                        <button
+                          v-else class="icon-button" type="button" aria-label="更正行动" data-tooltip="更正行动"
+                          @click="actionForm = action.id"
+                        ><AppIcon name="edit" /></button>
+                        <template v-if="action.kind === 'plan'">
+                          <button
+                            class="icon-button" type="button" aria-label="解除事项关联" data-tooltip="解除事项关联"
+                            :disabled="unlinking" @click="unlinkAction(action)"
+                          ><AppIcon name="linkOff" /></button>
+                          <DeleteRecordButton
+                            resource="actions" :id="action.id" label="删除行动" :name="action.title"
+                            details="此事项也会从首页对应日期移除。" :disabled="unlinking" @deleted="actionDeleted(action.id)"
+                          />
+                        </template>
+                      </RowActions>
                     </div>
-                    <ActionLinkPicker v-if="action.kind === 'plan' && actionForm !== action.id"
-                      :source="{ kind: 'plan', sourceId: selectedMonth.id }" :linked-action-id="action.id" :allow-link="false"
-                      @updated="loadPlan" />
+                    <p v-if="actionError?.id === action.id" class="error-message" role="alert">{{ actionError.message }}</p>
                     <PlanActionForm
                       v-if="actionForm === action.id"
                       :key="action.id"
