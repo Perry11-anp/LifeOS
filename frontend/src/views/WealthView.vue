@@ -108,8 +108,8 @@ watch(year, () => {
     <h1>财富管理</h1>
     <form class="planning-year" @submit.prevent="changeYear">
       <label for="wealth-year">查看年份</label>
-      <input id="wealth-year" v-model="yearInput" type="number" min="1" max="9999" step="1" required :disabled="loading" />
-      <button class="secondary-button" type="submit" :disabled="loading">切换年份</button>
+      <input id="wealth-year" v-model="yearInput" type="number" min="1" max="9999" step="1" required />
+      <button class="secondary-button" type="submit">切换年份</button>
     </form>
   </header>
   <p v-if="loading && !data" class="loading" role="status">正在读取财富记录…</p>

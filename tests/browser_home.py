@@ -44,6 +44,24 @@ class HomeBrowserTest(unittest.TestCase):
                     nav.get_by_role("link", name="首页总览", exact=True).click()
                     expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
 
+    def test_typing_a_date_keeps_focus_and_loads_that_day(self):
+        with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin, isolated_browser() as browser:
+            page = self.visit_home(browser, origin)
+            plan_date = page.get_by_label("查看日期")
+            shown_day = page.locator(".home-header time")
+
+            # Each arrow press commits a new date and starts a load; the field must stay usable throughout.
+            # Which segment the arrows change depends on the browser's date format, so read the result back.
+            plan_date.focus()
+            for key in ("ArrowDown", "ArrowUp", "ArrowUp"):
+                page.keyboard.press(key)
+            expect(page.get_by_role("heading", name="每日计划")).to_be_visible()
+            expect(plan_date).to_be_focused()
+            chosen = plan_date.input_value()
+            self.assertNotEqual(chosen, TODAY.isoformat())
+            expect(shown_day).to_have_attribute("datetime", chosen)
+            expect(plan_date).to_be_focused()
+
     def test_a01_shortcuts_save_in_source_modules_and_summary_setting_survives_reload(self):
         with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin, isolated_browser() as browser:
             page = self.visit_home(browser, origin)

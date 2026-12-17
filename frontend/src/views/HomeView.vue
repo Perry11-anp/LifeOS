@@ -187,7 +187,7 @@ onUnmounted(() => {
       <div v-if="day" class="home-date-controls">
         <label>
           查看日期
-          <input type="date" :value="selectedDate ?? day.date" :disabled="loading || saving" @change="changeDate" />
+          <input type="date" :value="selectedDate ?? day.date" @change="changeDate" />
         </label>
         <button v-if="selectedDate" class="ghost-button" type="button" @click="returnToToday">
           返回今天
