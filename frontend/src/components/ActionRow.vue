@@ -250,15 +250,19 @@ async function unlink() {
 </template>
 
 <style scoped>
+/* The label around the 20px box is the 24px target; the negative margin keeps the row where it was. */
 .action-completion {
   display: grid;
   place-items: center;
+  margin: -2px;
+  padding: 2px;
 }
 
 @media (width < 768px) {
   .action-completion {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
+    margin: 0;
   }
 
   .action-checkbox {
