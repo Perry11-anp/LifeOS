@@ -54,20 +54,26 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
         self.assertGreaterEqual(bounds["width"], 44)
         self.assertGreaterEqual(bounds["height"], 44)
 
-    def assert_sidebar(self, page, expanded):
+    def assert_sidebar(self, page, expanded, overlay=False):
         sidebar = page.locator(".sidebar")
         toggle = page.locator('button[aria-controls="main-navigation"]')
         navigation = page.get_by_role("navigation", name="主导航")
-        workspace = page.locator("main.workspace")
-        expected_width = 216 if expanded else 64
+        sidebar_width = 240 if expanded else 56
+        # Below 1024px the open sidebar floats over the page, which keeps the rail's lane.
+        lane_start = 56 if overlay else sidebar_width
         expect(toggle).to_have_attribute("aria-expanded", str(expanded).lower())
         expect(navigation).to_be_visible()
-        expect(sidebar).to_have_css("width", f"{expected_width}px")
-        lane_width = page.evaluate("document.documentElement.clientWidth") - expected_width
-        expected_workspace_width = min(lane_width, 1360)
-        workspace_box = workspace.bounding_box()
-        self.assertAlmostEqual(workspace_box["width"], expected_workspace_width, delta=0.5)
-        self.assertAlmostEqual(workspace_box["x"], expected_width + (lane_width - expected_workspace_width) / 2, delta=0.5)
+        expect(sidebar).to_have_css("width", f"{sidebar_width}px")
+        viewport = page.evaluate("document.documentElement.clientWidth")
+        lane = page.locator(".app-main").bounding_box()
+        self.assertAlmostEqual(lane["x"], lane_start, delta=0.5)
+        self.assertAlmostEqual(lane["width"], viewport - lane_start, delta=0.5)
+        # The page column holds at most 1200px of content plus its padding, centred in the lane.
+        padding = 96 if viewport >= 1024 else 24
+        expected_width = min(viewport - lane_start, 1200 + 2 * padding)
+        workspace = page.locator("main.workspace").bounding_box()
+        self.assertAlmostEqual(workspace["width"], expected_width, delta=0.5)
+        self.assertAlmostEqual(workspace["x"], lane_start + (viewport - lane_start - expected_width) / 2, delta=0.5)
         self.assert_page_fits(page)
 
     def test_desktop_defaults_match_viewport_and_workspace(self):
@@ -75,7 +81,7 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
         for width, height in DESKTOP_VIEWPORTS:
             with self.subTest(width=width, height=height):
                 page.set_viewport_size({"width": width, "height": height})
-                self.assert_sidebar(page, expanded=width >= 1280)
+                self.assert_sidebar(page, expanded=width >= 1024)
                 navigation = page.get_by_role("navigation", name="主导航")
                 navigation.get_by_role("link", name="年度计划", exact=True).click()
                 expect(page).to_have_url(f"{self.origin}/#/annual-plan")
@@ -84,7 +90,7 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
                 navigation.get_by_role("link", name="首页总览", exact=True).click()
                 expect(page).to_have_url(f"{self.origin}/#/")
 
-        for width, expanded in ((1279, False), (1280, True)):
+        for width, expanded in ((1023, False), (1024, True)):
             with self.subTest(width=width):
                 page.set_viewport_size({"width": width, "height": 900})
                 self.assert_sidebar(page, expanded)
@@ -101,8 +107,44 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
         page.reload()
         self.assert_sidebar(page, expanded=True)
 
+        # A tablet keeps the rail and opens the sidebar over the page for the moment only.
         page.set_viewport_size({"width": 768, "height": 1024})
+        self.assert_sidebar(page, expanded=False)
+        page.get_by_role("button", name="展开侧栏").click()
+        self.assert_sidebar(page, expanded=True, overlay=True)
+        page.keyboard.press("Escape")
+        self.assert_sidebar(page, expanded=False)
+        expect(page.get_by_role("button", name="展开侧栏")).to_be_focused()
+        page.get_by_role("button", name="展开侧栏").click()
+        page.get_by_role("navigation", name="主导航").get_by_role("link", name="健康管理", exact=True).click()
+        expect(page.get_by_role("heading", name="健康管理", exact=True, level=1)).to_be_visible()
+        self.assert_sidebar(page, expanded=False)
+        page.reload()
+        self.assert_sidebar(page, expanded=False)
+
+        page.set_viewport_size({"width": 1440, "height": 900})
         self.assert_sidebar(page, expanded=True)
+
+    def test_skip_link_and_page_changes_move_focus_to_the_content(self):
+        page = self.open_page(1440, 900)
+        page.keyboard.press("Tab")
+        skip = page.get_by_role("button", name="跳到正文", exact=True)
+        expect(skip).to_be_focused()
+        self.assertGreater(skip.bounding_box()["width"], 40)
+        page.keyboard.press("Enter")
+        expect(page.locator("main#main-content")).to_be_focused()
+
+        location = page.get_by_role("navigation", name="当前位置")
+        expect(location).to_have_text("🏠 首页总览")
+        navigation = page.get_by_role("navigation", name="主导航")
+        navigation.get_by_role("link", name="年度计划", exact=True).press("Enter")
+        expect(page.get_by_role("heading", name="年度计划", exact=True, level=1)).to_be_focused()
+        expect(location).to_have_text("🎯 年度计划")
+        expect(location.locator('[aria-current="page"]')).to_have_count(1)
+
+        # Opening a page from a link inside the content also lands on the new title once that link is gone.
+        navigation.get_by_role("link", name="首页总览", exact=True).click()
+        expect(page.get_by_role("heading", name="今日计划", exact=True, level=1)).to_be_focused()
 
     def test_phone_tabs_safe_area_and_home_layout(self):
         for width, height in PHONE_VIEWPORTS:
@@ -161,7 +203,7 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
                 expect(page.get_by_role("heading", name="更多", exact=True, level=1)).to_be_visible()
                 expect(more).to_have_attribute("aria-current", "page")
                 destinations = page.get_by_role("navigation", name="更多功能")
-                expect(destinations.get_by_role("link")).to_have_text(list(MORE_DESTINATIONS))
+                expect(destinations.get_by_role("link")).to_contain_text(list(MORE_DESTINATIONS))
                 for label, path in MORE_DESTINATIONS.items():
                     destination = destinations.get_by_role("link", name=label, exact=True)
                     self.assert_touch_target(destination)
@@ -175,7 +217,7 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
     def test_phone_boundary_restores_desktop_sidebar_choice(self):
         page = self.open_page(768, 1024)
         page.get_by_role("button", name="展开侧栏").click()
-        self.assert_sidebar(page, expanded=True)
+        self.assert_sidebar(page, expanded=True, overlay=True)
         toggle = page.get_by_role("button", name="收起侧栏")
         toggle.focus()
         tabs = page.get_by_role("navigation", name="底部导航")
@@ -189,7 +231,7 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
 
         page.set_viewport_size({"width": 768, "height": 1024})
         expect(tabs).to_be_hidden()
-        self.assert_sidebar(page, expanded=True)
+        self.assert_sidebar(page, expanded=True, overlay=True)
         expect(toggle).to_be_focused()
 
     def test_phone_plus_opens_and_saves_existing_forms(self):

@@ -34,8 +34,8 @@ class HomeBrowserTest(unittest.TestCase):
         with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin:
             with isolated_browser() as browser:
                 page = self.visit_home(browser, origin)
-                nav = page.get_by_role("navigation")
-                expect(nav.get_by_role("link")).to_have_text(NAVIGATION)
+                nav = page.get_by_role("navigation", name="主导航")
+                expect(nav.get_by_role("link")).to_contain_text(NAVIGATION)
                 for label in NAVIGATION[1:]:
                     nav.get_by_role("link", name=label, exact=True).click()
                     expect(page.get_by_role("heading", name=label, exact=True)).to_be_visible()

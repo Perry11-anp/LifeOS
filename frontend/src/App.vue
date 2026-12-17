@@ -9,13 +9,20 @@ import { restoreEventKey } from './settings'
 
 const route = useRoute()
 const desktopViewport = window.matchMedia('(min-width: 768px)')
-const wideViewport = window.matchMedia('(min-width: 1280px)')
+// From 1024px the sidebar sits beside the page and remembers the reader's choice. Narrower desktops keep the rail
+// and open the full sidebar over the page until the next navigation.
+const wideViewport = window.matchMedia('(min-width: 1024px)')
 const sidebarPreferenceKey = 'lifeos:sidebar-expanded'
 const isMobile = ref(!desktopViewport.matches)
 const isWide = ref(wideViewport.matches)
-const desktopPreference = ref(readSidebarPreference())
-const desktopNavigationOpen = computed(() => desktopPreference.value ?? isWide.value)
+const widePreference = ref(readSidebarPreference())
+const overlayOpen = ref(false)
+const sidebarExpanded = computed(() => isWide.value ? widePreference.value ?? true : overlayOpen.value)
+const sidebarOverlay = computed(() => !isWide.value && overlayOpen.value)
+const currentPage = computed(() => navigation.find((page) => page.name === route.name))
+const sidebar = ref<HTMLElement | null>(null)
 const navigationToggle = ref<HTMLButtonElement | null>(null)
+const mainContent = ref<HTMLElement | null>(null)
 const mobileNavigation = ref<InstanceType<typeof MobileNavigation> | null>(null)
 
 function readSidebarPreference(): boolean | null {
@@ -28,16 +35,55 @@ function readSidebarPreference(): boolean | null {
 }
 
 function toggleNavigation() {
-  desktopPreference.value = !desktopNavigationOpen.value
+  if (!isWide.value) {
+    overlayOpen.value = !overlayOpen.value
+    return
+  }
+  widePreference.value = !sidebarExpanded.value
   try {
-    window.localStorage.setItem(sidebarPreferenceKey, String(desktopPreference.value))
+    window.localStorage.setItem(sidebarPreferenceKey, String(widePreference.value))
   } catch {
     // The toggle still works when storage is unavailable.
   }
 }
 
+function closeOverlay(event: PointerEvent | KeyboardEvent) {
+  if (!sidebarOverlay.value) return
+  if (event instanceof KeyboardEvent) {
+    if (event.key !== 'Escape') return
+    overlayOpen.value = false
+    navigationToggle.value?.focus()
+  } else if (!sidebar.value?.contains(event.target as Node)) {
+    overlayOpen.value = false
+  }
+}
+
+function skipToContent() {
+  mainContent.value?.focus()
+}
+
+// After moving to another page, its title takes focus when the reader came from the navigation or the element they
+// used has gone, so keyboard and screen-reader users start at the new content. Pages that place focus themselves,
+// such as a record opened from the daily plan, keep it. Query changes within a page move nothing.
+let movePageFocus = false
+watch(() => route.path, () => {
+  movePageFocus = true
+  overlayOpen.value = false
+})
+
+function focusPageTitle() {
+  if (!movePageFocus) return
+  movePageFocus = false
+  const active = document.activeElement
+  if (active && active !== document.body && !active.matches('.navigation-link, .mobile-nav-link, .brand')) return
+  const title = mainContent.value?.querySelector<HTMLElement>('h1')
+  if (!title) return
+  title.tabIndex = -1
+  title.focus({ preventScroll: true })
+}
+
 watch(isMobile, async (mobile) => {
-  const outgoing = mobile ? '.sidebar, .navigation-toggle' : '.mobile-navigation, .quick-create-sheet'
+  const outgoing = mobile ? '.sidebar' : '.mobile-navigation, .quick-create-sheet'
   const focusWasInNavigation = document.activeElement?.closest(outgoing)
   if (!focusWasInNavigation) return
   await nextTick()
@@ -53,70 +99,90 @@ function syncBreakpoints() {
 function handleStorage(event: StorageEvent) {
   if (event.key === restoreEventKey && event.newValue) window.location.reload()
   if (event.key === sidebarPreferenceKey || event.key === null) {
-    desktopPreference.value = readSidebarPreference()
+    widePreference.value = readSidebarPreference()
   }
 }
 
 onMounted(() => {
   window.addEventListener('storage', handleStorage)
+  document.addEventListener('pointerdown', closeOverlay)
+  document.addEventListener('keydown', closeOverlay)
   desktopViewport.addEventListener('change', syncBreakpoints)
   wideViewport.addEventListener('change', syncBreakpoints)
 })
 onUnmounted(() => {
   window.removeEventListener('storage', handleStorage)
+  document.removeEventListener('pointerdown', closeOverlay)
+  document.removeEventListener('keydown', closeOverlay)
   desktopViewport.removeEventListener('change', syncBreakpoints)
   wideViewport.removeEventListener('change', syncBreakpoints)
 })
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'sidebar-collapsed': !isMobile && !desktopNavigationOpen }">
-    <header class="app-header">
-      <RouterLink class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
-        <span aria-hidden="true" class="brand-mark"></span>
-        LifeOS
-      </RouterLink>
-      <HomeSourceReturn />
-      <button
-        v-if="!isMobile"
-        ref="navigationToggle"
-        class="navigation-toggle"
-        type="button"
-        aria-controls="main-navigation"
-        :aria-expanded="desktopNavigationOpen"
-        :aria-label="desktopNavigationOpen ? '收起侧栏' : '展开侧栏'"
-        :data-tooltip="desktopNavigationOpen ? '收起侧栏' : '展开侧栏'"
-        @click="toggleNavigation"
-      >
-        <AppIcon name="sidebar" />
-        <span class="sr-only">{{ desktopNavigationOpen ? '收起侧栏' : '展开侧栏' }}</span>
-      </button>
-    </header>
-    <aside v-if="!isMobile" class="sidebar">
+  <div class="app-shell" :class="{ 'sidebar-collapsed': !isMobile && !sidebarExpanded, 'sidebar-overlay': sidebarOverlay }">
+    <button class="skip-link" type="button" @click="skipToContent">跳到正文</button>
+    <aside v-if="!isMobile" ref="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <RouterLink class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
+          <span aria-hidden="true" class="brand-mark"></span>
+          LifeOS
+        </RouterLink>
+        <button
+          ref="navigationToggle"
+          class="icon-button navigation-toggle"
+          type="button"
+          aria-controls="main-navigation"
+          :aria-expanded="sidebarExpanded"
+          :data-tooltip="sidebarExpanded ? '收起侧栏' : '展开侧栏'"
+          @click="toggleNavigation"
+        >
+          <AppIcon name="sidebar" />
+          <span class="sr-only">{{ sidebarExpanded ? '收起侧栏' : '展开侧栏' }}</span>
+        </button>
+      </div>
       <nav id="main-navigation" aria-label="主导航">
         <RouterLink
           v-for="page in navigation"
           :key="page.name"
           :to="{ name: page.name }"
           class="navigation-link"
-          :data-tooltip="desktopNavigationOpen ? undefined : page.label"
+          :data-tooltip="sidebarExpanded ? undefined : page.label"
         >
-          <AppIcon :name="page.icon" />
+          <span v-if="page.emoji" class="navigation-icon" aria-hidden="true">{{ page.emoji }}</span>
+          <AppIcon v-else class="navigation-icon" :name="page.icon" />
           <span class="navigation-label">{{ page.label }}</span>
         </RouterLink>
       </nav>
       <slot name="account" />
     </aside>
-    <main class="workspace" :class="{ 'workspace-home': route.name === 'home' }">
-      <RouterView v-slot="{ Component }">
-        <component :is="Component">
-          <template v-if="route.name === 'settings' && $slots['device-authorization']" #device-authorization>
-            <slot name="device-authorization" />
-          </template>
-        </component>
-      </RouterView>
-      <slot v-if="isMobile && route.name === 'more'" name="account" />
-    </main>
+    <div class="app-main">
+      <header class="app-topbar">
+        <RouterLink v-if="isMobile" class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
+          <span aria-hidden="true" class="brand-mark"></span>
+          LifeOS
+        </RouterLink>
+        <nav v-else-if="currentPage" class="breadcrumb" aria-label="当前位置">
+          <ol>
+            <li aria-current="page">
+              <span v-if="currentPage.emoji" aria-hidden="true">{{ currentPage.emoji }}</span>
+              {{ currentPage.label }}
+            </li>
+          </ol>
+        </nav>
+        <HomeSourceReturn />
+      </header>
+      <main id="main-content" ref="mainContent" class="workspace" tabindex="-1">
+        <RouterView v-slot="{ Component }">
+          <component :is="Component" @vue:mounted="focusPageTitle">
+            <template v-if="route.name === 'settings' && $slots['device-authorization']" #device-authorization>
+              <slot name="device-authorization" />
+            </template>
+          </component>
+        </RouterView>
+        <slot v-if="isMobile && route.name === 'more'" name="account" />
+      </main>
+    </div>
     <MobileNavigation v-if="isMobile" ref="mobileNavigation" />
   </div>
 </template>
