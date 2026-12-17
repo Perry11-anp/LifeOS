@@ -12,11 +12,11 @@
 .planning-panel h3,
 .planning-panel h4 {
   margin: 0;
-  line-height: 1.35;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
-.planning-panel h2 { font-size: var(--heading-size); font-weight: 650; letter-spacing: -0.02em; }
+.planning-panel h2 { font-size: var(--heading-size); font-weight: 600; }
 .planning-panel h3 { font-size: var(--subheading-size); font-weight: 600; }
 .planning-panel h4 { font-size: var(--text-small); font-weight: 600; }
 
@@ -62,10 +62,10 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
-  min-height: 40px;
+  min-height: 36px;
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-control);
   color: var(--ink);
   font-size: var(--text-small);
   font-weight: 500;
@@ -74,8 +74,10 @@
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
-.planning-menu a:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .planning-menu a:hover {
+    background: var(--surface-hover);
+  }
 }
 
 .planning-menu a[aria-current="true"] {
@@ -129,25 +131,9 @@
   font-size: var(--text-small);
 }
 
-
 .planning-form :is(input:not([type="checkbox"]), textarea, select),
 .planning-year input {
   width: 100%;
-  min-width: 0;
-  min-height: 40px;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-field);
-  background-color: var(--field-surface);
-  box-shadow: inset 0 1px 2px rgb(24 24 28 / 4%);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-small);
-  font-weight: 400;
-}
-
-.planning-form select {
-  padding-right: 36px;
 }
 
 .planning-form textarea {
@@ -170,7 +156,7 @@
 
 .planning-facts dt {
   margin-top: var(--space-2);
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--text-caption);
   line-height: 1.4;
 }
@@ -178,7 +164,7 @@
 .planning-facts dd {
   margin: 0;
   font-size: var(--text-small);
-  line-height: 1.55;
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -217,7 +203,7 @@
 .planning-action-list li {
   padding: var(--space-3);
   margin-inline: calc(var(--space-3) * -1);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-control);
   transition: background-color var(--duration-fast) var(--ease);
 }
 
@@ -269,7 +255,6 @@
   color: var(--muted);
   font-size: var(--text-caption);
   font-weight: 500;
-  letter-spacing: 0.01em;
 }
 
 .record-board-column .planning-menu {
@@ -281,8 +266,10 @@
   white-space: normal;
 }
 
-.record-board-column .planning-menu a:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .record-board-column .planning-menu a:hover {
+    background: var(--surface-hover);
+  }
 }
 
 .record-board-column .planning-menu a[aria-current="true"] {
@@ -301,15 +288,8 @@
 
 @media (width < 768px) {
   .planning-menu a,
-  .planning-form .planning-check,
-  .planning-form :is(input:not([type="checkbox"]), textarea, select),
-  .planning-year input {
+  .planning-form .planning-check {
     min-height: var(--touch-target);
-  }
-
-  .planning-form :is(input:not([type="checkbox"]), textarea, select),
-  .planning-year input {
-    font-size: var(--subheading-size);
   }
 }
 

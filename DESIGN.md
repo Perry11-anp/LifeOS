@@ -21,21 +21,21 @@
 
 ## 3. 色彩
 
-所有颜色只在 `frontend/src/styles.css`（迁移完成后为 `design/tokens.css`）的 `:root` 与 `:root[data-theme="dark"]` 中定义，深色是同一套角色重新取值。组件只引用语义变量，不写死任何颜色，包括 `#fff`。
+所有颜色、字号、圆角、阴影与动效只在 `frontend/src/design/tokens.css` 的 `:root` 与 `:root[data-theme="dark"]` 中定义，深色是同一套角色重新取值。重置、排版与焦点等基础样式在 `design/base.css`。组件只引用语义变量，不写死任何颜色，包括 `#fff`。
 
 | 角色 | 变量 | 浅色 | 深色 |
 | --- | --- | --- | --- |
 | 正文 | `--ink` | `#2B2A27` | `#E8E7E4` |
-| 次要文字 | `--muted` | `#6C6B66` | `#9B9A97` |
+| 次要文字 | `--muted` | `#65645F` | `#A5A4A0` |
 | 页面底 | `--canvas` | `#FFFFFF` | `#191919` |
 | 侧栏与次级底 | `--surface-subtle` | `#F7F7F5` | `#202020` |
 | 浮层与卡片 | `--surface` | `#FFFFFF` | `#252525` |
-| 悬停底 | `--surface-hover` | 墨色 6% | 白色 6% |
+| 悬停底 / 选中底 | `--surface-hover` / `--surface-selected` | 墨色 6% / 8% | 白色 6% / 9% |
 | 分隔线 | `--line` | 墨色 9% | 白色 9% |
 | 表单控件边框 | `--control-border` | 与相邻底色对比 ≥3:1 | 同左 |
-| 强调填充 | `--accent` | `#1D6AC8` | `#1D6AC8` |
-| 强调文字与链接 | `--accent-ink` | `#1D6AC8` | `#5B9FE8` |
-| 选中底 | `--accent-soft` | 蓝色低透明度 | 蓝色低透明度 |
+| 强调填充 | `--accent` | `#1B63BB` | `#1D6AC8` |
+| 强调文字、链接与焦点 | `--accent-ink` / `--focus` | `#1B63BB` | `#64A6EC` |
+| 强调选中底 | `--accent-soft` | 蓝色 10% | 蓝色 16% |
 | 填充上的文字 | `--on-accent` / `--on-danger` | 白 | 白 |
 | 危险 | `--error` / `--error-fill` | 文字与删除确认填充 | 同左 |
 | 涨跌 | `--trend-up` / `--trend-down` | 只用于数值变化，始终带正负号 | 同左 |

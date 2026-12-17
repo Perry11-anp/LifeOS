@@ -60,5 +60,5 @@ onUnmounted(() => {
 .image-button img { display: block; max-width: 100%; max-height: 330px; border-radius: var(--radius-control); }
 .image-viewer { max-width: calc(100% - 24px); max-height: calc(100% - 24px); }
 .image-viewer img { display: block; max-width: 100%; max-height: 75vh; margin-top: var(--space-3); }
-.image-viewer::backdrop { background: rgb(18 24 31 / 70%); }
+.image-viewer::backdrop { background: var(--modal-backdrop); }
 </style>

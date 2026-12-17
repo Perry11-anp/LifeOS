@@ -44,9 +44,9 @@ label {
   display: grid;
   align-content: start;
   gap: 8px;
-  color: var(--green);
+  color: var(--ink);
   font-size: var(--text-small);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 input, textarea {

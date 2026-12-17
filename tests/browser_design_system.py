@@ -41,7 +41,7 @@ class DesignSystemBrowserTest(unittest.TestCase):
             const root = getComputedStyle(document.documentElement)
             return {
                 fontFamily: getComputedStyle(document.body).fontFamily,
-                fontLoaded: document.fonts.check('14px Geist'),
+                fontFaces: document.fonts.size,
                 ink: root.getPropertyValue('--ink').trim(),
                 muted: root.getPropertyValue('--muted').trim(),
                 canvas: root.getPropertyValue('--canvas').trim(),
@@ -55,10 +55,11 @@ class DesignSystemBrowserTest(unittest.TestCase):
                 activeBackground: getComputedStyle(document.querySelector('.navigation-link.router-link-exact-active')).backgroundColor,
             }
         }""")
-        self.assertEqual(metrics["ink"], "#181818")
-        self.assertEqual(metrics["muted"], "#6a6a6a")
-        self.assertTrue(metrics["fontFamily"].startswith("Geist"))
-        self.assertTrue(metrics["fontLoaded"])
+        self.assertEqual(metrics["ink"], "#2b2a27")
+        self.assertEqual(metrics["muted"], "#65645f")
+        # The system stack: no web font is bundled or downloaded.
+        self.assertTrue(metrics["fontFamily"].startswith("ui-sans-serif, -apple-system"))
+        self.assertEqual(metrics["fontFaces"], 0)
         self.assertEqual(metrics["bodyImage"], "none")
         self.assertAlmostEqual(metrics["sidebar"]["width"], 216, delta=0.5)
         self.assertTrue(all(abs(height - 40) < 0.5 for height in metrics["navHeights"]))
@@ -121,6 +122,7 @@ class DesignSystemBrowserTest(unittest.TestCase):
             self.assertTrue(response.ok, response.text())
         page.goto(self.origin)
         expect(page.get_by_role("region", name="今日事项")).to_be_visible()
+        expect(page.locator('[data-module="career"]')).to_be_visible()
         layout = page.evaluate("""() => {
             const box = (selector) => document.querySelector(selector).getBoundingClientRect()
             const annual = box('[data-module="annual-plan"]')
@@ -153,6 +155,7 @@ class DesignSystemBrowserTest(unittest.TestCase):
     def test_shared_spacing_and_radius_scale(self):
         page = self.page
         page.goto(self.origin)
+        expect(page.locator(".day-panel")).to_be_visible()
         metrics = page.evaluate("""() => {
             const values = {}
             const style = getComputedStyle(document.querySelector('.day-panel'))

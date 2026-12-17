@@ -549,7 +549,7 @@ h3 {
 
 .practice-notice {
   margin-top: var(--space-3);
-  color: var(--green);
+  color: var(--accent-ink);
 }
 
 .selected-skill, .skill-form {
@@ -604,7 +604,7 @@ input, select, textarea {
   width: 100%;
   padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--radius-field);
+  border-radius: var(--radius-control);
   background-color: var(--field-surface);
   color: var(--ink);
   font: inherit;
@@ -630,7 +630,7 @@ textarea {
 }
 
 dt {
-  color: var(--faint);
+  color: var(--muted);
   font-size: var(--text-caption);
   font-weight: 500;
 }
@@ -661,9 +661,9 @@ dd {
 }
 
 .highlighted {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   padding-inline: var(--space-3);
-  background: var(--active);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 520px) {

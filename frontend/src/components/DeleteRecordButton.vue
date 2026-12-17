@@ -92,8 +92,10 @@ async function submit() {
 </template>
 
 <style scoped>
-.record-delete > .icon-button:hover:enabled {
-  color: var(--error);
+@media (hover: hover) {
+  .record-delete > .icon-button:hover:enabled {
+    color: var(--error);
+  }
 }
 
 .record-delete-dialog {
@@ -104,8 +106,8 @@ async function submit() {
   max-height: calc(100dvh - 32px);
   padding: var(--space-6);
   overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-2xl);
+  border: 1px solid transparent;
+  border-radius: var(--radius-dialog);
   color: var(--ink);
   background-color: var(--surface);
   box-shadow: var(--shadow-float);
@@ -114,14 +116,6 @@ async function submit() {
 
 .record-delete-dialog::backdrop {
   background: var(--modal-backdrop);
-}
-
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  .record-delete-dialog {
-    background-color: var(--dialog-glass);
-    -webkit-backdrop-filter: var(--frost);
-    backdrop-filter: var(--frost);
-  }
 }
 
 .record-delete-content,
@@ -133,13 +127,13 @@ async function submit() {
 .record-delete-content > h2 {
   font-size: var(--heading-size);
   font-weight: 600;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .record-delete-description {
   color: var(--muted);
   font-size: var(--text-small);
-  line-height: 1.65;
+  line-height: 1.5;
 }
 
 .record-delete-content .planning-actions {
@@ -150,11 +144,13 @@ async function submit() {
 .record-delete-dialog .danger-button:enabled {
   border-color: var(--error-fill);
   background: var(--error-fill);
-  color: #fff;
+  color: var(--on-danger);
 }
 
-.record-delete-dialog .danger-button:hover:enabled {
-  border-color: var(--error-fill-hover);
-  background: var(--error-fill-hover);
+@media (hover: hover) {
+  .record-delete-dialog .danger-button:hover:enabled {
+    border-color: var(--error-fill-hover);
+    background: var(--error-fill-hover);
+  }
 }
 </style>

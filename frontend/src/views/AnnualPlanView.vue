@@ -482,7 +482,7 @@ async function unlinkAction(action: Action) {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--green);
+  background: var(--accent-ink);
 }
 
 @container (min-width: 760px) {

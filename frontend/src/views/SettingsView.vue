@@ -345,15 +345,17 @@ onMounted(loadWindowsVersion)
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface);
-  color: var(--green);
+  color: var(--accent-ink);
   font: inherit;
   font-size: var(--text-small);
   font-weight: 600;
   cursor: pointer;
 }
 
-.backup-picker input:enabled::file-selector-button:hover {
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .backup-picker input:enabled::file-selector-button:hover {
+    background: var(--surface-hover);
+  }
 }
 
 .backup-picker input:disabled::file-selector-button {

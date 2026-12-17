@@ -46,17 +46,19 @@ function returnToPlan() {
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--green);
-  font-size: 13px;
+  color: var(--accent-ink);
+  font-size: var(--text-small);
   font-weight: 600;
   white-space: nowrap;
 }
 
-.home-source-return:hover {
-  background: var(--active);
+@media (hover: hover) {
+  .home-source-return:hover {
+    background: var(--accent-soft);
+  }
 }
 
 .home-source-return span {
-  font-size: 16px;
+  font-size: var(--subheading-size);
 }
 </style>

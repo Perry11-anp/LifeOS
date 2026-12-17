@@ -2,6 +2,8 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { router } from './router'
 import { initTheme } from './theme'
+import './design/tokens.css'
+import './design/base.css'
 import './styles.css'
 import './planning.css'
 

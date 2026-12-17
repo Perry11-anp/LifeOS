@@ -11,15 +11,18 @@ from e2e_support import isolated_browser, local_page, serving
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 TODAY = date(2026, 11, 22)
-DARK_CANVAS = "rgb(17, 17, 19)"
-LIGHT_CANVAS = "rgb(242, 242, 244)"
-# Resolves each token to sRGB on a throwaway element and returns the WCAG contrast of every pair.
+DARK_CANVAS = "rgb(25, 25, 25)"
+LIGHT_CANVAS = "rgb(255, 255, 255)"
+# Resolves each token to sRGB on a throwaway element and returns the WCAG contrast of every pair. A translucent
+# layer, such as the hover fill, is composited over the surface first, as the browser paints it.
 CONTRAST = """pairs => {
     const probe = document.body.appendChild(document.createElement('i'))
     const channels = (token) => {
         probe.style.color = `var(${token})`
-        return getComputedStyle(probe).color.match(/[\\d.]+/g).slice(0, 3).map(Number)
+        const [r, g, b, a = 1] = getComputedStyle(probe).color.match(/[\\d.]+/g).map(Number)
+        return [r, g, b, a]
     }
+    const over = ([r, g, b, a], back) => [r, g, b].map((value, index) => value * a + back[index] * (1 - a))
     const luminance = (rgb) => {
         const [r, g, b] = rgb.map((value) => {
             const c = value / 255
@@ -28,9 +31,11 @@ CONTRAST = """pairs => {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b
     }
     const result = {}
-    for (const [text, surface] of pairs) {
-        const [a, b] = [luminance(channels(text)), luminance(channels(surface))]
-        result[`${text} on ${surface}`] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+    for (const [text, surface, layer] of pairs) {
+        let back = channels(surface).slice(0, 3)
+        if (layer) back = over(channels(layer), back)
+        const [a, b] = [luminance(over(channels(text), back)), luminance(back)]
+        result[`${text} on ${surface}${layer ? ` + ${layer}` : ''}`] = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
     }
     probe.remove()
     return result
@@ -73,7 +78,7 @@ class ThemeBrowserTest(unittest.TestCase):
         page.emulate_media(color_scheme="light")
         control.get_by_role("radio", name="深色", exact=True).check()
         expect(root).to_have_attribute("data-theme", "dark")
-        expect(page.locator('meta[name="theme-color"]').first).to_have_attribute("content", "#111113")
+        expect(page.locator('meta[name="theme-color"]').first).to_have_attribute("content", "#191919")
 
         control.get_by_role("radio", name="跟随系统", exact=True).check()
         expect(root).to_have_attribute("data-theme", "light")
@@ -85,14 +90,22 @@ class ThemeBrowserTest(unittest.TestCase):
         expect(page.locator("html")).to_have_css("background-color", DARK_CANVAS)
 
     def assert_text_readable(self, page):
-        text = ("--ink", "--muted", "--faint", "--accent-ink", "--error")
-        contrast = page.evaluate(CONTRAST, [
-            *((token, surface) for token in text for surface in ("--surface", "--canvas", "--surface-subtle")),
-            ("--on-ink", "--ink"),
-        ])
-        for pair, ratio in contrast.items():
-            with self.subTest(pair=pair):
-                self.assertGreaterEqual(ratio, 4.5)
+        surfaces = ("--surface", "--canvas", "--surface-subtle")
+        layers = (None, "--surface-hover", "--surface-selected", "--accent-soft")
+        text = [
+            # Both text levels and links stay readable on every surface, hovered and selected included.
+            *((token, surface, layer) for token in ("--ink", "--muted", "--accent-ink") for surface in surfaces for layer in layers),
+            *((token, surface) for token in ("--error", "--trend-up", "--trend-down") for surface in surfaces),
+            ("--on-accent", "--accent"), ("--on-accent", "--accent-hover"),
+            ("--on-danger", "--error-fill"), ("--on-danger", "--error-fill-hover"),
+            ("--on-ink", "--ink"), ("--tooltip-ink", "--tooltip-surface"),
+        ]
+        # Field edges and the focus ring need 3:1 against whatever they sit on.
+        edges = [(token, surface) for token in ("--control-border", "--focus") for surface in surfaces]
+        for pairs, minimum in ((text, 4.5), (edges, 3)):
+            for pair, ratio in page.evaluate(CONTRAST, pairs).items():
+                with self.subTest(pair=pair):
+                    self.assertGreaterEqual(ratio, minimum)
 
     def test_light_text_stays_readable(self):
         page = self.open_page(color_scheme="light")
@@ -114,11 +127,11 @@ class ThemeBrowserTest(unittest.TestCase):
             probe.remove()
             return colors
         }""")
-        self.assertEqual(filled, {"accent": "rgb(31, 122, 88)", "error": "rgb(196, 55, 44)", "errorHover": "rgb(209, 69, 59)"})
+        self.assertEqual(filled, {"accent": "rgb(29, 106, 200)", "error": "rgb(196, 55, 44)", "errorHover": "rgb(209, 69, 59)"})
         add = page.get_by_role("button", name="添加事项")
         page.get_by_role("textbox", name="事项名称").fill("检查深色按钮")
         expect(add).to_have_css("color", "rgb(255, 255, 255)")
-        expect(add).to_have_css("background-color", "rgb(31, 122, 88)")
+        expect(add).to_have_css("background-color", "rgb(29, 106, 200)")
 
 
 if __name__ == "__main__":

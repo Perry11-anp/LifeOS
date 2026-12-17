@@ -542,7 +542,7 @@ onMounted(() => {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-8) var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   background: transparent;
   text-decoration: none;
   overflow-wrap: anywhere;
@@ -552,12 +552,14 @@ onMounted(() => {
   position: absolute;
   top: 50%;
   right: var(--space-2);
-  color: var(--faint);
+  color: var(--muted);
   transform: translateY(-50%);
 }
-.career-card:hover { background: var(--surface-hover); }
-.career-card:hover .career-card-arrow { color: var(--ink); }
-.career-card[aria-current="true"] { background: var(--active); }
+@media (hover: hover) {
+  .career-card:hover { background: var(--surface-hover); }
+  .career-card:hover .career-card-arrow { color: var(--ink); }
+}
+.career-card[aria-current="true"] { background: var(--accent-soft); }
 .career-card :is(span, time) { color: var(--muted); font-size: var(--text-caption); }
 .communication-note p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .career-todo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: var(--space-10); }
