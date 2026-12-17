@@ -66,6 +66,35 @@ class HealthBrowserTest(unittest.TestCase):
             expect(page.get_by_text("所选日期没有运动安排。")).to_be_visible()
             self.assertEqual(external, [])
 
+    def test_long_record_name_wraps_inside_the_list_at_320px(self):
+        directory = self.enterContext(TemporaryDirectory())
+        today = date(2026, 11, 22)
+        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC, today=lambda: today)
+        name = "Portfolio-https://example.com/photography/2026/night-series/final-selection-v12"
+        with serving(server) as origin, isolated_browser() as browser:
+            page, external = local_page(
+                browser, origin, viewport={"width": 320, "height": 720}, is_mobile=True, has_touch=True,
+            )
+            for kind, value, record_name in (("exercise", 45, name), ("weight", 7030, None)):
+                payload = {"kind": kind, "date": str(today), "value": value}
+                if record_name:
+                    payload["name"] = record_name
+                self.assertTrue(page.request.post(f"{origin}/api/health-records", data=payload).ok)
+            page.goto(f"{origin}/#/health")
+            history = page.get_by_role("list", name="健康记录历史")
+            rows = history.get_by_role("listitem")
+            expect(rows.filter(has_text="Portfolio-")).to_be_visible()
+
+            self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 320)
+            for row in (rows.filter(has_text="Portfolio-"), rows.filter(has_text="体重")):
+                title = row.locator("strong").bounding_box()
+                more = row.get_by_role("button", name="更多健康记录操作").bounding_box()
+                self.assertLessEqual(more["x"] + more["width"], 320)
+                overlaps = (title["x"] < more["x"] + more["width"] and more["x"] < title["x"] + title["width"]
+                            and title["y"] < more["y"] + more["height"] and more["y"] < title["y"] + title["height"])
+                self.assertFalse(overlaps)
+            self.assertEqual(external, [])
+
     def test_record_filter_is_a_segmented_control(self):
         directory = self.enterContext(TemporaryDirectory())
         today = date(2026, 11, 22)
