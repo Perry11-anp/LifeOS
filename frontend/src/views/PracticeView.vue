@@ -599,21 +599,7 @@ label {
 }
 
 input, select, textarea {
-  min-width: 0;
-  min-height: 40px;
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
-  background-color: var(--field-surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--text-small);
-  font-weight: 400;
-}
-
-select {
-  padding-right: 36px;
 }
 
 textarea {
