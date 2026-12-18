@@ -156,8 +156,7 @@
   height: 20px;
 }
 
-.link-action,
-.text-link {
+.link-action {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -172,19 +171,13 @@
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
-.text-link {
-  margin-top: var(--space-2);
-}
-
-.text-link .app-icon,
 .link-action .app-icon {
   width: 20px;
   height: 20px;
 }
 
 @media (hover: hover) {
-  .link-action:hover,
-  .text-link:hover {
+  .link-action:hover {
     background: var(--surface-hover);
     color: var(--ink);
   }
@@ -1210,7 +1203,7 @@ input.action-checkbox {
     flex-basis: 100%;
   }
 
-  :is(.primary-button, .secondary-button, .ghost-button, .danger-button, .icon-button, .add-button, .link-action, .text-link) {
+  :is(.primary-button, .secondary-button, .ghost-button, .danger-button, .icon-button, .add-button, .link-action) {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
