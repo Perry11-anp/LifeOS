@@ -1,7 +1,7 @@
 import { ref } from 'vue'
 import type { Action } from '../../api'
 import { request } from '../../api'
-import { defineCollection, recordRoute, useCollection } from '../../collection/collection'
+import { defineCollection, recordRoute, sharedRequest, useCollection } from '../../collection/collection'
 import type { Collection, CollectionStore, Progress } from '../../collection/collection'
 import { readMoments, setMomentGoal } from '../../library'
 import type { Moment } from '../../library'
@@ -15,24 +15,20 @@ import MonthActions from './MonthActions.vue'
 // with the moments goals can link to, shared by both databases.
 export const plan = ref<PlanningData>()
 const moments = ref<Moment[]>([])
-let pending: { year?: number; data: Promise<PlanningData> } | undefined
 
 function planYear() {
   const year = Number(router.currentRoute.value.query.year)
   return Number.isInteger(year) && year >= 1 && year <= 9999 ? year : undefined
 }
 
+const readShared = sharedRequest(async () => {
+  const [planning, linkable] = await Promise.all([readPlanning(planYear()), readMoments()])
+  moments.value = linkable.moments
+  return planning
+}, () => String(planYear()))
+
 export async function readPlan() {
-  const year = planYear()
-  if (!pending || pending.year !== year) {
-    const data = Promise.all([readPlanning(year), readMoments()]).then(([planning, linkable]) => {
-      moments.value = linkable.moments
-      return planning
-    })
-    pending = { year, data }
-    data.finally(() => { if (pending?.data === data) pending = undefined }).catch(() => {})
-  }
-  plan.value = await pending.data
+  plan.value = await readShared()
   return plan.value
 }
 

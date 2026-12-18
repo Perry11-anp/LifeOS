@@ -34,7 +34,7 @@ function count(event: Event) {
 </script>
 
 <template>
-  <div class="goal-outcome">
+  <div class="property-editor">
     <FieldValue :field="field" :row="row" />
     <label class="goal-check"><input v-model="counted" type="checkbox" @change="count" />数量型目标</label>
     <form v-if="counted" class="goal-count" @change="saveCount" @submit.prevent="saveCount">
@@ -42,7 +42,7 @@ function count(event: Event) {
       <label>目标值<input v-model.number="draft.target" type="number" min="0" step="any" required /></label>
       <label>单位<input v-model="draft.unit" maxlength="50" required /></label>
     </form>
-    <p v-if="counted && !complete" class="goal-hint">填写大于零的目标值和单位后保存。</p>
+    <p v-if="counted && !complete" class="property-meta">填写大于零的目标值和单位后保存。</p>
     <label v-if="!counted" class="goal-check">
       <input type="checkbox" :checked="goal.completed" @change="save({ completed: ($event.target as HTMLInputElement).checked })" />
       年度目标已完成
@@ -52,14 +52,6 @@ function count(event: Event) {
 </template>
 
 <style scoped>
-.goal-outcome {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-2);
-  padding: 5px var(--space-2);
-  font-size: var(--text-small);
-}
-
 .goal-check {
   display: inline-flex;
   align-items: center;
@@ -75,10 +67,6 @@ function count(event: Event) {
 .goal-count label {
   display: grid;
   gap: var(--space-1);
-  color: var(--muted);
-}
-
-.goal-hint {
   color: var(--muted);
 }
 

@@ -97,10 +97,10 @@ class DesignSystemBrowserTest(unittest.TestCase):
             "title": "整理作品", "annualGoalId": goal.json()["id"], "month": "2026-11",
         })
         self.assertTrue(month.ok, month.text())
-        page.goto(f"{self.origin}/#/career")
-        add = page.get_by_role("button", name="新建项目")
+        page.goto(f"{self.origin}/#/health")
+        add = page.get_by_role("button", name="记录健康数据")
         expect(add).to_be_visible()
-        self.assertEqual(add.get_attribute("aria-label"), "新建项目")
+        self.assertEqual(add.get_attribute("aria-label"), "记录健康数据")
         expect(add.locator(".app-icon")).to_have_count(1)
         add.hover()
         self.assertEqual(add.evaluate("element => getComputedStyle(element, '::after').display"), "block")

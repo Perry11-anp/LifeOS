@@ -104,7 +104,7 @@ class PagesBrowserTest(unittest.TestCase):
 
         database.get_by_role("button", name="表格").click()
         table = database.get_by_role("table")
-        expect(table.get_by_role("columnheader")).to_have_text(["名称", "目标日期", "目标进度", "操作"])
+        expect(table.get_by_role("columnheader")).to_have_text(["名称", "目标日期", "目标", "操作"])
         database.get_by_role("button", name="显示的属性").click()
         page.get_by_role("menuitemcheckbox", name="为什么重要").click()
         expect(table.get_by_role("cell", name="看看不同的生活。")).to_be_visible()

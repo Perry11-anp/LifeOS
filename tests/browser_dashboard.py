@@ -82,7 +82,7 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(career_card.get_by_text("跟进已逾期", exact=True)).to_be_visible()
         expect(career_card.locator("time")).to_have_attribute("datetime", "2026-11-21")
         career_card.click()
-        expect(page).to_have_url(f"{self.origin}/#/career?contact={contact['id']}&action={contact['actionId']}")
+        expect(page).to_have_url(f"{self.origin}/#/career/career-contacts/{contact['id']}?action={contact['actionId']}")
         expect(page.get_by_role("heading", name="田老师", exact=True)).to_be_in_viewport()
         page.go_back()
 
@@ -183,7 +183,7 @@ class DashboardBrowserTest(unittest.TestCase):
         project = self.create(
             "career-projects", name="个人作品集", nextStep="确认作品集安排", actionDate=historical,
         )
-        project_url = f"{self.origin}/#/career?project={project['id']}"
+        project_url = f"{self.origin}/#/career/{project['id']}"
         return_button = page.get_by_role("button", name="返回计划", exact=True)
         project_heading = page.get_by_role("heading", name="个人作品集", exact=True)
         page.goto(project_url)
