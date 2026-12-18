@@ -483,7 +483,7 @@ onMounted(loadPractice)
               <RouterLink
                 v-if="action.monthGoalId"
                 class="link-action"
-                :to="monthGoalLink(action.monthGoalId, action.annualYear, action.scheduled === false ? undefined : action.id)"
+                :to="monthGoalLink(action.monthGoalId, action.annualYear)"
               >查看月目标<AppIcon name="chevronRight" /></RouterLink>
               <PracticeResultForm
                 v-if="resultActionId === action.id"

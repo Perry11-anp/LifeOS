@@ -197,7 +197,7 @@ class LibraryBrowserTest(unittest.TestCase):
                 goal = page.request.post(
                     f"{origin}/api/annual-goals", data={"title": "完成第一张画", "year": TODAY.year, "completed": True},
                 ).json()
-                page.goto(f"{origin}/#/annual-plan?year={TODAY.year}&goal={goal['id']}")
+                page.goto(f"{origin}/#/annual-plan/{goal['id']}?year={TODAY.year}")
                 page.get_by_role("link", name="记录为重要时刻").click()
                 expect(page.get_by_label("时刻名称")).to_have_value("完成第一张画")
                 page.get_by_label("意义").fill("完成了第一次完整练习")

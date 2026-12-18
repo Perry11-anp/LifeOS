@@ -195,7 +195,7 @@ class AppearanceBrowserTest(unittest.TestCase):
         page = self.page
         routes = (
             ("/", "事项"),
-            ("/annual-plan", "2026 年目标"),
+            ("/annual-plan", "2026 年"),
             ("/wealth", "全年盘点表"),
             ("/settings", "备份与恢复"),
         )

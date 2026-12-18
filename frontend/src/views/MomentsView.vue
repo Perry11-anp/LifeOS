@@ -141,7 +141,7 @@ function submitMoment() {
               <p v-if="record.significance" class="significance">{{ record.significance }}</p>
               <RouterLink
                 v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id"
-                class="link-action" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
+                class="link-action" :to="{ name: 'annual-plan', params: { id: goal.id }, query: { year: goal.year } }"
               >查看年度目标 · {{ goal.title }}<AppIcon name="chevronRight" /></RouterLink>
             </li>
           </ul>

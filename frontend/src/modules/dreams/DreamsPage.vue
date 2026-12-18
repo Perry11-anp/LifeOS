@@ -7,5 +7,5 @@ const store = useCollection(dreams)
 </script>
 
 <template>
-  <ModulePage :store="store" />
+  <ModulePage :stores="[store]" />
 </template>

@@ -8,6 +8,7 @@ import Category from 'reicon/icons/Category'
 import ChartTrend from 'reicon/icons/ChartTrend'
 import Check from 'reicon/icons/Check'
 import ChevronDown from 'reicon/icons/ChevronDown'
+import ChevronLeft from 'reicon/icons/ChevronLeft'
 import ChevronRight from 'reicon/icons/ChevronRight'
 import ClipboardText from 'reicon/icons/ClipboardText'
 import Clock from 'reicon/icons/Clock'
@@ -57,6 +58,7 @@ export const icons = {
   chart: ChartTrend,
   check: Check,
   chevronDown: ChevronDown,
+  chevronLeft: ChevronLeft,
   chevronRight: ChevronRight,
   clipboard: ClipboardText,
   clock: Clock,

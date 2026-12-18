@@ -55,12 +55,16 @@ def serving(server):
             worker.join()
 
 
-def add_dream(page, title):
-    """人生理想是页面化的板块：新建后在侧边预览里输入名称，按 Enter 创建。返回这条理想的预览面板。"""
-    page.get_by_role("region", name="理想清单").get_by_role("button", name="新建理想").first.click()
-    name = page.get_by_role("dialog", name="新理想").get_by_role("textbox", name="理想名称")
+def add_record(page, database, noun, title):
+    """页面化板块：在数据库里新建，侧边预览里输入名称后按 Enter 创建。返回这条记录的预览面板。"""
+    page.get_by_role("region", name=database).get_by_role("button", name=f"新建{noun}").first.click()
+    name = page.get_by_role("dialog", name=f"新{noun}").get_by_role("textbox", name=f"{noun}名称")
     name.fill(title)
     name.press("Enter")
     peek = page.get_by_role("dialog", name=title)
     expect(peek.get_by_role("button", name="更多操作")).to_be_visible()
     return peek
+
+
+def add_dream(page, title):
+    return add_record(page, "理想清单", "理想", title)

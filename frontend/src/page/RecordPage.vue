@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watchEffect } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, useId, watch, watchEffect } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { deleteRecord, isEditable } from '../collection/collection'
+import { choicesOf, deleteRecord, isEditable, recordRoute } from '../collection/collection'
 import type { CollectionStore, Row } from '../collection/collection'
 import FieldValue from '../collection/FieldValue.vue'
+import LinkedRecords from '../collection/LinkedRecords.vue'
+import type { Field } from '../collection/collection'
+import AppIcon from '../components/AppIcon.vue'
 import AppMenu from '../ui/AppMenu.vue'
 import InlineText from '../ui/InlineText.vue'
 import PageLayout from './PageLayout.vue'
@@ -17,18 +20,18 @@ const route = useRoute()
 const uid = useId()
 const { collection, pages, loaded, loading, error } = props.store
 const row = computed(() => props.store.rows.value.find((item) => item.id === props.id) as Row | undefined)
-const values = computed(() => row.value as unknown as Record<string, string | null>)
+const values = computed(() => row.value as unknown as Record<string, unknown>)
 const fields = collection.fields.filter((field) => field.key !== 'title')
 const errors = reactive<Record<string, string>>({})
 const heading = ref<HTMLElement>()
 const leaving = ref(false)
 let creating = false
 
-async function save(key: string, value: string | null) {
+async function save(key: string, value: unknown) {
   errors[key] = ''
   try {
     if (row.value) return await props.store.update(row.value.id, { [key]: value })
-    if (key !== 'title' || !value || creating) return
+    if (key !== 'title' || typeof value !== 'string' || !value || creating) return
     creating = true
     const { id } = await props.store.create(value).catch((cause: unknown) => {
       creating = false
@@ -36,18 +39,26 @@ async function save(key: string, value: string | null) {
     })
     await router.replace(props.peek
       ? { query: { ...route.query, peek: `${collection.name}:${id}` } }
-      : { name: collection.module, params: { id } })
+      : recordRoute(collection, id, route.query))
   } catch (cause) {
     errors[key] = (cause as Error).message
   }
 }
+
+// A choice's value can be a number, such as the id of a related record; the select only holds its text.
+function choose(field: Field, event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  void save(field.key, choicesOf(field, row.value!)?.find((choice) => String(choice.value) === value)?.value ?? null)
+}
+
+const chosen = (field: Field) => choicesOf(field, row.value!)?.find((choice) => choice.value === values.value[field.key])
 
 const menu = computed(() => row.value ? [{
   label: `删除${collection.noun}`,
   danger: true,
   run: () => void deleteRecord(props.store, row.value!, () => {
     leaving.value = true
-    void router.replace({ name: collection.module })
+    void router.replace({ name: collection.module, query: route.query })
   }),
 }] : [])
 
@@ -59,9 +70,16 @@ watchEffect(() => {
   if (title) document.title = `${title} · LifeOS`
 })
 
-onMounted(() => {
+// A new record's page starts in its title, also when it replaces another record's page.
+function focusTitle() {
   if (props.id === null && !props.peek) heading.value?.querySelector('textarea')?.focus()
-})
+}
+
+onMounted(focusTitle)
+watch(() => props.id, () => {
+  creating = false
+  focusTitle()
+}, { flush: 'post' })
 onBeforeUnmount(() => {
   if (!props.peek) pageState.trail = null
 })
@@ -99,16 +117,33 @@ onBeforeUnmount(() => {
       <dl v-if="row" class="properties">
         <div v-for="field in fields" :key="field.key" class="property">
           <dt>
-            <label v-if="isEditable(field) && !field.editor" :for="`${uid}-${field.key}`">{{ field.label }}</label>
+            <label v-if="(isEditable(field) || choicesOf(field, row)) && !field.editor && !field.link" :for="`${uid}-${field.key}`">{{ field.label }}</label>
             <template v-else>{{ field.label }}</template>
           </dt>
           <dd>
-            <component :is="field.editor" v-if="field.editor" :store="store" :row="row" />
+            <component :is="field.editor" v-if="field.editor" :key="row.id" :store="store" :row="row" />
+            <LinkedRecords v-else-if="field.link" :row="row" :field="field" />
             <InlineText
-              v-else-if="isEditable(field)" :id="`${uid}-${field.key}`" :kind="field.type" :value="values[field.key] ?? null"
+              v-else-if="isEditable(field)" :id="`${uid}-${field.key}`" :kind="field.type" :value="values[field.key] as string | null"
               :maxlength="field.type === 'longText' ? 2000 : 200" placeholder="未填写" @commit="(value) => save(field.key, value)"
             />
+            <span v-else-if="choicesOf(field, row)" class="property-choice">
+              <select :id="`${uid}-${field.key}`" class="inline-select" @change="choose(field, $event)">
+                <option v-if="field.type === 'relation'" value="" :selected="values[field.key] === null">未关联</option>
+                <option
+                  v-for="choice in choicesOf(field, row)" :key="choice.value" :value="choice.value"
+                  :selected="choice.value === values[field.key]"
+                >{{ choice.label }}</option>
+              </select>
+              <RouterLink
+                v-if="chosen(field)?.to" class="icon-button" :to="chosen(field)!.to!" :aria-label="`打开${chosen(field)!.label}`"
+                data-tooltip="打开"
+              ><AppIcon name="arrowUpRight" /></RouterLink>
+            </span>
             <span v-else class="property-value"><FieldValue :field="field" :row="row" /></span>
+            <RouterLink v-if="field.add" class="link-action property-add" :to="field.add(row).to">
+              <AppIcon name="plus" />{{ field.add(row).label }}
+            </RouterLink>
             <p v-if="errors[field.key]" class="error-message" role="alert">{{ errors[field.key] }}</p>
           </dd>
         </div>
@@ -176,6 +211,29 @@ onBeforeUnmount(() => {
 .property-value {
   display: block;
   padding: 5px var(--space-2);
+  font-size: var(--text-small);
+}
+
+.property-choice {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.inline-select {
+  min-width: 0;
+  border-color: transparent;
+  background-color: transparent;
+  font-size: var(--text-small);
+}
+
+@media (hover: hover) {
+  .inline-select:hover {
+    background-color: var(--surface-hover);
+  }
+}
+
+.property-add {
+  margin-inline: var(--space-2);
   font-size: var(--text-small);
 }
 

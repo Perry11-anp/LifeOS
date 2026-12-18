@@ -6,7 +6,7 @@ import AppIcon from '../components/AppIcon.vue'
 import type { IconName } from '../icons'
 import AppMenu from '../ui/AppMenu.vue'
 import type { MenuItem } from '../ui/AppMenu.vue'
-import { fieldValue, sortRows, viewLabels } from './collection'
+import { fieldValue, recordRoute, sortRows, viewLabels } from './collection'
 import type { CollectionStore, ViewType } from './collection'
 import BoardView from './views/BoardView.vue'
 import GalleryView from './views/GalleryView.vue'
@@ -40,7 +40,7 @@ const shown = computed(() => {
 
 const sortItems = computed<MenuItem[]>(() => [
   { label: '默认顺序', radio: true, checked: !view.value.sort, run: () => props.store.setView({ sort: null }) },
-  ...collection.fields.filter((field) => field.type !== 'longText').flatMap((field) => [false, true].map((descending) => ({
+  ...collection.fields.filter((field) => field.type !== 'longText' && field.type !== 'links').flatMap((field) => [false, true].map((descending) => ({
     label: `${field.label}：${field.type === 'date' ? descending ? '从晚到早' : '从早到晚' : descending ? '降序' : '升序'}`,
     radio: true,
     checked: view.value.sort?.field === field.key && view.value.sort.descending === descending,
@@ -63,7 +63,7 @@ const fieldItems = computed<MenuItem[]>(() => collection.fields.filter((field) =
 function create() {
   void router.push(window.matchMedia('(min-width: 768px)').matches
     ? { query: { ...route.query, peek: `${collection.name}:new` } }
-    : { name: collection.module, params: { id: 'new' } })
+    : recordRoute(collection, 'new', route.query))
 }
 
 async function openSearch() {

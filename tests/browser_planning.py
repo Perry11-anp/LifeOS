@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import expect
 
 from backend.server import create_server
-from e2e_support import add_dream, isolated_browser, local_page, serving
+from e2e_support import add_dream, add_record, isolated_browser, local_page, serving
 
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -60,22 +60,21 @@ class PlanningBrowserTest(unittest.TestCase):
         expect(overview.get_by_text("左手节奏更稳了", exact=True)).to_be_visible()
 
         practice.get_by_role("link", name="查看月目标", exact=True).click()
-        expect(page.get_by_role("heading", name="弹熟第一首曲子", exact=True)).to_be_visible()
-        month = page.get_by_role("article", name="月计划详情")
-        expect(month.get_by_text("已完成 1 / 2 项行动", exact=True)).to_be_visible()
-        expect(page.get_by_role("region", name="年度目标详情").get_by_text("0/3 首", exact=True)).to_be_visible()
-        result = page.get_by_role("region", name="年度目标详情").get_by_role("progressbar", name="年度成果进度")
-        expect(result).to_have_attribute("value", "0")
+        expect(page.get_by_role("heading", name="弹熟第一首曲子", level=1)).to_be_visible()
+        month = page.get_by_role("progressbar", name="弹熟第一首曲子的每日行动进度")
+        expect(month).to_have_attribute("aria-valuetext", "已完成 1 / 2 项行动")
+        page.get_by_role("link", name="打开弹熟 3 首曲子").click()
+        result = page.get_by_role("progressbar", name="弹熟 3 首曲子的年度成果进度")
+        expect(result).to_have_attribute("aria-valuetext", "0/3 首")
         expect(result).to_have_attribute("max", "3")
-        button(page, "编辑年度目标").click()
-        page.get_by_label("已达成值", exact=True).fill("1")
-        button(page, "保存年度目标").click()
-        expect(page.get_by_role("region", name="年度目标详情").get_by_text("1/3 首", exact=True)).to_be_visible()
-        expect(result).to_have_attribute("value", "1")
-        page.get_by_role("link", name="查看关联理想", exact=True).click()
+        achieved = page.get_by_label("已达成", exact=True)
+        achieved.fill("1")
+        achieved.press("Enter")
+        expect(result).to_have_attribute("aria-valuetext", "1/3 首")
+        page.get_by_role("link", name="打开用音乐表达自己", exact=True).click()
         expect(page.get_by_role("heading", name="用音乐表达自己", exact=True)).to_be_visible()
-        page.get_by_role("link", name="弹熟 3 首曲子 2026 年").click()
-        expect(page.get_by_role("region", name="年度目标详情").get_by_text("1/3 首", exact=True)).to_be_visible()
+        page.get_by_role("link", name="弹熟 3 首曲子 2026 年 · 进行中").click()
+        expect(result).to_have_attribute("aria-valuetext", "1/3 首")
 
     def test_a02_a03_linked_practice_is_corrected_once_and_progress_is_independent(self):
         with TemporaryDirectory() as directory, isolated_browser() as browser:
@@ -88,20 +87,20 @@ class PlanningBrowserTest(unittest.TestCase):
                 add_dream(page, "用音乐表达自己").get_by_role("button", name="关闭预览").click()
 
                 navigate(page, "年度计划")
-                button(page, "新建年度目标").click()
-                page.get_by_label("年度目标名称", exact=True).fill("弹熟 3 首曲子")
-                page.get_by_label("达成标准", exact=True).fill("能完整弹奏三首曲子")
-                page.get_by_label("关联理想", exact=True).select_option(label="用音乐表达自己")
-                page.get_by_label("数量型目标", exact=True).check()
-                page.get_by_label("单位", exact=True).fill("首")
-                page.get_by_label("目标值", exact=True).fill("3")
-                button(page, "保存年度目标").click()
+                goal = add_record(page, "年度目标", "年度目标", "弹熟 3 首曲子")
+                goal.get_by_label("达成标准", exact=True).fill("能完整弹奏三首曲子")
+                goal.get_by_label("关联理想", exact=True).select_option(label="用音乐表达自己")
+                goal.get_by_label("数量型目标", exact=True).check()
+                goal.get_by_label("单位", exact=True).fill("首")
+                goal.get_by_label("目标值", exact=True).fill("3")
+                goal.get_by_label("目标值", exact=True).press("Enter")
+                expect(goal.get_by_role("progressbar", name="弹熟 3 首曲子的年度成果进度")).to_have_attribute("max", "3")
 
-                button(page, "新建月目标").click()
-                page.get_by_label("计划月份", exact=True).fill("2026-11")
-                page.get_by_label("月目标名称", exact=True).fill("弹熟第一首曲子")
+                goal.get_by_role("link", name="新建月目标").click()
+                page.get_by_role("textbox", name="月目标名称").fill("弹熟第一首曲子")
+                page.get_by_role("textbox", name="月目标名称").press("Enter")
+                expect(page.get_by_label("月份", exact=True).locator("option:checked")).to_have_text("11 月")
                 page.get_by_label("预期成果", exact=True).fill("独立弹完第一首")
-                button(page, "保存月目标").click()
 
                 button(page, "安排每日行动").click()
                 page.get_by_label("行动名称", exact=True).fill("整理乐谱")

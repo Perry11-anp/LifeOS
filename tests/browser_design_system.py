@@ -106,10 +106,10 @@ class DesignSystemBrowserTest(unittest.TestCase):
         self.assertEqual(add.evaluate("element => getComputedStyle(element, '::after').display"), "block")
         self.assertTrue(add.evaluate("element => element.getBoundingClientRect().width <= 40"))
 
-        page.goto(f"{self.origin}/#/annual-plan?year=2026&goal={goal.json()['id']}&month={month.json()['id']}")
+        page.goto(f"{self.origin}/#/annual-plan/month-goals/{month.json()['id']}?year=2026")
         link = page.get_by_role("link", name="安排练习")
         self.assertEqual(link.evaluate("element => getComputedStyle(element).textDecorationLine"), "none")
-        expect(link.locator(".app-icon")).to_have_count(2)
+        expect(link.locator(".app-icon")).to_have_count(1)
         before = link.evaluate("element => getComputedStyle(element).backgroundColor")
         link.hover()
         page.wait_for_timeout(200)

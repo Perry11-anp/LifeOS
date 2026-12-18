@@ -111,17 +111,17 @@
 }
 
 @media (hover: hover) {
-  :is(.secondary-button, .ghost-button, .icon-button, .add-button):hover:enabled {
+  :is(.secondary-button, .ghost-button, .icon-button, .add-button):hover:not(:disabled) {
     background: var(--surface-hover);
     color: var(--ink);
   }
 
-  :is(.primary-button, .add-button--primary):hover:enabled {
+  :is(.primary-button, .add-button--primary):hover:not(:disabled) {
     background: var(--accent-hover);
     color: var(--on-accent);
   }
 
-  .danger-button:hover:enabled {
+  .danger-button:hover:not(:disabled) {
     background: var(--error-soft);
   }
 }

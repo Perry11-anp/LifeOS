@@ -162,8 +162,8 @@ export function patchPlannedAction(id: number, draft: PlannedActionUpdate) {
   return saveRecord<Action>('/api/actions', draft, id)
 }
 
-export function monthGoalLink(monthGoalId: number, annualYear?: number | null, actionId?: number) {
-  return { name: 'annual-plan', query: { year: annualYear, month: monthGoalId, action: actionId } }
+export function monthGoalLink(monthGoalId: number, annualYear?: number | null) {
+  return { name: 'annual-plan', params: { collection: 'month-goals', id: monthGoalId }, query: { year: annualYear } }
 }
 
 export function actionDetailLink(action: Action): RouteLocationRaw | undefined {
@@ -172,5 +172,5 @@ export function actionDetailLink(action: Action): RouteLocationRaw | undefined {
   if (action.kind === 'contact') return { name: 'career', query: { contact: action.contactId, action: action.id } }
   if (action.kind === 'learning') return { name: 'learning', query: { resource: action.resourceId } }
   if (action.kind === 'hobby') return { name: 'hobbies', query: { hobby: action.hobbyId } }
-  if (action.monthGoalId) return monthGoalLink(action.monthGoalId, action.annualYear, action.id)
+  if (action.monthGoalId) return monthGoalLink(action.monthGoalId, action.annualYear)
 }

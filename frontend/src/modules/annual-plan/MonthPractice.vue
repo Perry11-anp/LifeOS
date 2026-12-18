@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import AppIcon from '../AppIcon.vue'
+import AppIcon from '../../components/AppIcon.vue'
 import { patchPlannedAction, readPractice } from '../../planning'
 import type { Action } from '../../api'
 

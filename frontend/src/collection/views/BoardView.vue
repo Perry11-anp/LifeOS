@@ -5,14 +5,15 @@ import { fieldValue } from '../collection'
 import type { CollectionStore, Field, Row } from '../collection'
 import RecordCard from '../RecordCard.vue'
 
-// Records in columns by the database's grouping field; the field itself is left off the cards.
+// Records in columns by the database's grouping field, a select whose options or choices are the columns; the field
+// itself is left off the cards. Choices can be many, such as the months of a year, so only those in use show.
 const props = defineProps<{ store: CollectionStore; rows: Row[]; fields: Field[] }>()
 const group = computed(() => props.store.collection.fields.find((field) => field.key === props.store.collection.group) as Field)
 const cardFields = computed(() => props.fields.filter((field) => field.key !== group.value.key))
-const columns = computed(() => (group.value.options ?? []).map((option) => ({
-  option,
+const columns = computed(() => (group.value.options ?? group.value.choices?.(props.rows[0]) ?? []).map((option) => ({
+  option: { color: 'gray' as const, ...option },
   cards: props.rows.filter((row) => fieldValue(group.value, row) === option.value),
-})))
+})).filter(({ cards }) => group.value.options || cards.length))
 </script>
 
 <template>

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import type { Component, Ref } from 'vue'
+import type { LocationQuery, RouteLocationRaw } from 'vue-router'
 import { readCollectionPages } from '../page/pages'
 import type { PageSummary } from '../page/pages'
 import { readViewSettings, saveView, viewSettings } from '../settings'
@@ -22,14 +23,28 @@ export interface ViewSettings {
   hidden: string[]
 }
 
+export interface Choice {
+  value: number | string
+  label: string
+  detail?: string
+  to?: RouteLocationRaw
+}
+
 export interface Field<R extends Row = Row> {
   key: string
   label: string
-  type: 'text' | 'longText' | 'date' | 'select' | 'progress'
+  type: 'text' | 'longText' | 'date' | 'select' | 'relation' | 'links' | 'progress'
   // Worked out from the record or other data; such a field is shown, not edited. Declared as a method so one
   // database's fields also count as fields of the general record type.
   value?(row: R): unknown
   options?: { value: string; label: string; color: TagColor }[]
+  // What a select or relation can be set to when it depends on other data, such as the dreams an annual goal can
+  // serve or the months of the plan's year.
+  choices?(row: R): Choice[]
+  // For a list of records pointing at this one: points the chosen one at this record, or with null unlinks it.
+  link?(id: Choice['value'], row: R | null): Promise<unknown>
+  // A link under the field on the record page for adding a related record.
+  add?(row: R): { label: string; to: RouteLocationRaw }
   // A record-page editor for fields with their own behaviour, such as links to other records.
   editor?: Component
 }
@@ -38,12 +53,16 @@ export interface Progress {
   completed: number
   total: number
   unit: string
+  // Shown in place of the count, such as "已完成" for a goal without a number.
+  text?: string
 }
 
 /** One database: how its records load and save, the fields they show and the views it offers. */
 export interface Collection<R extends Row = Row> {
   name: string
   module: string
+  // A module's further database is addressed under the module by its name: `/annual-plan/month-goals/5`.
+  path?: string
   label: string
   noun: string
   fields: Field<R>[]
@@ -70,12 +89,24 @@ export function isEditable<R extends Row>(field: Field<R>): field is Field<R> & 
   return !field.value && (field.type === 'text' || field.type === 'longText' || field.type === 'date')
 }
 
+/** What a select or relation can be set to; computed fields have none. */
+export function choicesOf<R extends Row>(field: Field<R>, row: R): Choice[] | undefined {
+  return field.value ? undefined : field.choices?.(row) ?? field.options
+}
+
+/** A record's own page. The page's other address parts, such as the plan year, go with it. */
+export function recordRoute(collection: Collection, id: number | 'new', query: LocationQuery = {}): RouteLocationRaw {
+  const { peek: _peek, ...rest } = query
+  return { name: collection.module, params: collection.path ? { collection: collection.path, id } : { id }, query: rest }
+}
+
 // Sorting compares what a field shows: options in their listed order, progress by share done, empty values last.
 function sortKey<R extends Row>(field: Field<R>, row: R): string | number | null {
   const value = fieldValue(field, row)
   if (value === null || value === undefined || value === '') return null
   if (field.type === 'progress') return (value as Progress).completed / Math.max((value as Progress).total, 1)
   if (field.options) return field.options.findIndex((option) => option.value === value)
+  if (field.choices) return field.choices(row).find((choice) => choice.value === value)?.label ?? null
   return String(value)
 }
 
