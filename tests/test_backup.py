@@ -108,7 +108,7 @@ class BackupTests(unittest.TestCase):
                     request(self.target, "POST", "/api/actions", {"title": "被替换的事项"})
                     request(self.target, "PATCH", "/api/settings", {"homeSummaries": []})
                 self.assertEqual(self.restore(data, self.preview(data))[0], 200)
-                self.assertEqual(request(self.target, "GET", "/api/settings")[1], {"homeSummaries": ["practice"]})
+                self.assertEqual(request(self.target, "GET", "/api/settings")[1], {"homeSummaries": ["practice"], "views": {}})
                 self.assertEqual(request(self.target, "GET", "/api/practice")[1]["actions"][0]["result"]["minutes"], 25)
                 planning = request(self.target, "GET", "/api/planning?year=2026")[1]
                 self.assertEqual((planning["annualGoals"][0]["dreamId"], planning["monthGoals"][0]["annualGoalId"],
@@ -142,7 +142,7 @@ class BackupTests(unittest.TestCase):
                 self.assertIn(message, body["error"])
         self.assertEqual(self.restore(original, "")[0], 400)
         self.assertEqual(self.restore(files["格式版本"], self.preview(original))[0], 400)
-        self.assertEqual(request(self.target, "GET", "/api/settings")[1], {"homeSummaries": ["practice"]})
+        self.assertEqual(request(self.target, "GET", "/api/settings")[1], {"homeSummaries": ["practice"], "views": {}})
         with closing(connect(self.target.database_path)) as database:
             self.assertEqual(database.execute("SELECT content FROM attachments").fetchone()[0], IMAGE)
 
@@ -190,10 +190,10 @@ class BackupTests(unittest.TestCase):
                 self.assertEqual(request(self.source, "POST", endpoint, fields)[0], 400)
         confirmation = {"confirmation": "重置所有信息"}
         self.assertEqual(request(self.source, "POST", endpoint, confirmation, {"Origin": "http://example.invalid"})[0], 403)
-        self.assertEqual(request(self.source, "GET", "/api/settings")[1], {"homeSummaries": ["practice"]})
+        self.assertEqual(request(self.source, "GET", "/api/settings")[1], {"homeSummaries": ["practice"], "views": {}})
 
         status, settings = request(self.source, "POST", endpoint, confirmation)
-        self.assertEqual((status, settings), (200, {"homeSummaries": list(SUMMARY_MODULES)}))
+        self.assertEqual((status, settings), (200, {"homeSummaries": list(SUMMARY_MODULES), "views": {}}))
         with closing(connect(self.source.database_path)) as database:
             self.assertEqual(database.execute("PRAGMA user_version").fetchone()[0], len(MIGRATIONS))
             for kind, table, _, _ in schema(database):
@@ -207,7 +207,7 @@ class BackupTests(unittest.TestCase):
             {"X-LifeOS-Backup-Confirmation": preview["confirmation"]},
         )
         self.assertEqual(status, 200)
-        self.assertEqual(request(self.source, "GET", "/api/settings")[1], {"homeSummaries": ["practice"]})
+        self.assertEqual(request(self.source, "GET", "/api/settings")[1], {"homeSummaries": ["practice"], "views": {}})
         with closing(connect(self.source.database_path)) as database:
             self.assertEqual(database.execute("SELECT content FROM attachments").fetchone()[0], IMAGE)
             self.assertEqual(database.execute("SELECT minutes FROM practice_results").fetchone()[0], 25)

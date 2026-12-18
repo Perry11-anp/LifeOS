@@ -8,6 +8,14 @@ DATABASE_FILENAME = "lifeos.sqlite3"
 ACTION_TITLE_LIMIT = 200
 WEALTH_AMOUNT_LIMIT = 999_999_999_999
 WEALTH_MONTH_CHECK = "month GLOB '[0-9][0-9][0-9][0-9]-[01][0-9]' AND substr(month, 1, 4) <> '0000' AND substr(month, 6) BETWEEN '01' AND '12'"
+# Records that open as pages, keyed by their API resource. Frozen with migration 11, which deletes a record's page
+# with the record; a later migration that adds a table adds its own trigger.
+PAGE_TABLES = {
+    "dreams": "dreams", "annual-goals": "annual_goals", "month-goals": "month_goals", "skills": "skills",
+    "career-projects": "career_projects", "career-contacts": "career_contacts",
+    "learning-directions": "learning_directions", "learning-resources": "learning_resources",
+    "hobbies": "hobbies", "hobby-entries": "hobby_entries", "moments": "moments",
+}
 MIGRATIONS = (
     (
         f"""
@@ -279,6 +287,37 @@ MIGRATIONS = (
         ALTER TABLE health_occurrences ADD COLUMN cancelled INTEGER NOT NULL DEFAULT 0
         CHECK (cancelled IN (0, 1) AND (cancelled = 0 OR performed_on IS NULL))
         """,
+    ),
+    (
+        # A page adds an icon, a cover and a free body to a module or a record. Its images belong to it alone and
+        # are deleted with it; an image left out of the body stays for a grace period so undo can bring it back.
+        """
+        CREATE TABLE pages (
+            page_key TEXT PRIMARY KEY NOT NULL CHECK (length(page_key) BETWEEN 1 AND 64),
+            icon TEXT NOT NULL DEFAULT '' CHECK (length(icon) <= 16),
+            cover_id INTEGER REFERENCES attachments(id) ON DELETE SET NULL,
+            body TEXT
+        )
+        """,
+        """
+        CREATE TABLE page_attachments (
+            attachment_id INTEGER PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,
+            page_key TEXT NOT NULL REFERENCES pages(page_key) ON DELETE CASCADE,
+            orphaned_on TEXT
+        )
+        """,
+        "CREATE INDEX page_attachments_by_page ON page_attachments (page_key)",
+        """
+        CREATE TRIGGER page_attachment_removed AFTER DELETE ON page_attachments
+        BEGIN DELETE FROM attachments WHERE id = old.attachment_id; END
+        """,
+        *(
+            f"""
+            CREATE TRIGGER {table}_page_removed AFTER DELETE ON {table}
+            BEGIN DELETE FROM pages WHERE page_key = '{resource}:' || old.id; END
+            """
+            for resource, table in PAGE_TABLES.items()
+        ),
     ),
 )
 
