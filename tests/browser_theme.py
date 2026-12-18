@@ -13,6 +13,7 @@ STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 TODAY = date(2026, 11, 22)
 DARK_CANVAS = "rgb(25, 25, 25)"
 LIGHT_CANVAS = "rgb(255, 255, 255)"
+TAG_COLORS = ("gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red")
 # Resolves each token to sRGB on a throwaway element and returns the WCAG contrast of every pair. A translucent
 # layer, such as the hover fill, is composited over the surface first, as the browser paints it.
 CONTRAST = """pairs => {
@@ -99,6 +100,8 @@ class ThemeBrowserTest(unittest.TestCase):
             ("--on-accent", "--accent"), ("--on-accent", "--accent-hover"),
             ("--on-danger", "--error-fill"), ("--on-danger", "--error-fill-hover"),
             ("--on-ink", "--ink"), ("--tooltip-ink", "--tooltip-surface"),
+            # Tags carry their own text; callouts put body and muted text on the same surfaces.
+            *((token, f"--tag-{color}-surface") for color in TAG_COLORS for token in (f"--tag-{color}-ink", "--ink", "--muted")),
         ]
         # Field edges and the focus ring need 3:1 against whatever they sit on.
         edges = [(token, surface) for token in ("--control-border", "--focus") for surface in surfaces]
