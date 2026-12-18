@@ -169,7 +169,7 @@ watch(year, () => {
       </p>
     </section>
 
-    <div class="planning-year month-control">
+    <div class="planning-year">
       <label for="wealth-month">录入月份</label>
       <select
         id="wealth-month" :value="selected.month"
@@ -247,16 +247,6 @@ watch(year, () => {
 .wealth-figures { margin-top: var(--space-5); }
 .wealth-progress { margin-top: var(--space-6); }
 
-.month-control select {
-  min-height: 40px;
-  padding: 8px 36px 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  background-color: var(--field-surface);
-  color: inherit;
-  font: inherit;
-}
-
 .wealth-table-scroll {
   margin-top: 16px;
   overflow-x: auto;
@@ -284,17 +274,9 @@ thead a[aria-current="true"] {
 tbody:last-child tr:last-child > * { border-bottom: 0; }
 
 @media (width < 768px) {
-  .month-control select,
-  thead a {
-    min-height: var(--touch-target);
-  }
-
-  .month-control select {
-    font-size: var(--subheading-size);
-  }
-
   thead a {
     min-width: var(--touch-target);
+    min-height: var(--touch-target);
     align-content: center;
     text-align: center;
   }
