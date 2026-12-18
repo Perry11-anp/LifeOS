@@ -213,11 +213,10 @@
   pointer-events: auto;
 }
 
-/* ---------- Form controls ---------- */
+/* ---------- Form controls ----------
+   Wrapped in :where() so a component's own class can restyle a field, such as text edited in place. */
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
-select,
-textarea {
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
   min-width: 0;
   min-height: 32px;
   padding: 4px 8px;
@@ -229,7 +228,7 @@ textarea {
   font-weight: 400;
 }
 
-:is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):focus-visible {
+:where(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea):focus-visible {
   outline-offset: -1px;
 }
 
