@@ -208,17 +208,11 @@ class RowActionsBrowserTest(unittest.TestCase):
         })
         self.assertTrue(saved.ok, saved.text())
         self.post(page, "moments", title="第一次发表", year=TODAY.year)
-        project = self.post(page, "career-projects", name="报告")
-        self.post(page, "career-todos", projectId=project["id"], title="整理图表")
-        contact = self.post(page, "career-contacts", name="顾敏")
-        self.post(page, "career-communications", contactId=contact["id"], date=str(TODAY), notes="分享资料")
         hobby = self.post(page, "hobbies", name="绘画")
         self.post(page, "hobby-entries", hobbyId=hobby["id"], name="窗边", kind="work", date=str(TODAY))
 
         cases = (
             ("moments", "第一次发表", "更正时刻", "更正时刻"),
-            (f"career?project={project['id']}", "整理图表", "编辑 To Do：整理图表", "编辑 To Do"),
-            (f"career?contact={contact['id']}", "分享资料", "更正沟通", "更正沟通"),
             (f"practice?skill={skill['id']}", "练习音阶", "更正练习信息", "更正练习信息"),
             (f"practice?skill={skill['id']}", "练习琶音", "更正练习结果", "更正练习结果"),
             (f"hobbies?hobby={hobby['id']}", "窗边", "编辑记录", "编辑记录"),

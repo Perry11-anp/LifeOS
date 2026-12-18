@@ -14,7 +14,7 @@ export const dreams: Collection<Dream> = defineCollection<Dream>({
     { key: 'title', label: '名称', type: 'text' },
     { key: 'targetDate', label: '目标日期', type: 'date' },
     {
-      key: 'goals', label: '目标进度', type: 'progress',
+      key: 'goals', label: '目标', type: 'progress',
       value: (dream): Progress | null => {
         const linked = goalsOf(dream.id)
         const completed = linked.filter((goal) => goal.completed).length

@@ -1,3 +1,5 @@
+import { ref } from 'vue'
+
 const focusable = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
 function firstShown(root: Element | null | undefined, selector: string) {
@@ -28,4 +30,27 @@ export function focusNearbyWhenGone(control: HTMLElement) {
   })
   observer.observe(document.body, { childList: true, subtree: true })
   window.setTimeout(() => observer.disconnect(), 10_000)
+}
+
+/** Runs one change from a part of a record page at a time: focus stays near a row the change removes, `after`
+ * reads the records again, and a failure is kept in `error`. */
+export function useChange(after?: () => Promise<unknown>) {
+  const busy = ref(false)
+  const error = ref('')
+  async function run(work: () => Promise<unknown>) {
+    if (busy.value) return
+    busy.value = true
+    error.value = ''
+    const trigger = document.activeElement
+    try {
+      if (trigger instanceof HTMLElement) focusNearbyWhenGone(trigger)
+      await work()
+      await after?.()
+    } catch (cause) {
+      error.value = (cause as Error).message
+    } finally {
+      busy.value = false
+    }
+  }
+  return { busy, error, run }
 }

@@ -124,7 +124,7 @@ onBeforeUnmount(() => {
             <component :is="field.editor" v-if="field.editor" :key="row.id" :store="store" :row="row" />
             <LinkedRecords v-else-if="field.link" :row="row" :field="field" />
             <InlineText
-              v-else-if="isEditable(field)" :id="`${uid}-${field.key}`" :kind="field.type" :value="values[field.key] as string | null"
+              v-else-if="isEditable(field)" :id="`${uid}-${field.key}`" :kind="field.type" :value="values[field.key] as string | number | null"
               :maxlength="field.type === 'longText' ? 2000 : 200" placeholder="未填写" @commit="(value) => save(field.key, value)"
             />
             <span v-else-if="choicesOf(field, row)" class="property-choice">

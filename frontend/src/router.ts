@@ -10,7 +10,6 @@ import SettingsView from './views/SettingsView.vue'
 
 const views: Record<string, RouteRecordRaw['component']> = {
   home: HomeView,
-  career: () => import('./views/CareerView.vue'),
   health: () => import('./views/HealthView.vue'),
   wealth: () => import('./views/WealthView.vue'),
   practice: () => import('./views/PracticeView.vue'),
@@ -25,6 +24,7 @@ const views: Record<string, RouteRecordRaw['component']> = {
 const pages: Record<string, [RouteRecordRaw['component'], string?]> = {
   dreams: [() => import('./modules/dreams/DreamsPage.vue')],
   'annual-plan': [() => import('./modules/annual-plan/AnnualPlanPage.vue'), 'month-goals'],
+  career: [() => import('./modules/career/CareerPage.vue'), 'career-contacts'],
 }
 
 export const router = createRouter({

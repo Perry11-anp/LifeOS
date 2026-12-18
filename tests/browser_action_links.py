@@ -36,8 +36,8 @@ class ActionLinkBrowserTest(unittest.TestCase):
                 hobby = create("hobbies", {"name": "摄影"})
                 nav = page.get_by_role("navigation")
                 cases = (
-                    ("事业发展", f"career?project={project}", "项目甲", "事业发展 · 项目"),
-                    ("事业发展", f"career?contact={contact}", "同学甲", "事业发展 · 人脉"),
+                    ("项目甲", f"career/{project}", "项目甲", "事业发展 · 项目"),
+                    ("同学甲", f"career/career-contacts/{contact}", "同学甲", "事业发展 · 人脉"),
                     ("终身学习", f"learning?resource={resource}", "色彩 · 配色笔记", "终身学习"),
                     ("兴趣爱好", f"hobbies?hobby={hobby}", "摄影", "兴趣爱好"),
                 )

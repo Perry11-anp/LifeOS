@@ -33,7 +33,7 @@ export interface Choice {
 export interface Field<R extends Row = Row> {
   key: string
   label: string
-  type: 'text' | 'longText' | 'date' | 'select' | 'relation' | 'links' | 'progress'
+  type: 'text' | 'longText' | 'date' | 'number' | 'select' | 'relation' | 'links' | 'progress'
   // Worked out from the record or other data; such a field is shown, not edited. Declared as a method so one
   // database's fields also count as fields of the general record type.
   value?(row: R): unknown
@@ -85,8 +85,8 @@ export function hasValue<R extends Row>(field: Field<R>, row: R) {
   return value !== null && value !== undefined && value !== ''
 }
 
-export function isEditable<R extends Row>(field: Field<R>): field is Field<R> & { type: 'text' | 'longText' | 'date' } {
-  return !field.value && (field.type === 'text' || field.type === 'longText' || field.type === 'date')
+export function isEditable<R extends Row>(field: Field<R>): field is Field<R> & { type: 'text' | 'longText' | 'date' | 'number' } {
+  return !field.value && ['text', 'longText', 'date', 'number'].includes(field.type)
 }
 
 /** What a select or relation can be set to; computed fields have none. */
@@ -191,6 +191,27 @@ export function useCollection<R extends Row>(collection: Collection<R>): Collect
 
 export function defineCollection<R extends Row>(collection: Collection<R>) {
   return collection
+}
+
+/** One request for a module's databases that load together, such as a plan's goals and month goals. Another key,
+ * such as another year, starts a new request. */
+export function sharedRequest<T>(read: () => Promise<T>, key = () => '') {
+  let pending: { key: string; data: Promise<T> } | undefined
+  return () => {
+    if (pending?.key !== key()) {
+      const data = read()
+      pending = { key: key(), data }
+      data.finally(() => { if (pending?.data === data) pending = undefined }).catch(() => {})
+    }
+    return pending.data
+  }
+}
+
+/** Records that keep their title as `name`, such as projects and contacts. */
+export const named = <T extends { name: string }>(record: T) => ({ ...record, title: record.name })
+
+export function renamed<R extends Row>({ title, ...change }: Partial<R>) {
+  return title === undefined ? change : { ...change, name: title }
 }
 
 /** Asks before deleting, then removes the record and moves focus to its neighbour (DESIGN.md §5). A page showing

@@ -29,19 +29,19 @@ async function link(id: Choice['value'] | undefined, row: Row | null) {
 </script>
 
 <template>
-  <div class="linked-records">
-    <ul v-if="linked.length" class="linked-list">
+  <div class="property-editor">
+    <ul v-if="linked.length" class="property-list">
       <li v-for="item in linked" :key="item.value">
-        <RouterLink :to="item.to!">{{ item.label }} <span class="linked-detail">{{ item.detail }}</span></RouterLink>
+        <RouterLink class="property-item" :to="item.to!">{{ item.label }} <span class="property-meta">{{ item.detail }}</span></RouterLink>
         <button
           class="icon-button" type="button" :disabled="busy" :aria-label="`解除关联：${item.label}`" data-tooltip="解除关联"
           @click="link(item.value, null)"
         ><AppIcon name="linkOff" /></button>
       </li>
     </ul>
-    <p v-else class="linked-detail">还没有关联{{ field.label }}。</p>
+    <p v-else class="property-meta">还没有关联{{ field.label }}。</p>
     <form
-      v-if="others.length" class="linked-form"
+      v-if="others.length" class="property-form"
       @submit.prevent="link(others.find((item) => String(item.value) === choice)?.value, row)"
     >
       <select v-model="choice" :disabled="busy" required :aria-label="`已有${field.label}`">
@@ -55,63 +55,18 @@ async function link(id: Choice['value'] | undefined, row: Row | null) {
 </template>
 
 <style scoped>
-.linked-records {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: start;
-  gap: var(--space-2);
-  padding: 5px var(--space-2);
-  font-size: var(--text-small);
-}
-
-.linked-list {
-  display: grid;
-  gap: var(--space-1);
-  width: 100%;
-  padding: 0;
-  list-style: none;
-}
-
-.linked-list li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-2);
-}
-
-.linked-list a {
+.property-list a {
+  display: block;
   color: var(--ink);
   font-weight: 500;
   text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.linked-list .linked-detail {
-  margin-inline-start: var(--space-1);
-  font-weight: 400;
 }
 
 @media (hover: hover) {
-  .linked-list a:hover {
+  .property-list a:hover {
     text-decoration: underline;
     text-decoration-color: var(--line-strong);
     text-underline-offset: 3px;
   }
-}
-
-.linked-detail {
-  color: var(--muted);
-}
-
-.linked-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  width: 100%;
-}
-
-.linked-form select {
-  flex: 1 1 14rem;
-  min-width: 0;
 }
 </style>

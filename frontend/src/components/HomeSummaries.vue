@@ -89,9 +89,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
         : totalGoals ? '本月还没有月目标' : '从今年想完成的事开始',
       progress: totalGoals ? { label: '年度目标完成进度', completed: completedGoals, total: totalGoals } : undefined,
       action: firstMonthGoal ? '查看本月目标' : totalGoals ? '查看本年目标' : '新建年度目标',
-      to: firstMonthGoal ? {
-        ...monthGoalLink(firstMonthGoal.id, goals.year), state: { [dashboardRecordKey]: true },
-      }
+      to: firstMonthGoal ? monthGoalLink(firstMonthGoal.id, goals.year)
         : { name: 'annual-plan', params: { id: totalGoals ? undefined : 'new' }, query: { year: goals.year } },
     } : { description: '目标进度暂不可用' },
     career: careerData ? {
@@ -103,10 +101,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
       followUp: nextContact ? { date: nextContact.nextDate, overdue } : undefined,
       action: nextContact ? '查看跟进' : '打开事业看板',
       to: nextContact
-        ? {
-          name: 'career', query: { contact: nextContact.id, action: nextContact.actionId ?? undefined },
-          state: { [dashboardRecordKey]: true },
-        }
+        ? { name: 'career', params: { collection: 'career-contacts', id: nextContact.id }, query: { action: nextContact.actionId ?? undefined } }
         : undefined,
     } : { description: '跟进安排暂不可用' },
     health: {
