@@ -247,7 +247,7 @@ class RowActionsBrowserTest(unittest.TestCase):
         expect(page.locator(".hover-row", has_text="练习琶音").get_by_role("button", name="完成练习")).to_have_count(0)
 
         # Rows that only link elsewhere keep their single unlink icon in view.
-        page.goto(f"{self.origin}/#/dreams?dream={dream['id']}")
+        page.goto(f"{self.origin}/#/dreams/{dream['id']}")
         unlink = page.get_by_role("button", name="解除关联：完成作品集")
         self.expect_opacity(unlink, 1)
         expect(unlink).to_have_attribute("data-tooltip", "解除关联")

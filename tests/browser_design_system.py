@@ -91,18 +91,23 @@ class DesignSystemBrowserTest(unittest.TestCase):
 
     def test_module_add_buttons_and_link_actions(self):
         page = self.page
-        response = page.request.post(f"{self.origin}/api/dreams", data={"title": "可持续的创作生活"})
-        self.assertTrue(response.ok, response.text())
-        page.goto(f"{self.origin}/#/dreams")
-        add = page.get_by_role("button", name="新建理想")
+        goal = page.request.post(f"{self.origin}/api/annual-goals", data={"title": "可持续的创作生活", "year": 2026})
+        self.assertTrue(goal.ok, goal.text())
+        month = page.request.post(f"{self.origin}/api/month-goals", data={
+            "title": "整理作品", "annualGoalId": goal.json()["id"], "month": "2026-11",
+        })
+        self.assertTrue(month.ok, month.text())
+        page.goto(f"{self.origin}/#/career")
+        add = page.get_by_role("button", name="新建项目")
         expect(add).to_be_visible()
-        self.assertEqual(add.get_attribute("aria-label"), "新建理想")
+        self.assertEqual(add.get_attribute("aria-label"), "新建项目")
         expect(add.locator(".app-icon")).to_have_count(1)
         add.hover()
         self.assertEqual(add.evaluate("element => getComputedStyle(element, '::after').display"), "block")
         self.assertTrue(add.evaluate("element => element.getBoundingClientRect().width <= 40"))
 
-        link = page.get_by_role("link", name="为此理想新建年度目标")
+        page.goto(f"{self.origin}/#/annual-plan?year=2026&goal={goal.json()['id']}&month={month.json()['id']}")
+        link = page.get_by_role("link", name="安排练习")
         self.assertEqual(link.evaluate("element => getComputedStyle(element).textDecorationLine"), "none")
         expect(link.locator(".app-icon")).to_have_count(2)
         before = link.evaluate("element => getComputedStyle(element).backgroundColor")

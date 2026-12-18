@@ -12,6 +12,14 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-details": "3.35.2",
+    "@tiptap/extension-heading": "3.35.2",
+    "@tiptap/extension-image": "3.35.2",
+    "@tiptap/extension-list": "3.35.2",
+    "@tiptap/extensions": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
     "reicon": "1.2.5",
     "vue": "3.5.46",
     "vue-router": "4.6.5"

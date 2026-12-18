@@ -5,7 +5,10 @@ import AppIcon from './components/AppIcon.vue'
 import HomeSourceReturn from './components/HomeSourceReturn.vue'
 import MobileNavigation from './components/MobileNavigation.vue'
 import { navigation } from './navigation'
+import { pageState } from './page/pages'
 import { restoreEventKey } from './settings'
+import ConfirmDialog from './ui/ConfirmDialog.vue'
+import { toastMessage } from './ui/toast'
 
 const route = useRoute()
 const desktopViewport = window.matchMedia('(min-width: 768px)')
@@ -64,11 +67,14 @@ function skipToContent() {
 
 // After moving to another page, its title takes focus when the reader came from the navigation or the element they
 // used has gone, so keyboard and screen-reader users start at the new content. Pages that place focus themselves,
-// such as a record opened from the daily plan, keep it. Query changes within a page move nothing.
+// such as a record opened from the daily plan, keep it. Query changes within a page move nothing. A module and its
+// record pages share one component, so the title is also looked for once the new path has rendered.
 let movePageFocus = false
 watch(() => route.path, () => {
   movePageFocus = true
   overlayOpen.value = false
+  if (pageState.saving === 'saved') pageState.saving = 'idle'
+  void nextTick(focusPageTitle)
 })
 
 function focusPageTitle() {
@@ -159,19 +165,41 @@ onUnmounted(() => {
     </aside>
     <div class="app-main">
       <header class="app-topbar">
-        <RouterLink v-if="isMobile" class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
+        <RouterLink v-if="isMobile && currentPage && pageState.trail" class="ghost-button" :to="{ name: currentPage.name }">
+          <AppIcon name="arrowLeft" />{{ currentPage.label }}
+        </RouterLink>
+        <RouterLink v-else-if="isMobile" class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
           <span aria-hidden="true" class="brand-mark"></span>
           LifeOS
         </RouterLink>
         <nav v-else-if="currentPage" class="breadcrumb" aria-label="当前位置">
           <ol>
-            <li aria-current="page">
+            <li v-if="pageState.trail">
+              <RouterLink :to="{ name: currentPage.name }">
+                <span v-if="currentPage.emoji" aria-hidden="true">{{ currentPage.emoji }}</span>
+                {{ currentPage.label }}
+              </RouterLink>
+            </li>
+            <li v-if="pageState.trail" aria-current="page">
+              <span v-if="pageState.trail.icon" aria-hidden="true">{{ pageState.trail.icon }}</span>
+              {{ pageState.trail.title }}
+            </li>
+            <li v-else aria-current="page">
               <span v-if="currentPage.emoji" aria-hidden="true">{{ currentPage.emoji }}</span>
               {{ currentPage.label }}
             </li>
           </ol>
         </nav>
         <HomeSourceReturn />
+        <!-- Saving and failures are announced; the passing "saving" and "saved" are only shown. -->
+        <div class="topbar-end">
+          <p class="save-status" role="status">
+            <span v-if="pageState.saving === 'saving'" aria-hidden="true">正在保存…</span>
+            <span v-else-if="pageState.saving === 'saved'" aria-hidden="true">已保存</span>
+            <template v-else-if="pageState.saving === 'failed'">正文未能保存，正在重试…</template>
+          </p>
+          <div id="page-actions"></div>
+        </div>
       </header>
       <main id="main-content" ref="mainContent" class="workspace" tabindex="-1">
         <RouterView v-slot="{ Component }">
@@ -185,5 +213,7 @@ onUnmounted(() => {
       </main>
     </div>
     <MobileNavigation v-if="isMobile" ref="mobileNavigation" />
+    <p class="toast" role="status">{{ toastMessage }}</p>
+    <ConfirmDialog />
   </div>
 </template>

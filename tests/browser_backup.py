@@ -79,7 +79,7 @@ class BackupBrowserTest(unittest.TestCase):
                 expect(summaries.get_by_role("heading", name="刻意练习", exact=True)).to_be_visible()
                 expect(summaries.get_by_role("heading", name="人生理想", exact=True)).to_have_count(0)
                 navigate(home, "人生理想")
-                expect(home.get_by_role("heading", name="音乐理想", exact=True)).to_be_visible()
+                expect(home.get_by_role("link", name="音乐理想", exact=True)).to_be_visible()
                 navigate(home, "首页总览")
                 add_action(home, "恢复后继续添加")
                 self.assertEqual(external_requests, [])
