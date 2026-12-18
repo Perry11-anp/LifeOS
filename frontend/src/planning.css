@@ -221,8 +221,6 @@
   margin-top: var(--space-1);
 }
 
-.planning-controls .text-link,
-.planning-actions .text-link,
 .planning-controls .link-action,
 .planning-actions .link-action {
   margin-top: 0;
