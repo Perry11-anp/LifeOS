@@ -175,7 +175,7 @@ onUnmounted(() => {
         <nav v-else-if="currentPage" class="breadcrumb" aria-label="当前位置">
           <ol>
             <li v-if="pageState.trail">
-              <RouterLink :to="{ name: currentPage.name }">
+              <RouterLink :to="{ name: currentPage.name, query: route.query }">
                 <span v-if="currentPage.emoji" aria-hidden="true">{{ currentPage.emoji }}</span>
                 {{ currentPage.label }}
               </RouterLink>

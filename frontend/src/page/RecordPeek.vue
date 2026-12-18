@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppIcon from '../components/AppIcon.vue'
-import { deleteRecord } from '../collection/collection'
+import { deleteRecord, recordRoute } from '../collection/collection'
 import type { CollectionStore } from '../collection/collection'
 import AppMenu from '../ui/AppMenu.vue'
 import RecordPage from './RecordPage.vue'
@@ -74,7 +74,7 @@ onBeforeUnmount(() => {
       <button class="icon-button" type="button" aria-label="关闭预览" data-tooltip="关闭预览" @click="close">
         <AppIcon name="x" />
       </button>
-      <RouterLink v-if="row" class="ghost-button" :to="{ name: collection.module, params: { id: row.id } }">
+      <RouterLink v-if="row" class="ghost-button" :to="recordRoute(collection, row.id, route.query)">
         <AppIcon name="expand" />以整页打开
       </RouterLink>
       <span class="peek-menu"><AppMenu v-if="row" label="更多操作" :items="menu" /></span>

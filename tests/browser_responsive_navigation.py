@@ -1,3 +1,4 @@
+import re
 from datetime import date, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -280,17 +281,15 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
 
                 select_action("新建年度目标")
                 goal = f"手机目标 {width}"
-                page.get_by_label("年度目标名称", exact=True).fill(goal)
-                page.get_by_role("button", name="保存年度目标", exact=True).tap()
-                expect(page.get_by_role("heading", name=goal, exact=True)).to_be_visible()
-                page.wait_for_url(lambda url: "goal=" in url and "year=" in url)
-                goal_url = page.url
+                title = page.get_by_role("textbox", name="年度目标名称", exact=True)
+                expect(title).to_be_focused()
+                title.fill(goal)
+                title.press("Enter")
+                expect(page.get_by_role("heading", name=goal, level=1)).to_be_visible()
+                expect(page).to_have_url(re.compile(r"/annual-plan/\d+$"))
                 select_action("新建年度目标")
-                goal_composer = page.get_by_role("region", name="新建年度目标", exact=True)
-                expect(goal_composer).to_be_focused()
-                expect(page).to_have_url(goal_url)
-                goal_composer.get_by_role("button", name="取消", exact=True).tap()
-                expect(goal_composer).to_be_hidden()
+                expect(page).to_have_url(re.compile(r"/annual-plan/new$"))
+                expect(title).to_be_focused()
 
                 select_action("添加健康记录")
                 record_form = page.get_by_role("form", name="健康数据")

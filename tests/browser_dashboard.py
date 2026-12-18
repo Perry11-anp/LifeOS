@@ -74,8 +74,8 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(annual_progress).to_have_attribute("value", "1")
         expect(annual_progress).to_have_attribute("max", "2")
         annual_card.click()
-        expect(page).to_have_url(f"{self.origin}/#/annual-plan?year=2026&month={goal['id']}")
-        expect(page.get_by_role("heading", name="熟悉自然光", exact=True)).to_be_in_viewport()
+        expect(page).to_have_url(f"{self.origin}/#/annual-plan/month-goals/{goal['id']}?year=2026")
+        expect(page.get_by_role("heading", name="熟悉自然光", level=1)).to_be_in_viewport()
         page.go_back()
 
         career_card = summaries.locator('[data-module="career"]')

@@ -8,7 +8,7 @@ const createQuery = { create: '1' }
 
 export const quickCreateActions = [
   { label: '新增事项', icon: 'check', to: { name: 'home', query: createQuery } },
-  { label: '新建年度目标', icon: 'target', to: { name: 'annual-plan', query: createQuery } },
+  { label: '新建年度目标', icon: 'target', to: { name: 'annual-plan', params: { id: 'new' }, query: {} } },
   { label: '添加健康记录', icon: 'health', to: { name: 'health', query: createQuery } },
   { label: '记录重要时刻', icon: 'star', to: { name: 'moments', query: createQuery } },
 ] as const satisfies readonly { label: string; icon: IconName; to: RouteLocationRaw }[]

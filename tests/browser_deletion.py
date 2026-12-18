@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -42,15 +43,20 @@ class PlanningDeletionBrowserTest(unittest.TestCase):
                 dialog.get_by_role("button", name="删除理想", exact=True).click()
                 expect(page.get_by_text("还没有理想。")).to_be_visible()
 
-                page.goto(f"{origin}/#/annual-plan?year=2026&month={month}")
-                expect(page.get_by_role("link", name="查看关联理想")).to_have_count(0)
-                page.get_by_role("button", name="删除月目标").click()
+                page.goto(f"{origin}/#/annual-plan/month-goals/{month}?year=2026")
+                page.get_by_role("button", name="更多操作", exact=True).click()
+                page.get_by_role("menuitem", name="删除月目标").click()
+                expect(dialog).to_contain_text("每日事项和练习会保留")
                 dialog.get_by_role("button", name="删除月目标", exact=True).click()
+                expect(page).to_have_url(re.compile(r"/annual-plan\?year=2026$"))
                 expect(page.get_by_text("还没有月目标。")).to_be_visible()
                 remaining = page.request.get(f"{origin}/api/actions/{action}").json()
                 self.assertEqual(remaining["title"], "准备曲目")
                 self.assertNotIn("kind", remaining)
-                page.get_by_role("button", name="删除年度目标").click()
+                goals = page.get_by_role("region", name="年度目标")
+                expect(goals.get_by_role("link", name="巡演")).to_have_count(0)
+                goals.get_by_role("button", name="「练两首现场曲」的更多操作").click()
+                page.get_by_role("menuitem", name="删除年度目标").click()
                 dialog.get_by_role("button", name="删除年度目标", exact=True).click()
                 expect(page.get_by_text("本年还没有年度目标。")).to_be_visible()
                 page.reload()

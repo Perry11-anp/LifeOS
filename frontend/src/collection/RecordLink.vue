@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { recordRoute } from './collection'
 import type { CollectionStore, Row } from './collection'
 
 // The record's own page is the link target, so it opens in a new tab and works on phones. On wider screens a plain
@@ -9,7 +10,7 @@ const props = defineProps<{ store: CollectionStore; row: Row }>()
 const router = useRouter()
 const route = useRoute()
 const key = computed(() => `${props.store.collection.name}:${props.row.id}`)
-const href = computed(() => router.resolve({ name: props.store.collection.module, params: { id: props.row.id } }).href)
+const href = computed(() => router.resolve(recordRoute(props.store.collection, props.row.id, route.query)).href)
 const icon = computed(() => props.store.pages.value[props.row.id]?.icon)
 
 function open(event: MouseEvent) {

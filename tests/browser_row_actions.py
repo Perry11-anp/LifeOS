@@ -219,8 +219,6 @@ class RowActionsBrowserTest(unittest.TestCase):
             ("moments", "第一次发表", "更正时刻", "更正时刻"),
             (f"career?project={project['id']}", "整理图表", "编辑 To Do：整理图表", "编辑 To Do"),
             (f"career?contact={contact['id']}", "分享资料", "更正沟通", "更正沟通"),
-            (f"annual-plan?year={TODAY.year}&goal={goal['id']}&month={month['id']}", "检查论据", "更正行动", "更正行动"),
-            (f"annual-plan?year={TODAY.year}&goal={goal['id']}&month={month['id']}", "检查论据", "解除事项关联", "解除事项关联"),
             (f"practice?skill={skill['id']}", "练习音阶", "更正练习信息", "更正练习信息"),
             (f"practice?skill={skill['id']}", "练习琶音", "更正练习结果", "更正练习结果"),
             (f"hobbies?hobby={hobby['id']}", "窗边", "编辑记录", "编辑记录"),

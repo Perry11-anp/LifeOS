@@ -92,7 +92,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
       to: firstMonthGoal ? {
         ...monthGoalLink(firstMonthGoal.id, goals.year), state: { [dashboardRecordKey]: true },
       }
-        : { name: 'annual-plan', query: { year: goals.year, new: totalGoals ? undefined : 'goal' } },
+        : { name: 'annual-plan', params: { id: totalGoals ? undefined : 'new' }, query: { year: goals.year } },
     } : { description: '目标进度暂不可用' },
     career: careerData ? {
       caption: overdue ? '跟进已逾期' : '待跟进',

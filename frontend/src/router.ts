@@ -10,7 +10,6 @@ import SettingsView from './views/SettingsView.vue'
 
 const views: Record<string, RouteRecordRaw['component']> = {
   home: HomeView,
-  'annual-plan': () => import('./views/AnnualPlanView.vue'),
   career: () => import('./views/CareerView.vue'),
   health: () => import('./views/HealthView.vue'),
   wealth: () => import('./views/WealthView.vue'),
@@ -21,9 +20,11 @@ const views: Record<string, RouteRecordRaw['component']> = {
   settings: SettingsView,
 }
 
-// Modules that are pages with a database; each record has its own page under the module (`/dreams/12`).
-const pages: Record<string, RouteRecordRaw['component']> = {
-  dreams: () => import('./modules/dreams/DreamsPage.vue'),
+// Modules that are pages with databases. Each record has its own page under the module (`/dreams/12`); records of
+// a module's further databases are under their name (`/annual-plan/month-goals/5`).
+const pages: Record<string, [RouteRecordRaw['component'], string?]> = {
+  dreams: [() => import('./modules/dreams/DreamsPage.vue')],
+  'annual-plan': [() => import('./modules/annual-plan/AnnualPlanPage.vue'), 'month-goals'],
 }
 
 export const router = createRouter({
@@ -31,8 +32,8 @@ export const router = createRouter({
   routes: [
     ...navigation.map(({ name, path, label }) => ({
       name,
-      path: pages[name] ? `${path}/:id(\\d+|new)?` : path,
-      component: pages[name] ?? views[name] ?? ModuleView,
+      path: pages[name] ? `${path}${pages[name][1] ? `/:collection(${pages[name][1]})?` : ''}/:id(\\d+|new)?` : path,
+      component: pages[name]?.[0] ?? views[name] ?? ModuleView,
       meta: { label },
     })),
     {
