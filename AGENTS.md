@@ -15,13 +15,15 @@
 | 要找的功能 | 前端 | 后端 |
 | --- | --- | --- |
 | 启动、主导航和布局 | [App.vue](frontend/src/App.vue)、[router.ts](frontend/src/router.ts) | [launcher.py](launcher.py)、[server.py](backend/server.py) |
+| 板块页、记录页、侧边预览与正文 | [ModulePage.vue](frontend/src/page/ModulePage.vue)、[RecordPage.vue](frontend/src/page/RecordPage.vue)、[RecordPeek.vue](frontend/src/page/RecordPeek.vue)、[PageLayout.vue](frontend/src/page/PageLayout.vue)、[RichText.vue](frontend/src/page/RichText.vue)、[pages.ts](frontend/src/page/pages.ts) | [pages.py](backend/pages.py) |
+| 数据库视图、字段与视图设置 | [collection.ts](frontend/src/collection/collection.ts)、[CollectionView.vue](frontend/src/collection/CollectionView.vue)、[views/](frontend/src/collection/views) | [settings.py](backend/settings.py) |
 | 首页事项、板块入口、来源返回 | [HomeView.vue](frontend/src/views/HomeView.vue)、[HomeSummaries.vue](frontend/src/components/HomeSummaries.vue)、[home-source.ts](frontend/src/home-source.ts)、[api.ts](frontend/src/api.ts) | [plan_api.py](backend/plan_api.py)、[database.py](backend/database.py)、[action_links.py](backend/action_links.py) |
-| 人生理想、年度与月目标、刻意练习 | [DreamsView.vue](frontend/src/views/DreamsView.vue)、[AnnualPlanView.vue](frontend/src/views/AnnualPlanView.vue)、[PracticeView.vue](frontend/src/views/PracticeView.vue)、[planning.ts](frontend/src/planning.ts) | [plan_api.py](backend/plan_api.py)、[planning.py](backend/planning.py) |
+| 人生理想、年度与月目标、刻意练习 | [modules/dreams](frontend/src/modules/dreams/collection.ts)、[AnnualPlanView.vue](frontend/src/views/AnnualPlanView.vue)、[PracticeView.vue](frontend/src/views/PracticeView.vue)、[planning.ts](frontend/src/planning.ts) | [plan_api.py](backend/plan_api.py)、[planning.py](backend/planning.py) |
 | 事业发展 | [CareerView.vue](frontend/src/views/CareerView.vue)、[career.ts](frontend/src/career.ts) | [career.py](backend/career.py) |
 | 健康管理 | [HealthView.vue](frontend/src/views/HealthView.vue)、[health.ts](frontend/src/health.ts) | [health.py](backend/health.py) |
 | 财富管理 | [WealthView.vue](frontend/src/views/WealthView.vue)、[wealth.ts](frontend/src/wealth.ts) | [wealth.py](backend/wealth.py) |
 | 终身学习、兴趣爱好、重要时刻 | [LearningView.vue](frontend/src/views/LearningView.vue)、[HobbiesView.vue](frontend/src/views/HobbiesView.vue)、[MomentsView.vue](frontend/src/views/MomentsView.vue)、[library.ts](frontend/src/library.ts) | [library.py](backend/library.py) |
-| 数据迁移、备份、重置和首页偏好 | [SettingsView.vue](frontend/src/views/SettingsView.vue)、[settings.ts](frontend/src/settings.ts) | [database.py](backend/database.py)、[backup.py](backend/backup.py)、[settings.py](backend/settings.py) |
+| 数据迁移、备份、重置和偏好设置 | [SettingsView.vue](frontend/src/views/SettingsView.vue)、[settings.ts](frontend/src/settings.ts) | [database.py](backend/database.py)、[backup.py](backend/backup.py)、[settings.py](backend/settings.py) |
 
 Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `tests/browser_*.py`。浏览器隔离与本地服务辅助代码在 [e2e_support.py](tests/e2e_support.py)，成品验收在 [windows_release.py](tests/windows_release.py)。项目动效技能入口见 [Motion Prompt](.agents/skills/motion-prompt/SKILL.md)。
 
@@ -36,5 +38,6 @@ Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `
 
 - 界面遵循 [DESIGN.md](DESIGN.md) 的 Notion 式规范：中性灰阶加单一蓝色强调色，不使用毛玻璃与模糊。颜色、字号、间距和动效只引用 [tokens.css](frontend/src/design/tokens.css) 中的变量；尚未迁移的页面继续使用 [styles.css](frontend/src/styles.css) 的共享类名，并在 [planning.css](frontend/src/planning.css) 复用规划表单和记录布局，直到对应板块迁移到通用组件。网页端和桌面端使用可折叠侧栏，手机端使用底部标签栏及新建面板，各端保留键盘操作。
 - 改版按板块逐个迁移到通用的页面、数据库与基础组件，迁移时在同一阶段删除该板块的旧视图与旧样式，并记录前端代码行数的变化。除 TipTap 外不新增依赖。
+- 已迁移的板块在 `frontend/src/modules/<板块>/collection.ts` 用 `defineCollection` 声明字段、视图和读写接口，由 [ModulePage.vue](frontend/src/page/ModulePage.vue) 渲染板块页、数据库、侧边预览和记录页。板块独有的交互写成字段编辑器，经字段的 `editor` 接入，例如理想关联年度目标的 [DreamGoals.vue](frontend/src/modules/dreams/DreamGoals.vue)。
 - 事项展示与编辑复用 [ActionRow.vue](frontend/src/components/ActionRow.vue)、[ActionLinkPicker.vue](frontend/src/components/ActionLinkPicker.vue) 和 [ActionSourceEditor.vue](frontend/src/components/ActionSourceEditor.vue)。从每日计划打开详情时复用 [HomeSourceLink.vue](frontend/src/components/HomeSourceLink.vue) 与 [HomeSourceReturn.vue](frontend/src/components/HomeSourceReturn.vue)，返回时恢复日期、滚动位置和焦点。
-- 任务计数使用 [TaskProgress.vue](frontend/src/components/TaskProgress.vue) 的条形或环形样式，并保留可读的进度文本。删除记录复用 [DeleteRecordButton.vue](frontend/src/components/DeleteRecordButton.vue) 的居中确认对话框，默认聚焦取消，提交期间防止重复操作，失败时显示错误，删除后由 [focus.ts](frontend/src/ui/focus.ts) 把焦点移到相邻一行。图标按钮的提示写在 `data-tooltip` 上，由 [tooltip.ts](frontend/src/ui/tooltip.ts) 统一显示。
+- 任务计数使用 [TaskProgress.vue](frontend/src/components/TaskProgress.vue) 的条形或环形样式，并保留可读的进度文本。已迁移板块的删除走记录「⋯」菜单里的 `deleteRecord`（[collection.ts](frontend/src/collection/collection.ts)），经 [confirm.ts](frontend/src/ui/confirm.ts) 确认并用 [toast.ts](frontend/src/ui/toast.ts) 播报结果；未迁移的页面继续复用 [DeleteRecordButton.vue](frontend/src/components/DeleteRecordButton.vue) 的居中确认对话框。两者都默认聚焦取消，提交期间防止重复操作，失败时显示错误，删除后由 [focus.ts](frontend/src/ui/focus.ts) 把焦点移到相邻一行。图标按钮的提示写在 `data-tooltip` 上，由 [tooltip.ts](frontend/src/ui/tooltip.ts) 统一显示。

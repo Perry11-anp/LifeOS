@@ -311,7 +311,7 @@ async function unlinkAction(action: Action) {
             v-if="selectedCard" class="annual-plan-progress"
             label="关联行动进度" v-bind="selectedCard.progress" unit="项行动" empty="还没有关联行动。"
           />
-          <RouterLink v-if="selectedGoal.dreamId" class="link-action" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
+          <RouterLink v-if="selectedGoal.dreamId" class="link-action" :to="{ name: 'dreams', params: { id: selectedGoal.dreamId } }">
             查看关联理想<AppIcon name="chevronRight" />
           </RouterLink>
           <AnnualMomentLinks :key="selectedGoal.id" :goal="selectedGoal" />

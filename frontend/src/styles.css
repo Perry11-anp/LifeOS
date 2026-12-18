@@ -77,6 +77,7 @@
   font-size: var(--text-small);
   font-weight: 500;
   line-height: 1;
+  text-decoration: none;
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
@@ -694,7 +695,7 @@ progress {
 }
 
 /* The current page is marked by a darker fill and a heavier label, never by color alone. */
-.navigation-link.router-link-exact-active {
+.navigation-link.router-link-active {
   background: var(--surface-selected);
   color: var(--ink);
   font-weight: 600;
@@ -780,16 +781,70 @@ progress {
 }
 
 .breadcrumb li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
   min-width: 0;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-1);
   overflow: hidden;
   color: var(--ink);
   font-size: var(--text-small);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.breadcrumb li:not(:last-child) {
+  flex: none;
+}
+
+.breadcrumb li + li::before {
+  content: "/" / "";
+  margin-inline-end: var(--space-2);
+  color: var(--muted);
+}
+
+.breadcrumb a {
+  display: inline-block;
+  padding: 4px 6px;
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  .breadcrumb a:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+}
+
+.topbar-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.save-status {
+  color: var(--muted);
+  font-size: var(--text-small);
+  white-space: nowrap;
+}
+
+/* The app's one status message (ui/toast.ts). While empty it is hidden like every status region (base.css). */
+.toast {
+  position: fixed;
+  z-index: 50;
+  bottom: var(--space-6);
+  left: 50%;
+  max-width: min(480px, calc(100% - var(--space-8)));
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+  color: var(--ink);
+  font-size: var(--text-small);
+  translate: -50% 0;
+  transition: opacity var(--duration) var(--ease);
 }
 
 .workspace {
@@ -799,6 +854,12 @@ progress {
   min-width: 0;
   margin-inline: auto;
   padding: var(--space-8) var(--page-padding) var(--space-12);
+}
+
+/* A migrated page draws its own cover, width and padding (page/PageLayout.vue). */
+.workspace:has(> .page) {
+  max-width: none;
+  padding: 0;
 }
 
 /* ---------- Lists and rows ---------- */
@@ -1128,6 +1189,14 @@ input.action-checkbox {
     padding-right: max(var(--page-padding), var(--safe-area-right));
   }
 
+  .workspace:has(> .page) {
+    padding: 0 var(--safe-area-right) var(--mobile-bar-height) var(--safe-area-left);
+  }
+
+  .toast {
+    bottom: calc(var(--mobile-bar-height) + var(--space-3));
+  }
+
   .page-header {
     align-items: flex-start;
     margin-bottom: var(--space-6);
@@ -1146,10 +1215,11 @@ input.action-checkbox {
     min-height: var(--touch-target);
   }
 
-  /* 16px text keeps iOS from zooming into a focused field. */
+  /* 16px text keeps iOS from zooming into a focused field, so unlike the base field style this outranks component
+     styles. Text edited in place keeps its own larger size. */
   :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), input[type="file"], select, textarea) {
     min-height: var(--touch-target);
-    font-size: var(--subheading-size);
+    font-size: max(var(--subheading-size), 1em);
   }
 
   input[type="file"]::file-selector-button {

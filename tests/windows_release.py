@@ -16,7 +16,7 @@ from urllib.request import ProxyHandler, build_opener
 
 from playwright.sync_api import expect
 
-from e2e_support import isolated_browser, local_page
+from e2e_support import add_dream, isolated_browser, local_page
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -337,14 +337,13 @@ class WindowsReleaseTest(unittest.TestCase):
                 save_api(page, f"annual-goals/{sample['annualId']}", {"priority": "本月优先"}, "PATCH")
                 save_api(page, "annual-goals", {"title": "完成封面设计", "year": sample["year"]})
                 navigate(page, "人生理想")
-                page.get_by_role("button", name="新建理想").click()
-                page.get_by_label("理想名称").fill("出版画册")
-                page.get_by_role("button", name="保存理想").click()
-                page.get_by_role("combobox", name="已有年度目标").select_option(
+                peek = add_dream(page, "出版画册")
+                peek.get_by_role("combobox", name="已有年度目标").select_option(
                     label=f"{sample['year']} 年 · 完成封面设计",
                 )
-                page.get_by_role("button", name="关联已有目标").click()
-                expect(page.get_by_role("region", name="理想详情").get_by_role("link", name="完成封面设计")).to_be_visible()
+                peek.get_by_role("button", name="关联已有目标").click()
+                expect(peek.get_by_role("link", name=re.compile("^完成封面设计"))).to_be_visible()
+                peek.get_by_role("button", name="关闭预览").click()
                 navigate(page, "首页总览")
                 page.get_by_role("heading", name="今日计划").screenshot(path=image)
                 hobby = save_api(page, "hobbies", {"name": "水彩"})
@@ -407,10 +406,11 @@ class WindowsReleaseTest(unittest.TestCase):
                 navigate(page, "财富管理")
                 expect(page.get_by_role("region", name="月度盘点看板")).to_be_visible()
                 navigate(page, "人生理想")
-                linked_dreams = page.get_by_role("group", name="理想看板").get_by_role("region", name="已有年度目标")
-                expect(linked_dreams).to_contain_text("弹奏音乐")
-                linked_dreams.get_by_role("link", name="出版画册").click()
-                expect(page.get_by_role("region", name="理想详情").get_by_role("link", name="完成封面设计")).to_be_visible()
+                expect(page.get_by_role("link", name="弹奏音乐", exact=True)).to_be_visible()
+                page.get_by_role("link", name="出版画册", exact=True).click()
+                peek = page.get_by_role("dialog", name="出版画册")
+                expect(peek.get_by_role("link", name=re.compile("^完成封面设计"))).to_be_visible()
+                peek.get_by_role("button", name="关闭预览").click()
                 navigate(page, "年度计划")
                 plan = page.get_by_role("region", name="年度目标详情")
                 expect(page.get_by_role("region", name="年度目标列表").get_by_role("link", name=re.compile("^弹熟三首乐曲"))).to_contain_text("本月优先")
@@ -473,7 +473,7 @@ class WindowsReleaseTest(unittest.TestCase):
                         ("数据与设置", "导出完整备份"),
                     ):
                         navigate(page, label)
-                        expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
+                        expect(page.get_by_role("button", name=control, exact=True).first).to_be_visible()
                     navigate(page, "首页总览")
                     page.get_by_role("textbox", name="事项名称", exact=True).fill("取快递")
                     page.get_by_role("button", name="添加事项", exact=True).click()

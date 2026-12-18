@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import expect
 
 from backend.server import create_server
-from e2e_support import isolated_browser, local_page, serving
+from e2e_support import add_dream, isolated_browser, local_page, serving
 
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -85,10 +85,7 @@ class PlanningBrowserTest(unittest.TestCase):
                 page.goto(origin)
 
                 navigate(page, "人生理想")
-                button(page, "新建理想").click()
-                page.get_by_label("理想名称", exact=True).fill("用音乐表达自己")
-                button(page, "保存理想").click()
-                expect(page.get_by_role("heading", name="用音乐表达自己", exact=True)).to_be_visible()
+                add_dream(page, "用音乐表达自己").get_by_role("button", name="关闭预览").click()
 
                 navigate(page, "年度计划")
                 button(page, "新建年度目标").click()

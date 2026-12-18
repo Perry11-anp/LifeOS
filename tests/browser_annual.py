@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import expect
 
 from backend.server import create_server
-from e2e_support import isolated_browser, local_page, serving
+from e2e_support import add_dream, isolated_browser, local_page, serving
 
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -30,20 +30,14 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page.get_by_role("button", name="保存年度目标").click()
                 expect(page.get_by_role("heading", name="整理相册", exact=True)).to_be_visible()
                 page.get_by_role("link", name="人生理想", exact=True).click()
-                page.get_by_role("button", name="新建理想", exact=True).click()
-                page.get_by_label("理想名称").fill("保留家庭记忆")
-                page.get_by_role("button", name="保存理想").click()
-                dream_board = page.get_by_role("group", name="理想看板")
-                unlinked = dream_board.get_by_role("region", name="待关联年度目标")
-                expect(unlinked.get_by_role("link", name="保留家庭记忆")).to_be_visible()
-                page.get_by_role("combobox", name="已有年度目标").select_option(label="2025 年 · 整理相册")
-                page.get_by_role("button", name="关联已有目标").click()
-                linked = page.get_by_role("region", name="理想详情").get_by_role("link", name="整理相册")
+                peek = add_dream(page, "保留家庭记忆")
+                expect(peek.get_by_text("还没有关联年度目标。")).to_be_visible()
+                peek.get_by_role("combobox", name="已有年度目标").select_option(label="2025 年 · 整理相册")
+                peek.get_by_role("button", name="关联已有目标").click()
+                linked = page.get_by_role("link", name=re.compile("^整理相册 2025 年"))
                 expect(linked).to_be_visible()
                 page.reload()
-                expect(dream_board.get_by_role("region", name="已有年度目标").get_by_role(
-                    "link", name="保留家庭记忆",
-                )).to_be_visible()
+                expect(peek.get_by_text("已有年度目标", exact=True)).to_be_visible()
                 linked.click()
                 expect(page.get_by_role("heading", name="2025 年目标")).to_be_visible()
                 expect(page.get_by_text("已完成初选")).to_be_visible()
@@ -55,11 +49,9 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page.reload()
                 expect(page.get_by_text("周末安排", exact=True)).to_be_visible()
                 page.get_by_role("link", name="查看关联理想").click()
-                expect(page.get_by_role("heading", name="保留家庭记忆")).to_be_visible()
-                page.get_by_role("button", name="新建理想", exact=True).click()
-                page.get_by_label("理想名称").fill("建立家庭档案")
-                page.get_by_role("button", name="保存理想").click()
-                page.get_by_role("combobox", name="已有年度目标").select_option(
+                expect(page.get_by_role("heading", name="保留家庭记忆", level=1)).to_be_visible()
+                page.get_by_role("navigation", name="主导航").get_by_role("link", name="人生理想").click()
+                add_dream(page, "建立家庭档案").get_by_role("combobox", name="已有年度目标").select_option(
                     label="2025 年 · 整理相册（当前关联 保留家庭记忆）",
                 )
                 page.get_by_role("button", name="关联已有目标").click()
@@ -69,11 +61,12 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page.get_by_role("combobox", name="关联理想").select_option(label="保留家庭记忆")
                 page.get_by_role("button", name="保存年度目标").click()
                 page.get_by_role("link", name="查看关联理想").click()
-                expect(page.get_by_role("heading", name="保留家庭记忆")).to_be_visible()
+                expect(page.get_by_role("heading", name="保留家庭记忆", level=1)).to_be_visible()
                 page.get_by_role("button", name="解除关联：整理相册").click()
                 expect(linked).to_have_count(0)
                 page.reload()
-                expect(unlinked.get_by_role("link", name="保留家庭记忆")).to_be_visible()
+                expect(page.get_by_text("还没有关联年度目标。")).to_be_visible()
+                expect(page.get_by_text("待关联年度目标", exact=True)).to_be_visible()
 
     def test_existing_practice_can_be_linked_from_a_month_and_unlinked_from_practice(self):
         with TemporaryDirectory() as directory:
@@ -225,15 +218,14 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page, external_requests = local_page(browser, origin)
                 page.goto(origin)
                 page.get_by_role("navigation").get_by_role("link", name="人生理想").click()
-                page.get_by_role("button", name="新建理想", exact=True).click()
-                page.get_by_role("textbox", name="理想名称").fill("保持阅读")
-                page.get_by_role("textbox", name="为什么重要").fill("记录自己的思考")
-                page.get_by_role("button", name="保存理想").click()
-                page.get_by_role("button", name="编辑理想").click()
-                page.get_by_role("textbox", name="理想名称").fill("持续阅读和思考")
-                page.get_by_role("button", name="保存理想").click()
-
-                page.get_by_role("link", name="为此理想新建年度目标").click()
+                peek = add_dream(page, "保持阅读")
+                peek.get_by_role("textbox", name="为什么重要").fill("记录自己的思考")
+                title = peek.get_by_role("textbox", name="理想名称")
+                title.fill("持续阅读和思考")
+                title.press("Enter")
+                renamed = page.get_by_role("dialog", name="持续阅读和思考")
+                expect(renamed.get_by_role("textbox", name="为什么重要")).to_have_value("记录自己的思考")
+                renamed.get_by_role("link", name="为此理想新建年度目标").click()
                 page.get_by_role("textbox", name="年度目标名称").fill("写出第一篇读书报告")
                 page.get_by_role("textbox", name="达成标准").fill("用自己的话讲清一条论点")
                 page.get_by_role("textbox", name="阶段成果").fill("完成了报告初稿")

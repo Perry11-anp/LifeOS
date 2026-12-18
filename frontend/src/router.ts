@@ -10,7 +10,6 @@ import SettingsView from './views/SettingsView.vue'
 
 const views: Record<string, RouteRecordRaw['component']> = {
   home: HomeView,
-  dreams: () => import('./views/DreamsView.vue'),
   'annual-plan': () => import('./views/AnnualPlanView.vue'),
   career: () => import('./views/CareerView.vue'),
   health: () => import('./views/HealthView.vue'),
@@ -22,13 +21,18 @@ const views: Record<string, RouteRecordRaw['component']> = {
   settings: SettingsView,
 }
 
+// Modules that are pages with a database; each record has its own page under the module (`/dreams/12`).
+const pages: Record<string, RouteRecordRaw['component']> = {
+  dreams: () => import('./modules/dreams/DreamsPage.vue'),
+}
+
 export const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     ...navigation.map(({ name, path, label }) => ({
       name,
-      path,
-      component: views[name] ?? ModuleView,
+      path: pages[name] ? `${path}/:id(\\d+|new)?` : path,
+      component: pages[name] ?? views[name] ?? ModuleView,
       meta: { label },
     })),
     {
@@ -39,7 +43,13 @@ export const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
   ],
-  scrollBehavior: (to) => to.name === 'home' && readDailyPlanOrigin() ? false : { top: 0 },
+  // Opening or closing a record beside its database keeps the page where it is.
+  scrollBehavior: (to, from, saved) => {
+    if ((to.path === from.path && to.query.peek !== from.query.peek) || (to.name === 'home' && readDailyPlanOrigin())) {
+      return false
+    }
+    return saved ?? { top: 0 }
+  },
 })
 
 router.beforeEach((to, from) => {
