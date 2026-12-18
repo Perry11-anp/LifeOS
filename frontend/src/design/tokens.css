@@ -53,6 +53,27 @@
   --tooltip-surface: #2b2a27;
   --tooltip-ink: #fff;
   --modal-backdrop: rgb(15 15 15 / 40%);
+  /* Tags and callouts: nine colors the reader picks, each a surface and a text color generated in OKLCH. Tag text,
+     body text and muted text all stay above 4.5:1 on every surface (tests/browser_theme.py). */
+  --tag-gray-surface: #eeedea;
+  --tag-gray-ink: #6c6a64;
+  --tag-brown-surface: #fbe9dd;
+  --tag-brown-ink: #866149;
+  --tag-orange-surface: #ffe8d9;
+  --tag-orange-ink: #a35303;
+  --tag-yellow-surface: #fcecc0;
+  --tag-yellow-ink: #816501;
+  --tag-green-surface: #dbf5df;
+  --tag-green-ink: #2e7743;
+  --tag-blue-surface: #e0efff;
+  --tag-blue-ink: #216db2;
+  --tag-purple-surface: #f1e8fe;
+  --tag-purple-ink: #8054ad;
+  --tag-pink-surface: #fee5f0;
+  --tag-pink-ink: #a64579;
+  --tag-red-surface: #ffe6e4;
+  --tag-red-ink: #b4413e;
+
   /* Shadows belong only to layers that float over content. */
   --shadow-float: 0 0 0 1px rgb(15 15 15 / 5%), 0 3px 6px rgb(15 15 15 / 10%), 0 9px 24px rgb(15 15 15 / 20%);
 
@@ -150,6 +171,25 @@
   --tooltip-surface: #373735;
   --tooltip-ink: #e8e7e4;
   --modal-backdrop: rgb(0 0 0 / 60%);
+
+  --tag-gray-surface: #2e2e2c;
+  --tag-gray-ink: #a19e98;
+  --tag-brown-surface: #3c291d;
+  --tag-brown-ink: #bc957b;
+  --tag-orange-surface: #44250c;
+  --tag-orange-ink: #d38b59;
+  --tag-yellow-surface: #382c0c;
+  --tag-yellow-ink: #b99b46;
+  --tag-green-surface: #1a3520;
+  --tag-green-ink: #69b27a;
+  --tag-blue-surface: #142f4b;
+  --tag-blue-ink: #6da3da;
+  --tag-purple-surface: #352546;
+  --tag-purple-ink: #ad8ed1;
+  --tag-pink-surface: #442032;
+  --tag-pink-ink: #ce84a7;
+  --tag-red-surface: #47211e;
+  --tag-red-ink: #da827b;
   --shadow-float: 0 0 0 1px rgb(255 255 255 / 9%), 0 3px 6px rgb(0 0 0 / 40%), 0 9px 24px rgb(0 0 0 / 50%);
 }
 
