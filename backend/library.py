@@ -186,10 +186,13 @@ def save_library_record(path: Path, resource: str, payload: dict, record_id: int
 
 
 def read_attachment(path: Path, attachment_id: int):
+    """Serves the images that a hobby entry or a page shows."""
     with closing(connect(path)) as connection:
         return connection.execute("""
-            SELECT media_type, content FROM attachments AS a JOIN hobby_entries AS h ON h.attachment_id = a.id
-            WHERE a.id = ?
+            SELECT media_type, content FROM attachments AS a WHERE a.id = ? AND (
+                EXISTS (SELECT 1 FROM hobby_entries WHERE attachment_id = a.id)
+                OR EXISTS (SELECT 1 FROM page_attachments WHERE attachment_id = a.id)
+            )
         """, (attachment_id,)).fetchone()
 
 
@@ -215,6 +218,9 @@ def delete_library_record(path: Path, resource: str, record_id: int) -> bool:
         elif table == "hobby_entries":
             return delete_hobby_entries(connection, "id", record_id)
         elif table == "attachments":
+            # Page images change only through their page, whose body may still show them.
+            if connection.execute("SELECT 1 FROM page_attachments WHERE attachment_id = ?", (record_id,)).fetchone():
+                return False
             connection.execute("UPDATE hobby_entries SET attachment_id = NULL WHERE attachment_id = ?", (record_id,))
         return connection.execute(f"DELETE FROM {table} WHERE id = ?", (record_id,)).rowcount > 0
 

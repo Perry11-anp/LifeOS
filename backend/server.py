@@ -21,13 +21,15 @@ from .api_validation import ApiError, invalid
 from .backup import BackupError, MAX_ARCHIVE_SIZE, MAX_BACKUP_SIZE, export_backup, file_digest, replace_records, reset_records, verified_backup
 from .database import RecordValidationError, initialize_database
 from .library import IMAGE_TYPES, MAX_IMAGE_BYTES, read_attachment
+from .pages import MAX_BODY_BYTES, page_request
 from .plan_api import delete_resource, not_found, read_resource, resource_path, write_resource
-from .settings import SUMMARY_MODULES, read_settings, save_settings
+from .settings import read_settings, save_settings
 from .windows_updates import WindowsUpdate
 
 
 LOOPBACK = "127.0.0.1"
 MAX_REQUEST_SIZE = 96 * 1024
+MAX_IMAGE_REQUEST = MAX_REQUEST_SIZE + 4 * ((MAX_IMAGE_BYTES + 2) // 3)
 LOGGER = logging.getLogger(__name__)
 
 
@@ -139,7 +141,7 @@ class LifeOSHandler(BaseHTTPRequestHandler):
                 _, attachment_id = resource_path(path)
                 record = read_attachment(self.server.database_path, attachment_id)
                 if record is None or record["media_type"] not in IMAGE_TYPES:
-                    raise not_found("找不到作品图片。")
+                    raise not_found("找不到图片。")
                 self.send_content(HTTPStatus.OK, record["content"], record["media_type"])
                 return
             status, payload = self.api_result(path, query)
@@ -161,6 +163,11 @@ class LifeOSHandler(BaseHTTPRequestHandler):
         self.send_json(status, payload)
 
     def api_result(self, path: str, query: str) -> tuple[HTTPStatus, dict]:
+        if path == "/api/pages" or path.startswith("/api/pages/"):
+            payload = None
+            if self.command in ("POST", "PATCH"):
+                payload = self.read_json(MAX_IMAGE_REQUEST if path.endswith("/images") else MAX_REQUEST_SIZE + MAX_BODY_BYTES)
+            return page_request(self.server.database_path, self.server.today(), self.command, path, query, payload)
         windows_update = getattr(self.server, "windows_update", None)
         if windows_update and path == "/api/windows/update" and self.command == "GET":
             try:
@@ -183,12 +190,11 @@ class LifeOSHandler(BaseHTTPRequestHandler):
                 if self.read_json() != {"confirmation": "重置所有信息"}:
                     raise invalid("请输入完整的重置确认文字。")
                 reset_records(self.server.database_path)
-                return HTTPStatus.OK, {"homeSummaries": list(SUMMARY_MODULES)}
+                return HTTPStatus.OK, read_settings(self.server.database_path)
             if path == "/api/settings" and self.command == "PATCH":
                 return HTTPStatus.OK, save_settings(self.server.database_path, self.read_json())
-            max_size = MAX_REQUEST_SIZE
-            if path == "/api/hobby-entries" or path.startswith("/api/hobby-entries/"):
-                max_size += 4 * ((MAX_IMAGE_BYTES + 2) // 3)
+            hobby_entry = path == "/api/hobby-entries" or path.startswith("/api/hobby-entries/")
+            max_size = MAX_IMAGE_REQUEST if hobby_entry else MAX_REQUEST_SIZE
             result = write_resource(
                 self.server.database_path, self.server.today(), path, self.command, self.read_json(max_size),
             )

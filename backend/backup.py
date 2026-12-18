@@ -11,7 +11,8 @@ import zlib
 from .api_validation import ApiError
 from .database import MIGRATIONS, connect, migrate
 from .library import MAX_IMAGE_BYTES, image_type
-from .settings import SUMMARY_KEY, validate_summaries
+from .pages import check_stored_pages
+from .settings import validate_setting
 
 
 FORMAT_VERSION = 1
@@ -153,15 +154,19 @@ def validate_database(connection: sqlite3.Connection, version: int):
                     raise BackupError("备份中的作品图片无效。")
             except ApiError:
                 raise BackupError("备份中的作品图片无效。") from None
+    if version >= 11:
+        try:
+            check_stored_pages(connection)
+        except (ApiError, ValueError):
+            raise BackupError("备份中的页面或页面图片无效。") from None
 
 
 def validate_settings_and_attachments(connection: sqlite3.Connection):
-    row = connection.execute("SELECT value FROM settings WHERE key = ?", (SUMMARY_KEY,)).fetchone()
-    if row:
+    for key, value in connection.execute("SELECT key, value FROM settings"):
         try:
-            validate_summaries(json.loads(row[0]))
+            validate_setting(key, json.loads(value))
         except (ApiError, ValueError):
-            raise BackupError("备份中的首页摘要设置无效。") from None
+            raise BackupError("备份中的设置无效。") from None
     for content, expected_digest in connection.execute("SELECT content, sha256 FROM attachments"):
         if hashlib.sha256(content).hexdigest() != expected_digest:
             raise BackupError("备份中有附件损坏。")
