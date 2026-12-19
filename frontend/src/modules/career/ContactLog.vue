@@ -2,9 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { request } from '../../api'
-import ActionLinkPicker from '../../components/ActionLinkPicker.vue'
 import AppIcon from '../../components/AppIcon.vue'
-import MoveRecordForm from '../../components/MoveRecordForm.vue'
 import type { Communication } from '../../career'
 import type { CollectionStore, Row } from '../../collection/collection'
 import { saveRecord } from '../../planning'
@@ -21,12 +19,6 @@ const route = useRoute()
 const contact = computed(() => props.row as ContactRow)
 const form = ref<{ id?: number; date: string; notes: string; nextDate: string; actionId?: number }>()
 const shown = computed(() => [...form.value && !form.value.id ? [undefined] : [], ...talksOf(contact.value.id)])
-const others = computed(() => career.value?.communications
-  .filter((talk) => talk.contactId !== contact.value.id && talk.actionId === null)
-  .map((talk) => ({
-    id: talk.id,
-    label: `${talk.date} · ${career.value?.contacts.find(({ id }) => id === talk.contactId)?.name} · ${talk.notes.slice(0, 45)}`,
-  })) ?? [])
 const { busy, error, run } = useChange(() => props.store.load())
 const save = (change: object, id?: number) => run(async () => {
   await saveRecord('/api/career-communications', change, id)
@@ -94,14 +86,6 @@ const menu = (talk: Communication) => [
     </ul>
     <p v-else class="property-meta">还没有沟通记录。</p>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-    <MoveRecordForm
-      v-if="!form" label="其他联系人的独立沟通" button="移入现有沟通" :choices="others" :saving="busy"
-      @move="(id) => save({ contactId: contact.id }, id)"
-    />
-    <ActionLinkPicker
-      :source="{ kind: 'contact', sourceId: contact.id }" :linked-action-id="contact.actionId"
-      :allow-link="!contact.actionId" :disabled="busy" pending-only @updated="store.load()"
-    />
   </div>
 </template>
 

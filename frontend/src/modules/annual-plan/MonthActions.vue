@@ -3,7 +3,6 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { currentActionLink, request, saveActionLink } from '../../api'
 import type { Action } from '../../api'
-import ActionLinkPicker from '../../components/ActionLinkPicker.vue'
 import AppIcon from '../../components/AppIcon.vue'
 import type { CollectionStore, Row } from '../../collection/collection'
 import FieldValue from '../../collection/FieldValue.vue'
@@ -12,8 +11,7 @@ import type { MonthGoal } from '../../planning'
 import AppMenu from '../../ui/AppMenu.vue'
 import { confirmDanger } from '../../ui/confirm'
 import { useChange } from '../../ui/focus'
-import { actionsOf, plan, readPlan } from './collection'
-import MonthPractice from './MonthPractice.vue'
+import { actionsOf, plan } from './collection'
 import PlanActionForm from './PlanActionForm.vue'
 
 // A month goal's daily actions: planned here or linked from the daily list and practice, then corrected, unlinked
@@ -84,8 +82,6 @@ const menu = (action: Action) => [
         <AppIcon name="calendar" />安排练习
       </RouterLink>
     </div>
-    <ActionLinkPicker :source="{ kind: 'plan', sourceId: month.id }" @updated="readPlan" />
-    <MonthPractice :month-goal-id="month.id" @changed="changed" />
   </div>
 </template>
 

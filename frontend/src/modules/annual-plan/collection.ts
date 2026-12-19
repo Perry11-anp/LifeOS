@@ -27,7 +27,7 @@ const readShared = sharedRequest(async () => {
   return planning
 }, () => String(planYear()))
 
-export async function readPlan() {
+async function readPlan() {
   plan.value = await readShared()
   return plan.value
 }
