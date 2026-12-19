@@ -84,4 +84,3 @@ const menu = (action: Action) => [
     </div>
   </div>
 </template>
-
