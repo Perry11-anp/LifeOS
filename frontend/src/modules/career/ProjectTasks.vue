@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { request, updateAction } from '../../api'
-import ActionLinkPicker from '../../components/ActionLinkPicker.vue'
-import MoveRecordForm from '../../components/MoveRecordForm.vue'
 import type { CollectionStore, Row } from '../../collection/collection'
 import FieldValue from '../../collection/FieldValue.vue'
 import type { ProjectTodo } from '../../career'
@@ -11,16 +9,13 @@ import AppMenu from '../../ui/AppMenu.vue'
 import { confirmDanger } from '../../ui/confirm'
 import { useChange } from '../../ui/focus'
 import InlineText from '../../ui/InlineText.vue'
-import { actionsOf, career, todosOf } from './collection'
+import { actionsOf, todosOf } from './collection'
 import type { ProjectRow } from './collection'
 
-// A project's to-dos and daily actions, its next step among them: ticked off, renamed, deleted or brought in here.
+// A project's to-dos and daily actions, its next step among them: ticked off, renamed or deleted here.
 const props = defineProps<{ store: CollectionStore; row: Row }>()
 const project = computed(() => props.row as ProjectRow)
 const field = props.store.collection.fields.find((item) => item.key === 'tasks')!
-const others = computed(() => career.value?.todos.filter((todo) => todo.projectId !== project.value.id).map((todo) => ({
-  id: todo.id, label: `${todo.title} · ${career.value?.projects.find(({ id }) => id === todo.projectId)?.name}`,
-})) ?? [])
 const title = ref('')
 const { busy, error, run } = useChange(() => props.store.load())
 const saveTodo = (change: object, id?: number) => run(() => saveRecord('/api/career-todos', change, id))
@@ -67,13 +62,5 @@ const menu = (todo: ProjectTodo) => [{
       <button class="secondary-button" type="submit" :disabled="busy || !title">添加 To Do</button>
     </form>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-    <MoveRecordForm
-      label="其他项目的 To Do" button="移入现有 To Do" :choices="others" :saving="busy"
-      @move="(id) => saveTodo({ projectId: project.id }, id)"
-    />
-    <ActionLinkPicker
-      :source="{ kind: 'project', sourceId: project.id }" :linked-action-id="project.actionId"
-      :allow-link="!project.actionId || project.actionCompleted" :disabled="busy" @updated="store.load()"
-    />
   </div>
 </template>

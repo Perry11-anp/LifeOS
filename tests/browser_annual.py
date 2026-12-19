@@ -149,29 +149,23 @@ class AnnualPlanBrowserTest(unittest.TestCase):
         goals.get_by_role("link", name="熟悉乐器").click()
         self.progress(page.get_by_role("dialog", name="熟悉乐器"), "熟悉乐器的关联行动进度", 0, 1)
 
-    def test_month_actions_are_planned_linked_and_moved_with_the_month(self):
+    def test_month_actions_are_planned_unlinked_and_moved_with_the_month(self):
         page = self.page
         first = self.post("annual-goals", year=2026, title="演奏一首曲子")
         self.post("annual-goals", year=2026, title="练习音阶")
         month = self.post("month-goals", annualGoalId=first, month="2026-11", title="练指法")
         skill = self.post("skills", name="钢琴")
-        practice = self.post("actions", kind="practice", title="节拍器慢练", date="2026-11-22", skillId=skill)
-        daily = self.post("actions", title="检查琴谱")
+        self.post("actions", kind="practice", title="节拍器慢练", date="2026-11-22", skillId=skill, monthGoalId=month)
+        self.post("actions", kind="plan", title="检查琴谱", date="2026-11-22", monthGoalId=month)
         month_url = f"{self.origin}/#/annual-plan/month-goals/{month}?year=2026"
         page.goto(month_url)
         expect(page.get_by_role("heading", name="练指法", level=1)).to_be_visible()
 
-        page.get_by_role("button", name="关联已有每日事项").click()
-        page.get_by_role("combobox", name="已有每日事项").select_option(str(daily))
-        page.get_by_role("button", name="保存事项关联").click()
+        self.progress(page, "练指法的每日行动进度", 0, 2)
         linked = page.get_by_role("listitem").filter(has_text="检查琴谱")
         linked.get_by_role("button", name="「检查琴谱」的更多操作").click()
         page.get_by_role("menuitem", name="解除事项关联").click()
         expect(linked).to_have_count(0)
-
-        page.get_by_text("关联已有练习", exact=True).click()
-        page.get_by_role("combobox", name="已有练习").select_option(str(practice))
-        page.get_by_role("button", name="保存练习关联").click()
         self.progress(page, "练指法的每日行动进度", 0, 1)
 
         page.get_by_role("button", name="安排每日行动").click()

@@ -123,14 +123,11 @@ class CareerBrowserTest(unittest.TestCase):
             expect(row.get_by_role("checkbox")).to_be_visible()
             expect(row.get_by_role("link", name="查看来源")).to_have_count(0)
 
-    def test_todos_are_renamed_and_moved_in_and_conversations_corrected(self):
+    def test_todos_are_renamed_and_conversations_corrected_in_place(self):
         page = self.page
-        original = self.post("career-projects", name="报告")
-        destination = self.post("career-projects", name="资料库")
-        self.post("career-todos", projectId=original, title="整理图表")
-        page.goto(f"{self.origin}/#/career/{destination}")
-        page.get_by_label("其他项目的 To Do").select_option(label="整理图表 · 报告")
-        page.get_by_role("button", name="移入现有 To Do").click()
+        project = self.post("career-projects", name="报告")
+        self.post("career-todos", projectId=project, title="整理图表")
+        page.goto(f"{self.origin}/#/career/{project}")
         todo = page.get_by_role("checkbox", name="整理图表")
         todo.click()
         expect(todo).to_be_checked()
@@ -141,15 +138,10 @@ class CareerBrowserTest(unittest.TestCase):
         expect(renamed).to_be_checked()
         page.reload()
         expect(renamed).to_be_checked()
-        expect(page.get_by_label("其他项目的 To Do")).to_have_count(0)
 
-        original = self.post("career-contacts", name="顾敏")
-        destination = self.post("career-contacts", name="谢明")
-        self.post("career-communications", contactId=original, date=TODAY, notes="分享资料")
-        page.goto(f"{self.origin}/#/career/career-contacts/{destination}")
-        page.get_by_label("其他联系人的独立沟通").select_option(label=f"{TODAY} · 顾敏 · 分享资料")
-        page.get_by_role("button", name="移入现有沟通").click()
-        expect(page.get_by_text("分享资料", exact=True)).to_be_visible()
+        contact = self.post("career-contacts", name="顾敏")
+        self.post("career-communications", contactId=contact, date=TODAY, notes="分享资料")
+        page.goto(f"{self.origin}/#/career/career-contacts/{contact}")
         page.get_by_role("button", name=f"{TODAY} 沟通的更多操作").click()
         page.get_by_role("menuitem", name="更正沟通").click()
         expect(page.get_by_label("安排下次跟进")).to_have_count(0)
