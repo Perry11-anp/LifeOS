@@ -396,14 +396,14 @@ onUnmounted(() => {
 }
 
 .section-count {
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
 
 .empty-action-list {
   margin-top: var(--space-4);
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--text-small);
 }
 
@@ -417,6 +417,20 @@ onUnmounted(() => {
   flex: 1;
   width: 100%;
   min-width: 0;
+}
+
+.day-panel .form-controls :is(input, .primary-button) {
+  min-height: 48px;
+}
+
+.day-panel .form-controls input {
+  padding-inline: var(--space-4);
+  border-radius: var(--radius-lg);
+  font-size: 15px;
+}
+
+.day-panel .form-controls .primary-button {
+  padding-inline: var(--space-5);
 }
 
 #action-title, .home-dashboard :deep(.action-row) {

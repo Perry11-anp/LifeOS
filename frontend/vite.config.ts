@@ -18,15 +18,6 @@ export default defineConfig(({ command }) => {
     plugins: [
       vue(),
       {
-        // Every reicon module carries an outline and a filled drawing; the app only draws outlines (AppIcon.vue),
-        // so the filled one is dropped before bundling instead of shipping twice the icon data on first load.
-        name: 'lifeos-outline-icons',
-        transform(code, id) {
-          if (!/[\\/]reicon[\\/]icons[\\/][^\\/]+\.js$/.test(id)) return null
-          return code.replace(/,\s*F: `[^`]*`|F: `[^`]*`,\s*/, '')
-        },
-      },
-      {
         name: 'lifeos-build-version',
         apply: 'build',
         generateBundle() {

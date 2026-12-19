@@ -36,22 +36,22 @@ class HealthBrowserTest(unittest.TestCase):
             history = page.get_by_role("list", name="健康记录历史")
             exercise = history.get_by_role("listitem").filter(has_text="游泳")
             exercise.get_by_role("button", name="删除运动结果").click()
-            confirmation.get_by_role("button", name="删除运动结果", exact=True).click()
+            confirmation.get_by_role("button", name="确认删除").click()
             expect(pending).to_contain_text("游泳")
             expect(exercise).to_have_count(0)
 
             weight_row = history.get_by_role("listitem").filter(has_text="体重")
             weight_row.get_by_role("button", name="删除健康记录").click()
-            confirmation.get_by_role("button", name="取消", exact=True).click()
+            confirmation.get_by_role("button", name="取消删除").click()
             expect(weight_row).to_be_visible()
             weight_row.get_by_role("button", name="删除健康记录").click()
-            confirmation.get_by_role("button", name="删除健康记录", exact=True).click()
+            confirmation.get_by_role("button", name="确认删除").click()
             expect(weight_row).to_have_count(0)
 
             page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
             home_activity = page.get_by_role("listitem").filter(has_text="游泳")
             home_activity.get_by_role("button", name="删除本次运动").click()
-            confirmation.get_by_role("button", name="删除本次运动", exact=True).click()
+            confirmation.get_by_role("button", name="确认删除").click()
             expect(home_activity).to_have_count(0)
             page.reload()
             expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
@@ -62,7 +62,7 @@ class HealthBrowserTest(unittest.TestCase):
             expect(pending).to_contain_text("游泳")
             page.get_by_text("全部运动安排", exact=True).click()
             page.get_by_role("button", name="删除运动安排").click()
-            confirmation.get_by_role("button", name="删除运动安排", exact=True).click()
+            confirmation.get_by_role("button", name="确认删除").click()
             expect(page.get_by_text("所选日期没有运动安排。")).to_be_visible()
             self.assertEqual(external, [])
 
@@ -116,7 +116,7 @@ class HealthBrowserTest(unittest.TestCase):
             expect(choices[0]).to_be_checked()
             expect(history).to_have_count(3)
             bounds = control.bounding_box()
-            self.assertEqual(bounds["height"], 32)
+            self.assertEqual(bounds["height"], 40)
             self.assertEqual(len({segment.bounding_box()["width"] for segment in segments}), 1)
 
             segments[2].click()
@@ -124,7 +124,7 @@ class HealthBrowserTest(unittest.TestCase):
             expect(choices[0]).not_to_be_checked()
             expect(history).to_have_count(1)
             expect(history).to_contain_text("420 分钟")
-            # The checked choice alone carries the underline.
+            # The checked choice alone rides the glass thumb.
             expect(segments[0]).to_have_css("box-shadow", "none")
             expect(segments[2]).not_to_have_css("box-shadow", "none")
             self.assertEqual(control.bounding_box()["width"], bounds["width"])

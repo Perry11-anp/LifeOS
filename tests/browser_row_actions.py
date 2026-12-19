@@ -137,29 +137,14 @@ class RowActionsBrowserTest(unittest.TestCase):
         for previous, following in zip(boxes, boxes[1:]):
             self.assertEqual(following["x"] - previous["x"] - previous["width"], 8)
 
-        # One shared tooltip sits 8px above the hovered button, stays while the pointer moves onto it and
-        # closes with Esc; keyboard focus shows it at once (WCAG 1.4.13).
         controls[0].hover()
-        tooltip = page.locator(".tooltip")
-        expect(tooltip).to_have_text("改期")
-        expect(tooltip).to_be_visible()
-        tip = tooltip.bounding_box()
-        self.assertAlmostEqual(tip["y"] + tip["height"], boxes[0]["y"] - 8, delta=1)
-        self.assertAlmostEqual(tip["x"] + tip["width"] / 2, boxes[0]["x"] + boxes[0]["width"] / 2, delta=1)
-        page.mouse.move(tip["x"] + tip["width"] / 2, tip["y"] + tip["height"] / 2, steps=4)
-        page.wait_for_timeout(300)
-        expect(tooltip).to_be_visible()
-        page.keyboard.press("Escape")
-        expect(tooltip).to_be_hidden()
-        controls[1].focus()
-        expect(tooltip).to_have_text("更正")
-        expect(tooltip).to_be_visible()
-        page.keyboard.press("Escape")
-        expect(tooltip).to_be_hidden()
-        expect(controls[1]).to_be_focused()
-        controls[1].hover()
-        expect(tooltip).to_have_text("更正")
-        expect(tooltip).to_be_visible()
+        tooltip = controls[0].evaluate("""button => {
+            const style = getComputedStyle(button, '::after')
+            return { display: style.display, content: style.content, bottom: parseFloat(style.bottom) }
+        }""")
+        self.assertEqual(tooltip["display"], "block")
+        self.assertEqual(tooltip["content"], '"改期"')
+        self.assertGreater(tooltip["bottom"], boxes[0]["height"])
 
         # A finished activity corrects its result from the row actions instead of a second main button.
         expect(run_row.get_by_role("button", name="完成运动")).to_have_count(0)
@@ -208,11 +193,21 @@ class RowActionsBrowserTest(unittest.TestCase):
         })
         self.assertTrue(saved.ok, saved.text())
         self.post(page, "moments", title="第一次发表", year=TODAY.year)
+        project = self.post(page, "career-projects", name="报告")
+        self.post(page, "career-todos", projectId=project["id"], title="整理图表")
+        contact = self.post(page, "career-contacts", name="顾敏")
+        self.post(page, "career-communications", contactId=contact["id"], date=str(TODAY), notes="分享资料")
         hobby = self.post(page, "hobbies", name="绘画")
         self.post(page, "hobby-entries", hobbyId=hobby["id"], name="窗边", kind="work", date=str(TODAY))
 
         cases = (
             ("moments", "第一次发表", "更正时刻", "更正时刻"),
+            (f"career?project={project['id']}", "整理图表", "编辑 To Do：整理图表", "编辑 To Do"),
+            (f"career?contact={contact['id']}", "分享资料", "更正沟通", "更正沟通"),
+            (f"annual-plan?year={TODAY.year}&goal={goal['id']}&month={month['id']}", "检查论据", "更正行动", "更正行动"),
+            (f"annual-plan?year={TODAY.year}&goal={goal['id']}&month={month['id']}", "检查论据", "解除事项关联", "解除事项关联"),
+            (f"practice?skill={skill['id']}", "练习音阶", "更正练习信息", "更正练习信息"),
+            (f"practice?skill={skill['id']}", "练习琶音", "更正练习结果", "更正练习结果"),
             (f"hobbies?hobby={hobby['id']}", "窗边", "编辑记录", "编辑记录"),
         )
         for path, text, name, tooltip in cases:
@@ -230,19 +225,14 @@ class RowActionsBrowserTest(unittest.TestCase):
                 box = button.bounding_box()
                 self.assertEqual((box["width"], box["height"]), (32, 32))
 
-        # Rows on a record page keep their menu out of sight until hovered; a planned practice keeps its main button.
-        page.goto(f"{self.origin}/#/practice/{skill['id']}")
-        planned = page.get_by_role("listitem").filter(has_text="练习音阶")
-        menu = planned.get_by_role("button", name="「练习音阶」的更多操作")
+        # A practice keeps one main button until it is done; afterwards its result is corrected from the icons.
+        page.goto(f"{self.origin}/#/practice?skill={skill['id']}")
         page.mouse.move(0, 0)
-        self.expect_opacity(menu, 0)
-        self.expect_opacity(planned.get_by_role("button", name="完成练习"), 1)
-        planned.hover()
-        self.expect_opacity(menu, 1)
-        expect(page.get_by_role("listitem").filter(has_text="练习琶音").get_by_role("button", name="完成练习")).to_have_count(0)
+        self.expect_opacity(page.locator(".hover-row", has_text="练习音阶").get_by_role("button", name="完成练习"), 1)
+        expect(page.locator(".hover-row", has_text="练习琶音").get_by_role("button", name="完成练习")).to_have_count(0)
 
         # Rows that only link elsewhere keep their single unlink icon in view.
-        page.goto(f"{self.origin}/#/dreams/{dream['id']}")
+        page.goto(f"{self.origin}/#/dreams?dream={dream['id']}")
         unlink = page.get_by_role("button", name="解除关联：完成作品集")
         self.expect_opacity(unlink, 1)
         expect(unlink).to_have_attribute("data-tooltip", "解除关联")
@@ -250,18 +240,28 @@ class RowActionsBrowserTest(unittest.TestCase):
         box = unlink.bounding_box()
         self.assertEqual((box["width"], box["height"]), (32, 32))
 
-    def test_touch_record_page_rows_keep_their_menu_in_view(self):
+    def test_touch_list_rows_on_other_pages_open_icons_under_the_more_button(self):
         page = self.open_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         skill = self.post(page, "skills", name="指弹")
         self.post(page, "actions", kind="practice", title="练习音阶", date=str(TODAY), skillId=skill["id"])
-        page.goto(f"{self.origin}/#/practice/{skill['id']}")
-        row = page.get_by_role("listitem").filter(has_text="练习音阶")
-        expect(row.get_by_role("button", name="完成练习")).to_be_visible()
-        menu = row.get_by_role("button", name="「练习音阶」的更多操作")
-        self.expect_opacity(menu, 1)
-        menu.tap()
-        expect(page.get_by_role("menuitem", name="更正练习信息")).to_be_visible()
-        expect(page.get_by_role("menuitem", name="删除练习")).to_be_visible()
+        page.goto(f"{self.origin}/#/practice?skill={skill['id']}")
+        row = page.locator(".hover-row", has_text="练习音阶")
+        finish = row.get_by_role("button", name="完成练习")
+        edit = row.get_by_role("button", name="更正练习信息")
+        expect(finish).to_be_visible()
+        expect(edit).to_be_hidden()
+
+        row.get_by_role("button", name="更多练习操作").tap()
+        collapse = row.get_by_role("button", name="收起练习操作")
+        expect(collapse).to_have_attribute("aria-expanded", "true")
+        expect(edit).to_be_visible()
+        more_box, finish_box = collapse.bounding_box(), finish.bounding_box()
+        self.assertAlmostEqual(finish_box["y"] + finish_box["height"] / 2, more_box["y"] + more_box["height"] / 2, delta=1)
+        boxes = [edit.bounding_box(), row.get_by_role("button", name="删除练习").bounding_box()]
+        self.assertEqual({box["y"] for box in boxes}, {boxes[0]["y"]})
+        self.assertGreaterEqual(boxes[0]["y"], more_box["y"] + more_box["height"])
+        self.assertTrue(all(min(box["width"], box["height"]) >= 44 for box in boxes))
+        self.assertAlmostEqual(boxes[-1]["x"] + boxes[-1]["width"], more_box["x"] + more_box["width"], delta=0.5)
 
     def seed_records(self, page):
         for day, value in (("2026-11-21", 7100), ("2026-11-22", 7030)):

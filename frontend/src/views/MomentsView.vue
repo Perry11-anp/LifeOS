@@ -110,7 +110,7 @@ function submitMoment() {
         </div>
       </form>
       <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-      <label v-if="years.length" class="planning-controls">筛选年份
+      <label v-if="years.length" class="planning-controls year-select">筛选年份
         <select v-model="selectedYear">
           <option value="">全部年份</option>
           <option v-for="year in years" :key="year" :value="year">{{ year }} 年</option>
@@ -141,7 +141,7 @@ function submitMoment() {
               <p v-if="record.significance" class="significance">{{ record.significance }}</p>
               <RouterLink
                 v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id"
-                class="link-action" :to="{ name: 'annual-plan', params: { id: goal.id }, query: { year: goal.year } }"
+                class="link-action" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
               >查看年度目标 · {{ goal.title }}<AppIcon name="chevronRight" /></RouterLink>
             </li>
           </ul>
@@ -152,6 +152,15 @@ function submitMoment() {
 </template>
 
 <style scoped>
-.timeline { border-left: 2px solid var(--accent-soft); padding-left: 8px; }
+.year-select select {
+  min-height: 40px;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--field-surface);
+  color: inherit;
+  font: inherit;
+}
+.timeline { border-left: 2px solid var(--active); padding-left: 8px; }
 .significance { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

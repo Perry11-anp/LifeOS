@@ -10,7 +10,7 @@ export const themeOptions = [
 
 const storageKey = 'lifeos:theme'
 // Browser chrome (address bar, status bar) matches the canvas of each appearance.
-const chromeColors = { light: '#ffffff', dark: '#191919' }
+const chromeColors = { light: '#f6f7f3', dark: '#111113' }
 const darkSystem = window.matchMedia('(prefers-color-scheme: dark)')
 const systemDark = ref(darkSystem.matches)
 
@@ -28,15 +28,10 @@ function readPreference(): ThemePreference {
   }
 }
 
-// Every color swaps in the same frame: transitions pause until the new theme has been drawn once.
 function apply() {
   const theme = resolvedTheme.value
-  const root = document.documentElement
-  root.classList.add('theme-switching')
-  root.dataset.theme = theme
+  document.documentElement.dataset.theme = theme
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', chromeColors[theme])
-  void root.offsetHeight
-  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
 }
 
 // The choice belongs to this browser or desktop app, like the sidebar preference; "system" follows the device.

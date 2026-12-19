@@ -16,7 +16,7 @@ from urllib.request import ProxyHandler, build_opener
 
 from playwright.sync_api import expect
 
-from e2e_support import add_dream, isolated_browser, local_page
+from e2e_support import isolated_browser, local_page
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -285,7 +285,7 @@ class WindowsReleaseTest(unittest.TestCase):
             toggle = page.locator('button[aria-controls="main-navigation"]')
             nav = page.get_by_role("navigation", name="主导航")
             tabs = page.get_by_role("navigation", name="底部导航")
-            for width, sidebar_width in ((1280, 240), (768, 56)):
+            for width, sidebar_width in ((1280, 216), (768, 64)):
                 with self.subTest(width=width):
                     page.set_viewport_size({"width": width, "height": 844})
                     expect(nav).to_be_visible()
@@ -295,11 +295,10 @@ class WindowsReleaseTest(unittest.TestCase):
                         nav.get_by_role("link", name=label, exact=True).click()
                         expect(page).to_have_url(f"{origin}/#{path}")
 
-            page.set_viewport_size({"width": 1280, "height": 844})
             toggle.click()
             page.reload()
-            expect(toggle).to_have_attribute("aria-expanded", "false")
-            expect(page.locator(".sidebar")).to_have_css("width", "56px")
+            expect(toggle).to_have_attribute("aria-expanded", "true")
+            expect(page.locator(".sidebar")).to_have_css("width", "216px")
             primary_labels = {"首页总览": "首页", "年度计划": "计划", "健康管理": "健康"}
             for width in (767, 390):
                 with self.subTest(width=width):
@@ -337,13 +336,14 @@ class WindowsReleaseTest(unittest.TestCase):
                 save_api(page, f"annual-goals/{sample['annualId']}", {"priority": "本月优先"}, "PATCH")
                 save_api(page, "annual-goals", {"title": "完成封面设计", "year": sample["year"]})
                 navigate(page, "人生理想")
-                peek = add_dream(page, "出版画册")
-                peek.get_by_role("combobox", name="已有年度目标").select_option(
+                page.get_by_role("button", name="新建理想").click()
+                page.get_by_label("理想名称").fill("出版画册")
+                page.get_by_role("button", name="保存理想").click()
+                page.get_by_role("combobox", name="已有年度目标").select_option(
                     label=f"{sample['year']} 年 · 完成封面设计",
                 )
-                peek.get_by_role("button", name="关联已有年度目标").click()
-                expect(peek.get_by_role("link", name=re.compile("^完成封面设计"))).to_be_visible()
-                peek.get_by_role("button", name="关闭预览").click()
+                page.get_by_role("button", name="关联已有目标").click()
+                expect(page.get_by_role("region", name="理想详情").get_by_role("link", name="完成封面设计")).to_be_visible()
                 navigate(page, "首页总览")
                 page.get_by_role("heading", name="今日计划").screenshot(path=image)
                 hobby = save_api(page, "hobbies", {"name": "水彩"})
@@ -356,12 +356,10 @@ class WindowsReleaseTest(unittest.TestCase):
                 save_api(page, "career-projects", {"name": "整理画册", "status": "active", "delivery": "初稿"})
                 navigate(page, "事业发展")
                 page.get_by_role("link", name="整理画册").click()
-                project = page.get_by_role("dialog", name="整理画册")
-                project.get_by_role("textbox", name="To Do 名称", exact=True).fill("选择封面")
-                project.get_by_role("button", name="添加 To Do").click()
-                project.get_by_role("checkbox", name="选择封面").click()
-                expect(project.get_by_role("progressbar", name="整理画册的任务进度")).to_have_attribute("value", "1")
-                project.get_by_role("button", name="关闭预览").click()
+                page.get_by_role("textbox", name="To Do 名称").fill("选择封面")
+                page.get_by_role("button", name="添加 To Do").click()
+                page.get_by_role("checkbox", name="选择封面").click()
+                expect(page.get_by_role("progressbar", name="整理画册的任务进度")).to_have_attribute("value", "1")
                 save_api(page, "career-contacts", {"name": "同学", "background": "美术课认识"})
                 navigate(page, "兴趣爱好")
                 page.get_by_role("link", name="水彩", exact=True).click()
@@ -408,24 +406,22 @@ class WindowsReleaseTest(unittest.TestCase):
                 navigate(page, "财富管理")
                 expect(page.get_by_role("region", name="月度盘点看板")).to_be_visible()
                 navigate(page, "人生理想")
-                expect(page.get_by_role("link", name="弹奏音乐", exact=True)).to_be_visible()
-                page.get_by_role("link", name="出版画册", exact=True).click()
-                peek = page.get_by_role("dialog", name="出版画册")
-                expect(peek.get_by_role("link", name=re.compile("^完成封面设计"))).to_be_visible()
-                peek.get_by_role("button", name="关闭预览").click()
+                linked_dreams = page.get_by_role("group", name="理想看板").get_by_role("region", name="已有年度目标")
+                expect(linked_dreams).to_contain_text("弹奏音乐")
+                linked_dreams.get_by_role("link", name="出版画册").click()
+                expect(page.get_by_role("region", name="理想详情").get_by_role("link", name="完成封面设计")).to_be_visible()
                 navigate(page, "年度计划")
-                page.get_by_role("region", name="年度目标").get_by_role("link", name="弹熟三首乐曲").click()
-                plan = page.get_by_role("dialog", name="弹熟三首乐曲")
-                expect(plan.get_by_label("优先级")).to_have_value("本月优先")
-                plan.get_by_role("link", name="练习第一首").click()
-                expect(page.get_by_role("heading", name="练习第一首", level=1)).to_be_visible()
-                expect(page.get_by_text("慢练指法", exact=True)).to_be_visible()
+                plan = page.get_by_role("region", name="年度目标详情")
+                expect(page.get_by_role("region", name="年度目标列表").get_by_role("link", name=re.compile("^弹熟三首乐曲"))).to_contain_text("本月优先")
+                expect(plan.get_by_text("本月优先", exact=True)).to_be_visible()
+                expect(plan.get_by_role("article", name="月计划详情").get_by_text("慢练指法", exact=True)).to_be_visible()
                 navigate(page, "事业发展")
                 expect(page.get_by_role("progressbar", name="整理画册的任务进度")).to_have_attribute("value", "1")
                 navigate(page, "刻意练习")
-                expect(page.get_by_role("region", name="技能")).to_contain_text("小节之间放松手腕")
+                expect(page.get_by_role("group", name="练习看板").get_by_role("region", name="练习记录")).to_contain_text("慢练指法")
                 navigate(page, "终身学习")
-                expect(page.get_by_role("region", name="学习资料").get_by_role("listitem").filter(has_text="色彩基础")).to_be_visible()
+                page.get_by_role("link", name="配色", exact=True).click()
+                expect(page.get_by_role("group", name="学习资料看板").get_by_role("region", name="在学")).to_contain_text("色彩基础")
                 navigate(page, "重要时刻")
                 expect(page.get_by_role("group", name="重要时刻看板")).to_contain_text("第一次写生")
                 navigate(page, "兴趣爱好")
@@ -458,9 +454,7 @@ class WindowsReleaseTest(unittest.TestCase):
                     page, external_requests = local_page(browser, origin)
                     self.assertEqual(page.goto(origin).status, 200)
                     expect(page.locator("body")).to_have_css(
-                        "font-family",
-                        'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", '
-                        '"Microsoft YaHei", "Noto Sans CJK SC", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji"',
+                        "font-family", 'Geist, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif',
                     )
                     expect(page.locator(".brand-mark")).to_be_visible()
                     for label, control in (
@@ -469,14 +463,14 @@ class WindowsReleaseTest(unittest.TestCase):
                         ("事业发展", "新建项目"),
                         ("健康管理", "安排运动"),
                         ("财富管理", "保存收支"),
-                        ("刻意练习", "新建技能"),
+                        ("刻意练习", "新增技能"),
                         ("终身学习", "新建学习方向"),
                         ("兴趣爱好", "新建爱好"),
                         ("重要时刻", "记录重要时刻"),
                         ("数据与设置", "导出完整备份"),
                     ):
                         navigate(page, label)
-                        expect(page.get_by_role("button", name=control, exact=True).first).to_be_visible()
+                        expect(page.get_by_role("button", name=control, exact=True)).to_be_visible()
                     navigate(page, "首页总览")
                     page.get_by_role("textbox", name="事项名称", exact=True).fill("取快递")
                     page.get_by_role("button", name="添加事项", exact=True).click()
@@ -485,10 +479,10 @@ class WindowsReleaseTest(unittest.TestCase):
                     expect(page.get_by_role("progressbar", name="今日事项完成进度")).to_have_attribute("value", "1")
                     row = page.get_by_role("listitem").filter(has_text="取快递")
                     row.get_by_role("button", name="删除事项").click()
-                    confirmation = page.get_by_role("alertdialog", name="删除「取快递」？")
-                    expect(confirmation).to_contain_text("删除后无法恢复。")
+                    confirmation = page.get_by_role("alertdialog", name="确认删除")
+                    expect(confirmation).to_contain_text("确定删除「取快递」")
                     self.assertTrue(confirmation.evaluate("element => element.matches(':modal')"))
-                    confirmation.get_by_role("button", name="取消", exact=True).click()
+                    confirmation.get_by_role("button", name="取消删除").click()
                     expect(row.get_by_role("checkbox")).to_be_checked()
                     page.reload()
                     expect(page.get_by_role("checkbox", name="将「取快递」恢复为待完成")).to_be_checked()

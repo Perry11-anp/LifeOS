@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { request } from '../api'
-import { focusNearbyWhenGone } from '../ui/focus'
 
 type CommonProps = { label: string; name?: string; details?: string; disabled?: boolean }
 const props = defineProps<CommonProps & { resource?: string; id?: number; remove?: () => Promise<unknown> }>()
@@ -11,7 +10,6 @@ const open = ref(false)
 const pending = ref(false)
 const error = ref('')
 const dialog = ref<HTMLDialogElement>()
-const trigger = ref<HTMLButtonElement>()
 const titleId = useId()
 const descriptionId = useId()
 const recordKey = computed(() => JSON.stringify([props.resource, props.id, props.name]))
@@ -47,7 +45,6 @@ async function submit() {
     }
     if (record === recordKey.value) {
       close()
-      if (trigger.value) focusNearbyWhenGone(trigger.value)
       emit('deleted')
     }
   } catch (cause) {
@@ -61,7 +58,6 @@ async function submit() {
 <template>
   <div class="record-delete">
     <button
-      ref="trigger"
       class="icon-button"
       type="button"
       :disabled="disabled || pending"
@@ -77,16 +73,16 @@ async function submit() {
         :aria-labelledby="titleId" :aria-describedby="descriptionId" @cancel.prevent="cancel"
       >
         <div class="record-delete-content">
-          <h2 :id="titleId">{{ name ? `删除「${name}」？` : `${label}？` }}</h2>
+          <h2 :id="titleId">确认删除</h2>
           <div :id="descriptionId" class="record-delete-description">
-            <p>删除后无法恢复。</p>
+            <p>{{ name ? '确定删除「' + name + '」？' : '确定' + label + '？' }}此操作无法撤销。</p>
             <p v-if="details">{{ details }}</p>
           </div>
           <p v-if="error" class="error-message" role="alert">{{ error }}</p>
           <div class="planning-actions">
-            <button class="secondary-button" type="button" autofocus :disabled="pending" @click="cancel">取消</button>
+            <button class="secondary-button" type="button" autofocus :disabled="pending" @click="cancel">取消删除</button>
             <button class="danger-button" type="button" :disabled="pending || disabled" @click="submit">
-              {{ pending ? '正在删除…' : label }}
+              {{ pending ? '正在删除…' : '确认删除' }}
             </button>
           </div>
         </div>
@@ -96,10 +92,8 @@ async function submit() {
 </template>
 
 <style scoped>
-@media (hover: hover) {
-  .record-delete > .icon-button:hover:enabled {
-    color: var(--error);
-  }
+.record-delete > .icon-button:hover:enabled {
+  color: var(--error);
 }
 
 .record-delete-dialog {
@@ -110,8 +104,8 @@ async function submit() {
   max-height: calc(100dvh - 32px);
   padding: var(--space-6);
   overflow: auto;
-  border: 1px solid transparent;
-  border-radius: var(--radius-dialog);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2xl);
   color: var(--ink);
   background-color: var(--surface);
   box-shadow: var(--shadow-float);
@@ -120,6 +114,14 @@ async function submit() {
 
 .record-delete-dialog::backdrop {
   background: var(--modal-backdrop);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .record-delete-dialog {
+    background-color: var(--dialog-glass);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
 }
 
 .record-delete-content,
@@ -131,13 +133,13 @@ async function submit() {
 .record-delete-content > h2 {
   font-size: var(--heading-size);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .record-delete-description {
   color: var(--muted);
   font-size: var(--text-small);
-  line-height: 1.5;
+  line-height: 1.65;
 }
 
 .record-delete-content .planning-actions {
@@ -148,13 +150,11 @@ async function submit() {
 .record-delete-dialog .danger-button:enabled {
   border-color: var(--error-fill);
   background: var(--error-fill);
-  color: var(--on-danger);
+  color: #fff;
 }
 
-@media (hover: hover) {
-  .record-delete-dialog .danger-button:hover:enabled {
-    border-color: var(--error-fill-hover);
-    background: var(--error-fill-hover);
-  }
+.record-delete-dialog .danger-button:hover:enabled {
+  border-color: var(--error-fill-hover);
+  background: var(--error-fill-hover);
 }
 </style>

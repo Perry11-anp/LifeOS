@@ -1,4 +1,3 @@
-import re
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -55,8 +54,6 @@ class WealthBrowserTest(unittest.TestCase):
             page.goto(f"{origin}/#/wealth")
             year = page.get_by_label("查看年份")
             expect(year).to_have_value("2026")
-            # Only the scrolling table is a named region, so landmark lists show it once.
-            expect(page.get_by_role("region", name="全年盘点表")).to_have_count(1)
             year.fill("2025")
             year.press("Enter")
             expect(page.get_by_role("heading", name="2025 年汇总")).to_be_visible()
@@ -67,8 +64,7 @@ class WealthBrowserTest(unittest.TestCase):
             page, external = local_page(browser, origin)
             page.goto(origin)
             navigate(page, "财富管理")
-            # The confirmation names what it deletes, so match any of them.
-            confirmation = page.get_by_role("alertdialog").get_by_role("button", name=re.compile("^删除"))
+            confirmation = page.get_by_role("alertdialog").get_by_role("button", name="确认删除", exact=True)
             month_progress = page.get_by_role("progressbar", name="本月财务事项进度")
             review_progress = page.get_by_role("progressbar", name="年度盘点确认进度")
             enter_cash_flow(page, "350", "120")

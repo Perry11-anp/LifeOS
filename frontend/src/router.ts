@@ -10,21 +10,16 @@ import SettingsView from './views/SettingsView.vue'
 
 const views: Record<string, RouteRecordRaw['component']> = {
   home: HomeView,
+  dreams: () => import('./views/DreamsView.vue'),
+  'annual-plan': () => import('./views/AnnualPlanView.vue'),
+  career: () => import('./views/CareerView.vue'),
   health: () => import('./views/HealthView.vue'),
   wealth: () => import('./views/WealthView.vue'),
+  practice: () => import('./views/PracticeView.vue'),
+  learning: () => import('./views/LearningView.vue'),
   hobbies: () => import('./views/HobbiesView.vue'),
   moments: () => import('./views/MomentsView.vue'),
   settings: SettingsView,
-}
-
-// Modules that are pages with databases. Each record has its own page under the module (`/dreams/12`); records of
-// a module's further databases are under their name (`/annual-plan/month-goals/5`).
-const pages: Record<string, [RouteRecordRaw['component'], string?]> = {
-  dreams: [() => import('./modules/dreams/DreamsPage.vue')],
-  'annual-plan': [() => import('./modules/annual-plan/AnnualPlanPage.vue'), 'month-goals'],
-  career: [() => import('./modules/career/CareerPage.vue'), 'career-contacts'],
-  practice: [() => import('./modules/practice/PracticePage.vue')],
-  learning: [() => import('./modules/learning/LearningPage.vue'), 'learning-resources'],
 }
 
 export const router = createRouter({
@@ -32,8 +27,8 @@ export const router = createRouter({
   routes: [
     ...navigation.map(({ name, path, label }) => ({
       name,
-      path: pages[name] ? `${path}${pages[name][1] ? `/:collection(${pages[name][1]})?` : ''}/:id(\\d+|new)?` : path,
-      component: pages[name]?.[0] ?? views[name] ?? ModuleView,
+      path,
+      component: views[name] ?? ModuleView,
       meta: { label },
     })),
     {
@@ -44,13 +39,7 @@ export const router = createRouter({
     },
     { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
   ],
-  // Opening or closing a record beside its database keeps the page where it is.
-  scrollBehavior: (to, from, saved) => {
-    if ((to.path === from.path && to.query.peek !== from.query.peek) || (to.name === 'home' && readDailyPlanOrigin())) {
-      return false
-    }
-    return saved ?? { top: 0 }
-  },
+  scrollBehavior: (to) => to.name === 'home' && readDailyPlanOrigin() ? false : { top: 0 },
 })
 
 router.beforeEach((to, from) => {
