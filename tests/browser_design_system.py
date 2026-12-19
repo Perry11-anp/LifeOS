@@ -110,7 +110,7 @@ class DesignSystemBrowserTest(unittest.TestCase):
         after = link.evaluate("element => getComputedStyle(element).backgroundColor")
         self.assertNotEqual(before, after)
 
-    def test_home_bento_uses_varied_spans_and_stays_within_viewport(self):
+    def test_home_board_grid_is_even_and_stays_within_viewport(self):
         page = self.page
         for resource, fields in (
             ("annual-goals", {"title": "摄影练习", "year": TODAY.year}),
@@ -137,7 +137,7 @@ class DesignSystemBrowserTest(unittest.TestCase):
             }
         }""")
         self.assertEqual(layout["annual"]["y"], layout["career"]["y"])
-        self.assertGreater(layout["annual"]["width"], layout["career"]["width"] * 1.5)
+        self.assertAlmostEqual(layout["annual"]["width"], layout["career"]["width"], delta=0.5)
         self.assertEqual(layout["day"], layout["summaries"])
         self.assertEqual(layout["scroll"], layout["viewport"])
 
