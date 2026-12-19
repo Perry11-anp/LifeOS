@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 from playwright.sync_api import expect
 
 from backend.server import create_server
-from e2e_support import isolated_browser, local_page, serving
+from e2e_support import add_record, isolated_browser, local_page, serving
 
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
@@ -79,13 +79,12 @@ class HomeBrowserTest(unittest.TestCase):
             expect(health_card).to_contain_text("71.25公斤")
 
             shortcuts.get_by_role("link", name="记一次练习").click()
-            page.get_by_label("技能名称").fill("钢琴")
-            page.get_by_role("button", name="保存技能").click()
-            editor = page.get_by_role("region", name="编辑练习")
-            editor.get_by_label("练习名称").fill("慢练指法")
-            editor.get_by_label("实际时长（分钟）").fill("10")
-            editor.get_by_role("button", name="保存练习").click()
-            expect(page.get_by_role("heading", name="慢练指法")).to_be_visible()
+            skill = add_record(page, "技能", "技能", "钢琴")
+            skill.get_by_label("练习名称").fill("慢练指法")
+            skill.get_by_label("实际时长（分钟）").fill("10")
+            skill.get_by_role("button", name="保存练习").click()
+            expect(skill.get_by_role("listitem").filter(has_text="慢练指法")).to_contain_text("10 分钟")
+            skill.get_by_role("button", name="关闭预览").click()
 
             nav.get_by_role("link", name="数据与设置").click()
             page.get_by_role("checkbox", name="健康管理", exact=True).uncheck()
