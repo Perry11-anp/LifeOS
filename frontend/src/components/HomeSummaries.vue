@@ -7,7 +7,6 @@ import { readCareer } from '../career'
 import type { Contact } from '../career'
 import { healthKinds, healthValue, readHealth } from '../health'
 import type { HealthRecord } from '../health'
-import { dashboardRecordKey } from '../home-source'
 import { readHobbies, readLearning, readMoments, resourceKinds } from '../library'
 import { monthGoalLink, readPlanning, readPractice } from '../planning'
 import type { PlanningData, PracticeData } from '../planning'
@@ -134,7 +133,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
       progress: resources.length ? { label: '学习资料完成进度', completed: learned, total: resources.length } : undefined,
       action: ongoingResource ? '继续学习' : '打开学习看板',
       to: ongoingResource ? {
-        name: 'learning', query: { resource: ongoingResource.id }, state: { [dashboardRecordKey]: true },
+        name: 'learning', params: { collection: 'learning-resources', id: ongoingResource.id },
       } : undefined,
     } : { description: '学习进度暂不可用' },
     hobbies: {

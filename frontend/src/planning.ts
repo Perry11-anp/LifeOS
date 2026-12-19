@@ -108,7 +108,7 @@ export function actionDetailLink(action: Action): RouteLocationRaw | undefined {
   if (action.kind === 'contact') {
     return { name: 'career', params: { collection: 'career-contacts', id: action.contactId }, query: { action: action.id } }
   }
-  if (action.kind === 'learning') return { name: 'learning', query: { resource: action.resourceId } }
+  if (action.kind === 'learning') return { name: 'learning', params: { collection: 'learning-resources', id: action.resourceId } }
   if (action.kind === 'hobby') return { name: 'hobbies', query: { hobby: action.hobbyId } }
   if (action.monthGoalId) return monthGoalLink(action.monthGoalId, action.annualYear)
 }

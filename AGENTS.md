@@ -22,7 +22,7 @@
 | 事业发展 | [modules/career](frontend/src/modules/career/collection.ts)、[career.ts](frontend/src/career.ts) | [career.py](backend/career.py) |
 | 健康管理 | [HealthView.vue](frontend/src/views/HealthView.vue)、[health.ts](frontend/src/health.ts) | [health.py](backend/health.py) |
 | 财富管理 | [WealthView.vue](frontend/src/views/WealthView.vue)、[wealth.ts](frontend/src/wealth.ts) | [wealth.py](backend/wealth.py) |
-| 终身学习、兴趣爱好、重要时刻 | [LearningView.vue](frontend/src/views/LearningView.vue)、[HobbiesView.vue](frontend/src/views/HobbiesView.vue)、[MomentsView.vue](frontend/src/views/MomentsView.vue)、[library.ts](frontend/src/library.ts) | [library.py](backend/library.py) |
+| 终身学习、兴趣爱好、重要时刻 | [modules/learning](frontend/src/modules/learning/collection.ts)、[HobbiesView.vue](frontend/src/views/HobbiesView.vue)、[MomentsView.vue](frontend/src/views/MomentsView.vue)、[library.ts](frontend/src/library.ts) | [library.py](backend/library.py) |
 | 数据迁移、备份、重置和偏好设置 | [SettingsView.vue](frontend/src/views/SettingsView.vue)、[settings.ts](frontend/src/settings.ts) | [database.py](backend/database.py)、[backup.py](backend/backup.py)、[settings.py](backend/settings.py) |
 
 Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `tests/browser_*.py`。浏览器隔离与本地服务辅助代码在 [e2e_support.py](tests/e2e_support.py)，成品验收在 [windows_release.py](tests/windows_release.py)。项目动效技能入口见 [Motion Prompt](.agents/skills/motion-prompt/SKILL.md)。

@@ -92,7 +92,7 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(learning_progress).to_have_attribute("value", "1")
         expect(learning_progress).to_have_attribute("max", "2")
         learning_card.click()
-        expect(page).to_have_url(f"{self.origin}/#/learning?resource={resource['id']}")
+        expect(page).to_have_url(f"{self.origin}/#/learning/learning-resources/{resource['id']}")
         expect(page.get_by_role("heading", name="摄影基础", exact=True)).to_be_in_viewport()
 
     def test_board_entries_with_data_lead_and_empty_ones_shrink_to_compact_rows(self):

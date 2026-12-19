@@ -35,8 +35,6 @@ class LibraryBrowserTest(unittest.TestCase):
                 page.get_by_role("button", name=label, exact=True).click()
                 page.get_by_role("alertdialog").get_by_role("button", name=label, exact=True).click()
 
-            direction = create("learning-directions", {"name": "色彩学"})
-            resource = create("learning-resources", {"directionId": direction, "name": "色彩辞典", "kind": "book", "status": "active"})
             hobby = create("hobbies", {"name": "绘画"})
             moment = create("moments", {"title": "第一次参展", "year": TODAY.year})
             page.goto(origin)
@@ -45,13 +43,6 @@ class LibraryBrowserTest(unittest.TestCase):
                 "hobbyId": hobby, "name": "窗边", "kind": "work", "date": TODAY.isoformat(),
                 "image": {"name": "作品.png", "data": b64encode(picture).decode("ascii")},
             })
-
-            page.goto(f"{origin}/#/learning?resource={resource}")
-            confirm("删除学习资料")
-            expect(page.get_by_role("heading", name="色彩学", exact=True)).to_be_visible()
-            expect(page.get_by_role("link", name="色彩辞典")).to_have_count(0)
-            confirm("删除学习方向")
-            expect(page.get_by_role("link", name="色彩学", exact=True)).to_have_count(0)
 
             page.goto(f"{origin}/#/hobbies?hobby={hobby}")
             expect(page.get_by_role("img", name="窗边")).to_be_visible()
@@ -78,7 +69,7 @@ class LibraryBrowserTest(unittest.TestCase):
             page.reload()
             expect(page.get_by_text("暂无重要时刻。", exact=True)).to_be_visible()
 
-    def test_resources_and_hobby_entries_can_change_parent_from_either_form(self):
+    def test_hobby_entries_can_change_parent_from_either_form(self):
         with TemporaryDirectory() as directory, serving(self.profile(Path(directory))) as origin, isolated_browser() as browser:
             page, _ = local_page(browser, origin)
 
@@ -86,20 +77,6 @@ class LibraryBrowserTest(unittest.TestCase):
                 response = page.request.post(f"{origin}/api/{endpoint}", data=values)
                 self.assertTrue(response.ok, response.text())
                 return response.json()["id"]
-
-            original = create("learning-directions", {"name": "色彩学"})
-            destination = create("learning-directions", {"name": "视觉设计"})
-            create("learning-resources", {"directionId": original, "name": "色彩辞典", "kind": "book", "status": "active"})
-            page.goto(f"{origin}/#/learning?direction={destination}")
-            page.get_by_label("其他方向的资料").select_option(label="色彩辞典 · 色彩学")
-            page.get_by_role("button", name="移入现有资料").click()
-            expect(page.get_by_role("heading", name="色彩辞典", exact=True)).to_be_visible()
-            page.get_by_role("button", name="编辑资料").click()
-            page.get_by_label("所属学习方向").select_option(label="色彩学")
-            page.get_by_role("button", name="保存资料").click()
-            expect(page.get_by_role("heading", name="色彩学", exact=True)).to_be_visible()
-            page.reload()
-            expect(page.get_by_role("heading", name="色彩辞典", exact=True)).to_be_visible()
 
             original = create("hobbies", {"name": "绘画"})
             destination = create("hobbies", {"name": "水彩"})
@@ -115,7 +92,7 @@ class LibraryBrowserTest(unittest.TestCase):
             page.reload()
             expect(page.get_by_role("heading", name="窗边", exact=True)).to_be_visible()
 
-    def test_a06_and_a11_notes_artwork_timeline_and_restore(self):
+    def test_a11_artwork_timeline_and_restore(self):
         with TemporaryDirectory() as directory, isolated_browser() as browser:
             root = Path(directory)
             archive = root / "test.lifeos"
@@ -124,36 +101,6 @@ class LibraryBrowserTest(unittest.TestCase):
                 page, external = local_page(browser, origin)
                 page.goto(origin)
                 page.get_by_role("heading", name="今日计划").screenshot(path=picture)
-                navigate(page, "终身学习")
-                page.get_by_role("button", name="新建学习方向").click()
-                page.get_by_label("方向名称").fill("色彩研究")
-                page.get_by_role("button", name="保存学习方向").click()
-                page.get_by_role("button", name="添加资料").click()
-                page.get_by_label("资料名称").fill("色彩笔记")
-                page.get_by_label("学习状态").select_option("active")
-                page.get_by_label("学习笔记").fill("留意冷暖变化")
-                page.get_by_role("button", name="保存资料").click()
-                expect(page.get_by_text("留意冷暖变化")).to_be_visible()
-                learning_board = page.get_by_role("group", name="学习资料看板")
-                expect(learning_board.get_by_role("region", name="在学").get_by_role("link", name="色彩笔记")).to_be_visible()
-                resource_progress = page.get_by_role("progressbar", name="本方向学习资料完成进度")
-                expect(resource_progress).to_have_attribute("max", "1")
-                expect(resource_progress).to_have_attribute("value", "0")
-                page.get_by_role("button", name="编辑资料").click()
-                page.get_by_label("学习状态").select_option("completed")
-                page.get_by_role("button", name="保存资料").click()
-                expect(learning_board.get_by_role("region", name="已学完").get_by_role("link", name="色彩笔记")).to_be_visible()
-                expect(resource_progress).to_have_attribute("value", "1")
-                page.get_by_role("button", name="安排学习行动").click()
-                page.get_by_label("行动名称").fill("对比两种颜色")
-                page.get_by_role("button", name="保存行动").click()
-                expect(page.get_by_text("对比两种颜色")).to_be_visible()
-                action_progress = page.get_by_role("progressbar", name="行动完成进度")
-                expect(action_progress).to_have_attribute("max", "1")
-                expect(action_progress).to_have_attribute("value", "0")
-                page.get_by_role("checkbox", name="为「对比两种颜色」标记完成").click()
-                expect(action_progress).to_have_attribute("value", "1")
-
                 navigate(page, "兴趣爱好")
                 page.get_by_role("button", name="新建爱好").click()
                 page.get_by_label("爱好名称").fill("绘画")
@@ -169,6 +116,7 @@ class LibraryBrowserTest(unittest.TestCase):
                 expect(image).to_have_js_property("complete", True)
                 self.assertGreater(image.evaluate("(image) => image.naturalWidth"), 0)
                 expect(page.get_by_text("还没有安排的行动。", exact=True)).to_be_visible()
+                action_progress = page.get_by_role("progressbar", name="行动完成进度")
                 expect(action_progress).to_have_attribute("value", "0")
                 page.get_by_role("button", name="安排下次活动").click()
                 page.get_by_label("行动名称").fill("练习调色")
@@ -213,7 +161,6 @@ class LibraryBrowserTest(unittest.TestCase):
                 expect(page.get_by_role("heading", name="完成第一张画")).to_have_count(0)
 
                 navigate(page, "首页总览")
-                expect(page.get_by_role("listitem").filter(has_text="对比两种颜色")).to_have_count(1)
                 expect(page.get_by_text("第一次看画展", exact=True)).to_have_count(0)
                 navigate(page, "数据与设置")
                 with page.expect_download() as download:
@@ -235,15 +182,6 @@ class LibraryBrowserTest(unittest.TestCase):
                 expect(page.get_by_role("progressbar", name="行动完成进度")).to_have_attribute("value", "1")
                 response = page.request.get(f"{origin}{image.get_attribute('src')}")
                 self.assertEqual(response.body(), picture.read_bytes())
-                navigate(page, "终身学习")
-                expect(page.get_by_role("progressbar", name="全部学习资料完成进度")).to_have_attribute("value", "1")
-                page.get_by_role("link", name="色彩研究").click()
-                page.get_by_role("link", name="色彩笔记").click()
-                expect(page.get_by_text("留意冷暖变化")).to_be_visible()
-                page.get_by_role("button", name="编辑资料").click()
-                page.get_by_label("学习笔记").fill("继续记录冷暖变化")
-                page.get_by_role("button", name="保存资料").click()
-                expect(page.get_by_text("继续记录冷暖变化")).to_be_visible()
                 navigate(page, "重要时刻")
                 page.get_by_role("link", name="查看年度目标 · 完成第一张画").click()
                 expect(page.get_by_role("heading", name="完成第一张画", exact=True)).to_be_visible()

@@ -72,14 +72,14 @@ class ActionDeletionBrowserTest(unittest.TestCase):
         action = self.create("actions", {
             "kind": "learning", "date": str(TODAY), "resourceId": resource, "title": "复习笔记",
         })
-        self.page.goto(f"{self.origin}/#/learning?resource={resource}")
+        self.page.goto(f"{self.origin}/#/learning/learning-resources/{resource}")
         row = self.page.get_by_role("listitem").filter(has_text="复习笔记")
         row.get_by_role("button", name="删除事项").click()
         expect(dialog.get_by_text("该行动会同时从来源页和每日计划移除。")).to_be_visible()
         dialog.get_by_role("button", name="删除事项", exact=True).click()
         expect(row).to_have_count(0)
         self.page.reload()
-        expect(self.page.get_by_role("heading", name="色彩入门")).to_be_visible()
+        expect(self.page.get_by_role("heading", name="色彩入门", level=1)).to_be_visible()
         expect(row).to_have_count(0)
         self.page.get_by_role("navigation").get_by_role("link", name="首页总览").click()
         expect(self.page.get_by_text("今天还没有事项。")).to_be_visible()
