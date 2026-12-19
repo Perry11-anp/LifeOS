@@ -38,7 +38,7 @@ class ActionLinkBrowserTest(unittest.TestCase):
                 cases = (
                     ("项目甲", "项目甲", "事业发展 · 项目"),
                     ("同学甲", "同学甲", "事业发展 · 人脉"),
-                    ("终身学习", "色彩 · 配色笔记", "终身学习"),
+                    ("配色笔记", "色彩 · 配色笔记", "终身学习"),
                     ("兴趣爱好", "摄影", "兴趣爱好"),
                 )
                 for index, (heading, option, source) in enumerate(cases):
