@@ -213,8 +213,6 @@ class RowActionsBrowserTest(unittest.TestCase):
 
         cases = (
             ("moments", "第一次发表", "更正时刻", "更正时刻"),
-            (f"practice?skill={skill['id']}", "练习音阶", "更正练习信息", "更正练习信息"),
-            (f"practice?skill={skill['id']}", "练习琶音", "更正练习结果", "更正练习结果"),
             (f"hobbies?hobby={hobby['id']}", "窗边", "编辑记录", "编辑记录"),
         )
         for path, text, name, tooltip in cases:
@@ -232,11 +230,16 @@ class RowActionsBrowserTest(unittest.TestCase):
                 box = button.bounding_box()
                 self.assertEqual((box["width"], box["height"]), (32, 32))
 
-        # A practice keeps one main button until it is done; afterwards its result is corrected from the icons.
-        page.goto(f"{self.origin}/#/practice?skill={skill['id']}")
+        # Rows on a record page keep their menu out of sight until hovered; a planned practice keeps its main button.
+        page.goto(f"{self.origin}/#/practice/{skill['id']}")
+        planned = page.get_by_role("listitem").filter(has_text="练习音阶")
+        menu = planned.get_by_role("button", name="「练习音阶」的更多操作")
         page.mouse.move(0, 0)
-        self.expect_opacity(page.locator(".hover-row", has_text="练习音阶").get_by_role("button", name="完成练习"), 1)
-        expect(page.locator(".hover-row", has_text="练习琶音").get_by_role("button", name="完成练习")).to_have_count(0)
+        self.expect_opacity(menu, 0)
+        self.expect_opacity(planned.get_by_role("button", name="完成练习"), 1)
+        planned.hover()
+        self.expect_opacity(menu, 1)
+        expect(page.get_by_role("listitem").filter(has_text="练习琶音").get_by_role("button", name="完成练习")).to_have_count(0)
 
         # Rows that only link elsewhere keep their single unlink icon in view.
         page.goto(f"{self.origin}/#/dreams/{dream['id']}")
@@ -247,28 +250,18 @@ class RowActionsBrowserTest(unittest.TestCase):
         box = unlink.bounding_box()
         self.assertEqual((box["width"], box["height"]), (32, 32))
 
-    def test_touch_list_rows_on_other_pages_open_icons_under_the_more_button(self):
+    def test_touch_record_page_rows_keep_their_menu_in_view(self):
         page = self.open_page(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         skill = self.post(page, "skills", name="指弹")
         self.post(page, "actions", kind="practice", title="练习音阶", date=str(TODAY), skillId=skill["id"])
-        page.goto(f"{self.origin}/#/practice?skill={skill['id']}")
-        row = page.locator(".hover-row", has_text="练习音阶")
-        finish = row.get_by_role("button", name="完成练习")
-        edit = row.get_by_role("button", name="更正练习信息")
-        expect(finish).to_be_visible()
-        expect(edit).to_be_hidden()
-
-        row.get_by_role("button", name="更多练习操作").tap()
-        collapse = row.get_by_role("button", name="收起练习操作")
-        expect(collapse).to_have_attribute("aria-expanded", "true")
-        expect(edit).to_be_visible()
-        more_box, finish_box = collapse.bounding_box(), finish.bounding_box()
-        self.assertAlmostEqual(finish_box["y"] + finish_box["height"] / 2, more_box["y"] + more_box["height"] / 2, delta=1)
-        boxes = [edit.bounding_box(), row.get_by_role("button", name="删除练习").bounding_box()]
-        self.assertEqual({box["y"] for box in boxes}, {boxes[0]["y"]})
-        self.assertGreaterEqual(boxes[0]["y"], more_box["y"] + more_box["height"])
-        self.assertTrue(all(min(box["width"], box["height"]) >= 44 for box in boxes))
-        self.assertAlmostEqual(boxes[-1]["x"] + boxes[-1]["width"], more_box["x"] + more_box["width"], delta=0.5)
+        page.goto(f"{self.origin}/#/practice/{skill['id']}")
+        row = page.get_by_role("listitem").filter(has_text="练习音阶")
+        expect(row.get_by_role("button", name="完成练习")).to_be_visible()
+        menu = row.get_by_role("button", name="「练习音阶」的更多操作")
+        self.expect_opacity(menu, 1)
+        menu.tap()
+        expect(page.get_by_role("menuitem", name="更正练习信息")).to_be_visible()
+        expect(page.get_by_role("menuitem", name="删除练习")).to_be_visible()
 
     def seed_records(self, page):
         for day, value in (("2026-11-21", 7100), ("2026-11-22", 7030)):

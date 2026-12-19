@@ -95,6 +95,6 @@ class ActionLinkBrowserTest(unittest.TestCase):
                 expect(row.get_by_text("15 分钟", exact=False)).to_be_visible()
                 row.get_by_role("link", name="查看来源").click()
                 expect(page.get_by_text("音准更稳定", exact=True).first).to_be_visible()
-                expect(page.get_by_role("heading", name="小提琴 · 练习概况")).to_be_visible()
+                expect(page.get_by_role("heading", name="小提琴", level=1)).to_be_visible()
                 page.get_by_role("link", name="查看月目标").click()
                 expect(page.get_by_role("heading", name="练第一段", exact=True)).to_be_visible()

@@ -423,7 +423,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 navigate(page, "事业发展")
                 expect(page.get_by_role("progressbar", name="整理画册的任务进度")).to_have_attribute("value", "1")
                 navigate(page, "刻意练习")
-                expect(page.get_by_role("group", name="练习看板").get_by_role("region", name="练习记录")).to_contain_text("慢练指法")
+                expect(page.get_by_role("region", name="技能")).to_contain_text("小节之间放松手腕")
                 navigate(page, "终身学习")
                 page.get_by_role("link", name="配色", exact=True).click()
                 expect(page.get_by_role("group", name="学习资料看板").get_by_role("region", name="在学")).to_contain_text("色彩基础")
@@ -470,7 +470,7 @@ class WindowsReleaseTest(unittest.TestCase):
                         ("事业发展", "新建项目"),
                         ("健康管理", "安排运动"),
                         ("财富管理", "保存收支"),
-                        ("刻意练习", "新增技能"),
+                        ("刻意练习", "新建技能"),
                         ("终身学习", "新建学习方向"),
                         ("兴趣爱好", "新建爱好"),
                         ("重要时刻", "记录重要时刻"),

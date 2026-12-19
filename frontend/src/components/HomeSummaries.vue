@@ -122,7 +122,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
     },
     practice: {
       description: mostRecent?.result ? mostRecent.result.feedback || `${mostRecent.title} · ${mostRecent.result.minutes} 分钟` : '记录第一次练习',
-      to: mostRecent ? { name: 'practice', query: { action: mostRecent.id } } : { name: 'practice', query: { record: 'new' } },
+      to: mostRecent ? { name: 'practice', params: { id: mostRecent.skillId } } : { name: 'practice', query: { record: 'new' } },
       empty: !mostRecent,
     },
     learning: learning.value ? {

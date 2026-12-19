@@ -188,7 +188,8 @@ class AnnualPlanBrowserTest(unittest.TestCase):
         expect(page.get_by_label("月份", exact=True).locator("option:checked")).to_have_text("12 月")
 
         page.get_by_role("link", name="查看练习", exact=True).click()
-        page.get_by_role("button", name="更正练习信息").click()
+        page.get_by_role("button", name="「节拍器慢练」的更多操作").click()
+        page.get_by_role("menuitem", name="更正练习信息").click()
         page.get_by_role("combobox", name="关联月目标（可选）").select_option(label="无关联")
         page.get_by_role("button", name="保存练习").click()
         expect(page.get_by_role("link", name="查看月目标", exact=True)).to_have_count(0)
