@@ -44,9 +44,9 @@ watchEffect((onCleanup) => {
       y: low === high ? (top + bottom) / 2 : bottom - (value - low) * (bottom - top) / (high - low),
     }))
     const theme = getComputedStyle(canvas)
-    const line = theme.getPropertyValue('--accent-ink').trim()
+    const green = theme.getPropertyValue('--green').trim()
     context.fillStyle = theme.getPropertyValue('--muted').trim()
-    context.font = `${theme.fontSize} ${theme.fontFamily}`
+    context.font = `${theme.getPropertyValue('--text-caption').trim()} ${theme.fontFamily}`
     context.fillText(String(high), 3, top + 4)
     if (high !== low) context.fillText(String(low), 3, bottom + 4)
     context.strokeStyle = theme.getPropertyValue('--line-strong').trim()
@@ -61,9 +61,9 @@ watchEffect((onCleanup) => {
       else context.moveTo(x, y)
     })
     context.lineWidth = 2
-    context.strokeStyle = line
+    context.strokeStyle = green
     context.stroke()
-    context.fillStyle = line
+    context.fillStyle = green
     for (const { x, y } of coordinates) {
       context.beginPath()
       context.arc(x, y, 3, 0, 2 * Math.PI)
@@ -100,8 +100,6 @@ watchEffect((onCleanup) => {
   height: auto;
   min-height: 100px;
   aspect-ratio: 31 / 7;
-  /* The axis labels are drawn at the caption size, read back in pixels. */
-  font-size: var(--text-caption);
 }
 .chart-dates {
   display: flex;

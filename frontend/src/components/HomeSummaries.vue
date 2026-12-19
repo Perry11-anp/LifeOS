@@ -7,6 +7,7 @@ import { readCareer } from '../career'
 import type { Contact } from '../career'
 import { healthKinds, healthValue, readHealth } from '../health'
 import type { HealthRecord } from '../health'
+import { dashboardRecordKey } from '../home-source'
 import { readHobbies, readLearning, readMoments, resourceKinds } from '../library'
 import { monthGoalLink, readPlanning, readPractice } from '../planning'
 import type { PlanningData, PracticeData } from '../planning'
@@ -88,8 +89,10 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
         : totalGoals ? '本月还没有月目标' : '从今年想完成的事开始',
       progress: totalGoals ? { label: '年度目标完成进度', completed: completedGoals, total: totalGoals } : undefined,
       action: firstMonthGoal ? '查看本月目标' : totalGoals ? '查看本年目标' : '新建年度目标',
-      to: firstMonthGoal ? monthGoalLink(firstMonthGoal.id, goals.year)
-        : { name: 'annual-plan', params: { id: totalGoals ? undefined : 'new' }, query: { year: goals.year } },
+      to: firstMonthGoal ? {
+        ...monthGoalLink(firstMonthGoal.id, goals.year), state: { [dashboardRecordKey]: true },
+      }
+        : { name: 'annual-plan', query: { year: goals.year, new: totalGoals ? undefined : 'goal' } },
     } : { description: '目标进度暂不可用' },
     career: careerData ? {
       caption: overdue ? '跟进已逾期' : '待跟进',
@@ -100,7 +103,10 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
       followUp: nextContact ? { date: nextContact.nextDate, overdue } : undefined,
       action: nextContact ? '查看跟进' : '打开事业看板',
       to: nextContact
-        ? { name: 'career', params: { collection: 'career-contacts', id: nextContact.id }, query: { action: nextContact.actionId ?? undefined } }
+        ? {
+          name: 'career', query: { contact: nextContact.id, action: nextContact.actionId ?? undefined },
+          state: { [dashboardRecordKey]: true },
+        }
         : undefined,
     } : { description: '跟进安排暂不可用' },
     health: {
@@ -121,7 +127,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
     },
     practice: {
       description: mostRecent?.result ? mostRecent.result.feedback || `${mostRecent.title} · ${mostRecent.result.minutes} 分钟` : '记录第一次练习',
-      to: mostRecent ? { name: 'practice', params: { id: mostRecent.skillId } } : { name: 'practice', query: { record: 'new' } },
+      to: mostRecent ? { name: 'practice', query: { action: mostRecent.id } } : { name: 'practice', query: { record: 'new' } },
       empty: !mostRecent,
     },
     learning: learning.value ? {
@@ -133,7 +139,7 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
       progress: resources.length ? { label: '学习资料完成进度', completed: learned, total: resources.length } : undefined,
       action: ongoingResource ? '继续学习' : '打开学习看板',
       to: ongoingResource ? {
-        name: 'learning', params: { collection: 'learning-resources', id: ongoingResource.id },
+        name: 'learning', query: { resource: ongoingResource.id }, state: { [dashboardRecordKey]: true },
       } : undefined,
     } : { description: '学习进度暂不可用' },
     hobbies: {
@@ -298,7 +304,8 @@ onMounted(loadSummaries)
 .home-summaries h2 {
   margin-bottom: var(--space-4);
   font-size: var(--heading-size);
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -0.02em;
   line-height: 1.3;
 }
 
@@ -321,13 +328,16 @@ onMounted(loadSummaries)
   min-width: 0;
   min-height: 176px;
   padding: var(--space-5);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
+  border: 0;
+  border-radius: var(--radius-2xl);
   background-color: var(--surface);
+  box-shadow: var(--glass-rim), var(--shadow-glass);
   color: var(--ink);
   text-decoration: none;
   -webkit-tap-highlight-color: transparent;
-  transition: border-color var(--duration-fast) var(--ease);
+  transition:
+    box-shadow var(--duration) var(--ease),
+    transform var(--duration) var(--ease-spring);
 }
 
 .summary-card.span-annual-plan:not(.is-empty) {
@@ -341,6 +351,7 @@ onMounted(loadSummaries)
   gap: var(--space-3);
   min-height: 0;
   padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-xl);
 }
 
 .summary-compact-copy {
@@ -366,35 +377,24 @@ onMounted(loadSummaries)
   flex: none;
   width: 20px;
   height: 20px;
-  color: var(--muted);
-  transition: color var(--duration-fast) var(--ease);
+  color: var(--faint);
+  transition: transform var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
+.summary-card.is-empty:hover .summary-compact-arrow,
 .summary-card.is-empty:focus-visible .summary-compact-arrow {
   color: var(--ink);
+  transform: translateX(2px);
 }
 
+.summary-card:hover,
 .summary-card:focus-visible {
-  border-color: var(--line-strong);
+  box-shadow: var(--glass-rim), 0 2px 4px rgb(24 24 28 / 6%), 0 24px 48px -24px rgb(24 24 28 / 32%);
+  transform: translateY(-2px);
 }
 
-@media (hover: hover) {
-  .summary-card:hover {
-    border-color: var(--line-strong);
-  }
-
-  .summary-card.is-empty:hover .summary-compact-arrow {
-    color: var(--ink);
-  }
-
-  .summary-card:hover .summary-action {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
-  .summary-card:hover .summary-action .app-icon {
-    color: var(--on-accent);
-  }
+.summary-card:active {
+  transform: scale(0.985);
 }
 
 .summary-head {
@@ -405,7 +405,7 @@ onMounted(loadSummaries)
 }
 
 .summary-icon {
-  color: var(--muted);
+  color: var(--accent-ink);
 }
 
 .summary-head h3 {
@@ -438,7 +438,11 @@ onMounted(loadSummaries)
 .summary-description {
   color: var(--muted);
   font-size: var(--text-caption);
-  line-height: 1.4;
+  line-height: 1.45;
+}
+
+.summary-caption {
+  color: var(--faint);
 }
 
 .summary-headline {
@@ -446,9 +450,10 @@ onMounted(loadSummaries)
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  font-size: var(--subheading-size);
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
 
 .summary-metric {
@@ -462,23 +467,22 @@ onMounted(loadSummaries)
 
 .summary-metric strong {
   color: var(--ink);
-  font-size: var(--text-h1);
-  font-weight: 600;
+  font-size: 36px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
 }
 
 .summary-metric strong span {
   margin-left: var(--space-1);
-  color: var(--muted);
+  color: var(--faint);
   font-size: var(--subheading-size);
-  font-weight: 400;
-  letter-spacing: 0;
+  font-weight: 500;
 }
 
 .span-annual-plan .summary-metric strong {
-  font-size: var(--text-title);
+  font-size: 48px;
 }
 
 .summary-progress {
@@ -491,17 +495,18 @@ onMounted(loadSummaries)
   gap: 2px;
   min-width: 48px;
   padding: var(--space-2);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-md);
   color: var(--ink);
   background: var(--surface-selected);
-  font-size: var(--text-caption);
+  font-size: 12px;
   line-height: 1.2;
 }
 
 .follow-up-date strong {
-  font-size: var(--heading-size);
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
 }
 
 .follow-up-date.overdue {
@@ -516,9 +521,9 @@ onMounted(loadSummaries)
   gap: 2px;
   min-height: 32px;
   padding-inline: var(--space-3) var(--space-2);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-pill);
   background: var(--surface-selected);
-  color: var(--ink);
+  color: var(--ink-soft);
   font-size: var(--text-caption);
   font-weight: 500;
   transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
@@ -527,17 +532,32 @@ onMounted(loadSummaries)
 .summary-action .app-icon {
   width: 20px;
   height: 20px;
-  color: var(--muted);
-  transition: color var(--duration-fast) var(--ease);
+  color: var(--faint);
+  transition: transform var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
 }
 
+.summary-card:hover .summary-action,
 .summary-card:focus-visible .summary-action {
-  background: var(--accent);
-  color: var(--on-accent);
+  background: var(--tint-sheen), var(--accent);
+  color: #fff;
 }
 
+.summary-card:hover .summary-action .app-icon,
 .summary-card:focus-visible .summary-action .app-icon {
-  color: var(--on-accent);
+  color: #fff;
+  transform: translateX(2px);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .summary-card {
+    background-color: var(--card-glass);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
+
+  .summary-card:hover {
+    background-color: var(--card-glass-hover);
+  }
 }
 
 @container (max-width: 900px) {

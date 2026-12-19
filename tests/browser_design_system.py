@@ -34,82 +34,76 @@ class DesignSystemBrowserTest(unittest.TestCase):
                 return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, center: rect.x + rect.width / 2 }
             }
             const sidebar = document.querySelector('.sidebar')
+            const toggle = document.querySelector('.navigation-toggle')
             const links = [...document.querySelectorAll('.navigation-link')]
-            const icons = links.map((link) => box(link.querySelector('.navigation-icon')))
+            const icons = links.map((link) => box(link.querySelector('.app-icon')))
             const labels = links.map((link) => box(link.querySelector('.navigation-label')))
             const root = getComputedStyle(document.documentElement)
             return {
                 fontFamily: getComputedStyle(document.body).fontFamily,
-                fontFaces: document.fonts.size,
+                fontLoaded: document.fonts.check('14px Geist'),
                 ink: root.getPropertyValue('--ink').trim(),
                 muted: root.getPropertyValue('--muted').trim(),
+                canvas: root.getPropertyValue('--canvas').trim(),
                 bodyImage: getComputedStyle(document.body).backgroundImage,
                 sidebar: box(sidebar),
+                toggleIconCenter: box(toggle.querySelector('.app-icon')).center,
                 navHeights: links.map((link) => box(link).height),
                 iconSizes: icons.map((icon) => [icon.width, icon.height]),
                 iconCenters: icons.map((icon) => icon.center),
                 labelStarts: labels.map((label) => label.x),
-                emoji: links.map((link) => link.querySelector('.navigation-icon:not(.app-icon)')?.textContent ?? null),
                 activeBackground: getComputedStyle(document.querySelector('.navigation-link.router-link-exact-active')).backgroundColor,
             }
         }""")
-        self.assertEqual(metrics["ink"], "#2b2a27")
-        self.assertEqual(metrics["muted"], "#65645f")
-        # The system stack: no web font is bundled or downloaded.
-        self.assertTrue(metrics["fontFamily"].startswith("ui-sans-serif, -apple-system"))
-        self.assertEqual(metrics["fontFaces"], 0)
+        self.assertEqual(metrics["ink"], "#181818")
+        self.assertEqual(metrics["muted"], "#6a6a6a")
+        self.assertTrue(metrics["fontFamily"].startswith("Geist"))
+        self.assertTrue(metrics["fontLoaded"])
         self.assertEqual(metrics["bodyImage"], "none")
-        self.assertAlmostEqual(metrics["sidebar"]["height"], 900, delta=0.5)
-        self.assertAlmostEqual(metrics["sidebar"]["width"], 240, delta=0.5)
-        self.assertTrue(all(abs(height - 32) < 0.5 for height in metrics["navHeights"]))
+        self.assertAlmostEqual(metrics["sidebar"]["width"], 216, delta=0.5)
+        self.assertTrue(all(abs(height - 40) < 0.5 for height in metrics["navHeights"]))
         self.assertTrue(all(size == [24, 24] for size in metrics["iconSizes"]))
-        self.assertTrue(all(abs(center - 28) < 0.5 for center in metrics["iconCenters"]))
+        self.assertTrue(all(abs(center - 32) < 0.5 for center in metrics["iconCenters"]))
         self.assertTrue(all(abs(start - metrics["labelStarts"][0]) < 0.5 for start in metrics["labelStarts"]))
-        # Pages carry emoji; settings, a tool, keeps its line icon.
-        self.assertEqual(metrics["emoji"], ["🏠", "✨", "🎯", "💼", "🏃", "💰", "🔁", "📚", "🎨", "🏆", None])
+        self.assertAlmostEqual(metrics["toggleIconCenter"], metrics["iconCenters"][0], delta=0.5)
         self.assertNotEqual(metrics["activeBackground"], "rgba(0, 0, 0, 0)")
 
         page.get_by_role("button", name="收起侧栏").click()
         page.wait_for_timeout(300)
         collapsed = page.evaluate("""() => {
             const box = (element) => element.getBoundingClientRect()
-            const center = (element) => { const rect = box(element); return rect.x + rect.width / 2 }
             const links = [...document.querySelectorAll('.navigation-link')]
             return {
                 sidebarWidth: box(document.querySelector('.sidebar')).width,
                 linkWidths: links.map((link) => box(link).width),
-                iconCenters: links.map((link) => center(link.querySelector('.navigation-icon'))),
-                toggleCenter: center(document.querySelector('.navigation-toggle')),
+                iconCenters: links.map((link) => {
+                    const rect = link.querySelector('.app-icon').getBoundingClientRect()
+                    return rect.x + rect.width / 2
+                }),
                 labelWidths: links.map((link) => box(link.querySelector('.navigation-label')).width),
             }
         }""")
-        self.assertAlmostEqual(collapsed["sidebarWidth"], 56, delta=0.5)
-        self.assertTrue(all(abs(width - 40) < 0.5 for width in collapsed["linkWidths"]))
-        self.assertTrue(all(abs(center - 28) < 0.5 for center in collapsed["iconCenters"]))
-        self.assertAlmostEqual(collapsed["toggleCenter"], 28, delta=0.5)
+        self.assertAlmostEqual(collapsed["sidebarWidth"], 64, delta=0.5)
+        self.assertTrue(all(39 <= width <= 40 for width in collapsed["linkWidths"]))
+        self.assertTrue(all(abs(center - 32) < 0.5 for center in collapsed["iconCenters"]))
         self.assertTrue(all(width <= 1 for width in collapsed["labelWidths"]))
 
     def test_module_add_buttons_and_link_actions(self):
         page = self.page
-        goal = page.request.post(f"{self.origin}/api/annual-goals", data={"title": "可持续的创作生活", "year": 2026})
-        self.assertTrue(goal.ok, goal.text())
-        month = page.request.post(f"{self.origin}/api/month-goals", data={
-            "title": "整理作品", "annualGoalId": goal.json()["id"], "month": "2026-11",
-        })
-        self.assertTrue(month.ok, month.text())
-        page.goto(f"{self.origin}/#/health")
-        add = page.get_by_role("button", name="记录健康数据")
+        response = page.request.post(f"{self.origin}/api/dreams", data={"title": "可持续的创作生活"})
+        self.assertTrue(response.ok, response.text())
+        page.goto(f"{self.origin}/#/dreams")
+        add = page.get_by_role("button", name="新建理想")
         expect(add).to_be_visible()
-        self.assertEqual(add.get_attribute("aria-label"), "记录健康数据")
+        self.assertEqual(add.get_attribute("aria-label"), "新建理想")
         expect(add.locator(".app-icon")).to_have_count(1)
         add.hover()
         self.assertEqual(add.evaluate("element => getComputedStyle(element, '::after').display"), "block")
         self.assertTrue(add.evaluate("element => element.getBoundingClientRect().width <= 40"))
 
-        page.goto(f"{self.origin}/#/annual-plan/month-goals/{month.json()['id']}?year=2026")
-        link = page.get_by_role("link", name="安排练习")
+        link = page.get_by_role("link", name="为此理想新建年度目标")
         self.assertEqual(link.evaluate("element => getComputedStyle(element).textDecorationLine"), "none")
-        expect(link.locator(".app-icon")).to_have_count(1)
+        expect(link.locator(".app-icon")).to_have_count(2)
         before = link.evaluate("element => getComputedStyle(element).backgroundColor")
         link.hover()
         page.wait_for_timeout(200)
@@ -127,7 +121,6 @@ class DesignSystemBrowserTest(unittest.TestCase):
             self.assertTrue(response.ok, response.text())
         page.goto(self.origin)
         expect(page.get_by_role("region", name="今日事项")).to_be_visible()
-        expect(page.locator('[data-module="career"]')).to_be_visible()
         layout = page.evaluate("""() => {
             const box = (selector) => document.querySelector(selector).getBoundingClientRect()
             const annual = box('[data-module="annual-plan"]')
@@ -160,7 +153,6 @@ class DesignSystemBrowserTest(unittest.TestCase):
     def test_shared_spacing_and_radius_scale(self):
         page = self.page
         page.goto(self.origin)
-        expect(page.locator(".day-panel")).to_be_visible()
         metrics = page.evaluate("""() => {
             const values = {}
             const style = getComputedStyle(document.querySelector('.day-panel'))

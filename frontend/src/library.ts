@@ -10,13 +10,14 @@ export interface Collection {
 }
 
 export const resourceKinds = { book: '书籍', course: '课程', other: '其他资料' }
+export const resourceStates = { planned: '想学', active: '在学', completed: '已学完' }
 
 export interface LearningResource {
   id: number
   name: string
   directionId: number
   kind: keyof typeof resourceKinds
-  status: 'planned' | 'active' | 'completed'
+  status: keyof typeof resourceStates
   notes: string
   application: string
 }
@@ -109,6 +110,14 @@ export function useLibraryRecords<T>(read: () => Promise<T>) {
 
 export function saveCollection(module: 'learning-directions' | 'hobbies', values: Omit<Collection, 'id'>, id?: number) {
   return saveRecord<Collection>(`/api/${module}`, values, id)
+}
+
+export function saveResource(values: Omit<LearningResource, 'id'>, id?: number) {
+  return saveRecord<LearningResource>('/api/learning-resources', values, id)
+}
+
+export function moveLearningResource(id: number, directionId: number) {
+  return saveRecord<LearningResource>('/api/learning-resources', { directionId }, id)
 }
 
 export function saveHobbyEntry(values: Omit<HobbyEntry, 'id' | 'attachmentId'> & { image?: { name: string; data: string } | null }, id?: number) {

@@ -95,6 +95,6 @@ class ResetBrowserTest(unittest.TestCase):
                 expect(practice).to_be_checked()
                 self.assertEqual(page.request.get(attachment).body(), image)
                 navigate(home, "人生理想")
-                home.get_by_role("link", name="音乐理想", exact=True).click()
-                expect(home.get_by_role("dialog", name="音乐理想").get_by_role("link", name="弹熟三首曲子")).to_be_visible()
+                expect(home.get_by_role("heading", name="音乐理想", exact=True)).to_be_visible()
+                expect(home.get_by_role("region", name="理想详情").get_by_role("link", name="弹熟三首曲子")).to_be_visible()
                 self.assertEqual(external, [])

@@ -104,7 +104,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: conic-gradient(var(--accent-ink) var(--task-fill), var(--track) 0);
+  background: conic-gradient(var(--green) var(--task-fill), var(--line) 0);
 }
 
 .task-progress-dial span {
@@ -114,7 +114,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
   height: 52px;
   border-radius: 50%;
   background: var(--surface-subtle);
-  color: var(--accent-ink);
+  color: var(--green);
   font-size: var(--text-caption);
   font-weight: 700;
 }
@@ -129,7 +129,7 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
   display: block;
   width: 100%;
   height: 6px;
-  accent-color: var(--accent-ink);
+  accent-color: var(--green);
 }
 
 @media (forced-colors: none) {
@@ -137,9 +137,9 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
     appearance: none;
     overflow: hidden;
     border: 0;
-    border-radius: var(--radius-pill);
-    background: var(--track);
-    color: var(--accent-ink);
+    border-radius: 999px;
+    background: var(--line);
+    color: var(--green);
   }
 
   progress::-webkit-progress-bar {
@@ -148,12 +148,12 @@ const percentage = computed(() => props.total ? Math.round(props.completed / pro
 
   progress::-webkit-progress-value {
     border-radius: 999px;
-    background: currentColor;
+    background: var(--tint-sheen), currentColor;
   }
 
   progress::-moz-progress-bar {
     border-radius: 999px;
-    background: currentColor;
+    background: var(--tint-sheen), currentColor;
   }
 }
 </style>

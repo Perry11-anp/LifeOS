@@ -1,7 +1,4 @@
-import { reactive } from 'vue'
 import { request } from './api'
-import type { ViewSettings } from './collection/collection'
-import { announce } from './ui/toast'
 
 export const summaryModules = [
   { name: 'dreams', label: '人生理想', icon: 'sparkles' },
@@ -19,7 +16,6 @@ export type SummaryModule = typeof summaryModules[number]['name']
 
 interface Settings {
   homeSummaries: SummaryModule[]
-  views: Record<string, ViewSettings>
 }
 
 interface BackupPreview {
@@ -31,28 +27,6 @@ interface BackupPreview {
 
 export function readSettings() {
   return request<Settings>('/api/settings', '无法读取首页摘要设置，请重试。')
-}
-
-// Each database's remembered view, read once and saved in order so the last change wins.
-export const viewSettings = reactive<Record<string, Partial<ViewSettings>>>({})
-let viewsRead: Promise<void> | undefined
-let viewSaves = Promise.resolve()
-
-export function readViewSettings() {
-  viewsRead ??= readSettings().then(({ views }) => { Object.assign(viewSettings, views) }, () => {
-    viewsRead = undefined
-  })
-  return viewsRead
-}
-
-export function saveView(name: string, view: ViewSettings) {
-  viewSettings[name] = view
-  viewSaves = viewSaves.then(() => request('/api/settings', '', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ views: { [name]: view } }),
-  })).then(() => undefined, () => { void announce('视图设置未能保存，刷新后会恢复原来的视图。') })
-  return viewSaves
 }
 
 export function saveSettings(homeSummaries: SummaryModule[]) {
@@ -94,8 +68,6 @@ export function restoreBackup(file: File, confirmation: string) {
 export const restoreEventKey = 'lifeos:last-restore'
 
 export function notifyDataReplaced() {
-  viewsRead = undefined
-  for (const name of Object.keys(viewSettings)) delete viewSettings[name]
   try {
     localStorage.setItem(restoreEventKey, String(Date.now()))
   } catch {

@@ -169,7 +169,7 @@ watch(year, () => {
       </p>
     </section>
 
-    <div class="planning-year">
+    <div class="planning-year month-control">
       <label for="wealth-month">录入月份</label>
       <select
         id="wealth-month" :value="selected.month"
@@ -200,7 +200,7 @@ watch(year, () => {
       </div>
     </section>
 
-    <section class="panel planning-panel">
+    <section class="panel planning-panel" aria-labelledby="wealth-year-table">
       <h2 id="wealth-year-table">全年盘点表</h2>
       <div class="wealth-table-scroll" role="region" aria-labelledby="wealth-year-table" tabindex="0">
         <table aria-label="全年收支与资产负债">
@@ -247,6 +247,16 @@ watch(year, () => {
 .wealth-figures { margin-top: var(--space-5); }
 .wealth-progress { margin-top: var(--space-6); }
 
+.month-control select {
+  min-height: 40px;
+  padding: 8px 36px 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background-color: var(--field-surface);
+  color: inherit;
+  font: inherit;
+}
+
 .wealth-table-scroll {
   margin-top: 16px;
   overflow-x: auto;
@@ -262,21 +272,29 @@ thead th, thead th:first-child, .wealth-group > *, .wealth-group > th:first-chil
 thead a {
   display: inline-block;
   padding: 4px 8px;
-  color: var(--accent-ink);
+  color: var(--green);
   text-underline-offset: 3px;
 }
 thead a[aria-current="true"] {
   border-radius: var(--radius-control);
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--active);
+  box-shadow: inset 0 0 0 1px var(--active-line);
   text-decoration-thickness: 2px;
 }
 tbody:last-child tr:last-child > * { border-bottom: 0; }
 
 @media (width < 768px) {
+  .month-control select,
+  thead a {
+    min-height: var(--touch-target);
+  }
+
+  .month-control select {
+    font-size: var(--subheading-size);
+  }
+
   thead a {
     min-width: var(--touch-target);
-    min-height: var(--touch-target);
     align-content: center;
     text-align: center;
   }

@@ -24,8 +24,6 @@ const backupError = ref('')
 const backupNotice = ref('')
 const exportTime = computed(() => preview.value && new Date(preview.value.exportedAt).toLocaleString('zh-CN'))
 const backupOperation = computed(() => operation.value === 'reset' ? undefined : operation.value)
-const backupVerbs = { restore: '恢复', preview: '验证', export: '导出' } as const
-const backupStatus = computed(() => backupOperation.value ? `正在${backupVerbs[backupOperation.value]}备份…` : backupNotice.value)
 const replacingData = computed(() => operation.value === 'restore' || operation.value === 'reset')
 
 const resetOpen = ref(false)
@@ -247,7 +245,7 @@ onMounted(loadWindowsVersion)
         </label>
         <div class="planning-actions planning-wide">
           <button class="primary-button" type="submit" :disabled="saving || replacingData">保存首页摘要设置</button>
-          <p class="planning-meta" role="status">{{ settingsNotice }}</p>
+          <p v-if="settingsNotice" class="planning-meta" role="status">{{ settingsNotice }}</p>
         </div>
       </form>
       <p v-if="settingsError" class="error-message" role="alert">{{ settingsError }}</p>
@@ -282,8 +280,11 @@ onMounted(loadWindowsVersion)
             <button type="button" class="secondary-button" :disabled="!!operation" @click="cancelRestore">取消恢复</button>
           </div>
         </div>
-        <p class="planning-meta backup-control" role="status">{{ backupStatus }}</p>
+        <p v-if="backupOperation" class="planning-meta backup-control" role="status">
+          正在{{ backupOperation === 'restore' ? '恢复' : backupOperation === 'preview' ? '验证' : '导出' }}备份…
+        </p>
         <p v-if="backupError" class="error-message backup-control" role="alert">{{ backupError }}</p>
+        <p v-if="backupNotice" class="planning-meta backup-control" role="status">{{ backupNotice }}</p>
       </div>
     </section>
 
@@ -311,11 +312,11 @@ onMounted(loadWindowsVersion)
         <div class="planning-actions planning-wide">
           <button type="button" class="secondary-button" :disabled="operation === 'reset'" @click="cancelReset">取消重置</button>
           <button type="submit" class="danger-button" :disabled="!canReset">确认重置</button>
-          <p class="planning-meta" role="status">{{ operation === 'reset' ? '正在重置所有信息…' : '' }}</p>
+          <p v-if="operation === 'reset'" class="planning-meta" role="status">正在重置所有信息…</p>
         </div>
         <p v-if="resetError" class="error-message planning-wide" role="alert">{{ resetError }}</p>
       </form>
-      <p class="planning-meta reset-control" role="status">{{ resetNotice }}</p>
+      <p v-if="resetNotice" class="planning-meta reset-control" role="status">{{ resetNotice }}</p>
     </section>
   </div>
 </template>
@@ -344,17 +345,15 @@ onMounted(loadWindowsVersion)
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface);
-  color: var(--accent-ink);
+  color: var(--green);
   font: inherit;
   font-size: var(--text-small);
   font-weight: 600;
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .backup-picker input:enabled::file-selector-button:hover {
-    background: var(--surface-hover);
-  }
+.backup-picker input:enabled::file-selector-button:hover {
+  background: var(--surface-hover);
 }
 
 .backup-picker input:disabled::file-selector-button {

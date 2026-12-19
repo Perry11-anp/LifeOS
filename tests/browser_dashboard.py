@@ -74,15 +74,15 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(annual_progress).to_have_attribute("value", "1")
         expect(annual_progress).to_have_attribute("max", "2")
         annual_card.click()
-        expect(page).to_have_url(f"{self.origin}/#/annual-plan/month-goals/{goal['id']}?year=2026")
-        expect(page.get_by_role("heading", name="熟悉自然光", level=1)).to_be_in_viewport()
+        expect(page).to_have_url(f"{self.origin}/#/annual-plan?year=2026&month={goal['id']}")
+        expect(page.get_by_role("heading", name="熟悉自然光", exact=True)).to_be_in_viewport()
         page.go_back()
 
         career_card = summaries.locator('[data-module="career"]')
         expect(career_card.get_by_text("跟进已逾期", exact=True)).to_be_visible()
         expect(career_card.locator("time")).to_have_attribute("datetime", "2026-11-21")
         career_card.click()
-        expect(page).to_have_url(f"{self.origin}/#/career/career-contacts/{contact['id']}?action={contact['actionId']}")
+        expect(page).to_have_url(f"{self.origin}/#/career?contact={contact['id']}&action={contact['actionId']}")
         expect(page.get_by_role("heading", name="田老师", exact=True)).to_be_in_viewport()
         page.go_back()
 
@@ -92,7 +92,7 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(learning_progress).to_have_attribute("value", "1")
         expect(learning_progress).to_have_attribute("max", "2")
         learning_card.click()
-        expect(page).to_have_url(f"{self.origin}/#/learning/learning-resources/{resource['id']}")
+        expect(page).to_have_url(f"{self.origin}/#/learning?resource={resource['id']}")
         expect(page.get_by_role("heading", name="摄影基础", exact=True)).to_be_in_viewport()
 
     def test_board_entries_with_data_lead_and_empty_ones_shrink_to_compact_rows(self):
@@ -183,7 +183,7 @@ class DashboardBrowserTest(unittest.TestCase):
         project = self.create(
             "career-projects", name="个人作品集", nextStep="确认作品集安排", actionDate=historical,
         )
-        project_url = f"{self.origin}/#/career/{project['id']}"
+        project_url = f"{self.origin}/#/career?project={project['id']}"
         return_button = page.get_by_role("button", name="返回计划", exact=True)
         project_heading = page.get_by_role("heading", name="个人作品集", exact=True)
         page.goto(project_url)
