@@ -186,14 +186,14 @@ onUnmounted(() => {
       </div>
       <div v-if="day" class="home-date-controls">
         <label>
-          查看日期
+          <span class="date-label">查看日期</span>
           <input type="date" :value="selectedDate ?? day.date" @change="changeDate" />
         </label>
         <button v-if="selectedDate" class="ghost-button" type="button" @click="returnToToday">
           返回今天
         </button>
         <button
-          v-else-if="hasSummaries" class="ghost-button" type="button"
+          v-else-if="hasSummaries" class="ghost-button home-jump" type="button"
           aria-controls="home-module-summary" @click="focusDashboardTarget('home-module-summary')"
         >
           板块入口 <AppIcon name="chevronDown" />
@@ -225,7 +225,7 @@ onUnmounted(() => {
         </div>
       </div>
       <progress
-        class="day-progress" :class="{ 'is-empty': !totalCount }" :aria-label="progressLabel"
+        class="day-progress" :class="{ 'sr-only': !totalCount }" :aria-label="progressLabel"
         :aria-valuetext="progressText" :value="completedCount" :max="Math.max(totalCount, 1)"
       ></progress>
 
@@ -325,9 +325,26 @@ onUnmounted(() => {
   width: auto;
 }
 
+/* On wider screens the board entries sit right below the day and in the sidebar, so the jump is only for phones. */
+@media (width >= 768px) {
+  .home-jump {
+    display: none;
+  }
+}
+
+/* Phones keep the date and the jump on one row; the label stays for assistive technology. */
 @media (width < 768px) {
   .home-date-controls :is(input, .ghost-button) {
     min-height: var(--touch-target);
+  }
+
+  .date-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -348,7 +365,8 @@ onUnmounted(() => {
   margin-inline-end: calc(var(--space-2) * -1);
 }
 
-.day-progress {
+/* An empty day has nothing to measure: the bar stays for assistive technology only. */
+.day-progress:not(.sr-only) {
   display: block;
   width: 100%;
 }

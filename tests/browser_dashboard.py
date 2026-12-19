@@ -95,7 +95,7 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(page).to_have_url(f"{self.origin}/#/learning?resource={resource['id']}")
         expect(page.get_by_role("heading", name="摄影基础", exact=True)).to_be_in_viewport()
 
-    def test_board_entries_with_data_lead_and_empty_ones_shrink_to_compact_rows(self):
+    def test_board_entries_keep_module_order_in_an_even_grid(self):
         page = self.page
         page.set_viewport_size({"width": 1440, "height": 900})
         self.create("annual-goals", year=2026, title="摄影练习")
@@ -106,22 +106,26 @@ class DashboardBrowserTest(unittest.TestCase):
         cards = summaries.locator(".summary-card")
         expect(cards).to_have_count(9)
         modules = cards.evaluate_all("cards => cards.map((card) => card.dataset.module)")
-        self.assertEqual(modules[:3], ["annual-plan", "career", "health"])
-        self.assertEqual(modules[3:], ["dreams", "wealth", "practice", "learning", "hobbies", "moments"])
+        self.assertEqual(modules, [
+            "dreams", "annual-plan", "career", "health", "wealth", "practice", "learning", "hobbies", "moments",
+        ])
 
-        boxes = {name: summaries.locator(f'[data-module="{name}"]').bounding_box() for name in modules}
-        grid = summaries.locator(".bento-grid").bounding_box()
-        self.assertEqual(boxes["annual-plan"]["y"], boxes["health"]["y"])
-        self.assertAlmostEqual(boxes["health"]["x"] + boxes["health"]["width"], grid["x"] + grid["width"], delta=1)
-        self.assertAlmostEqual(boxes["annual-plan"]["width"], grid["width"] / 2, delta=12)
-        for name in modules[3:]:
-            self.assertLess(boxes[name]["height"], boxes["career"]["height"] / 2, name)
-            self.assertGreater(boxes[name]["y"], boxes["career"]["y"], name)
-        self.assertEqual(boxes["dreams"]["y"], boxes["practice"]["y"])
-        self.assertAlmostEqual(
-            boxes["moments"]["x"] + boxes["moments"]["width"], grid["x"] + grid["width"], delta=1,
-        )
-        expect(summaries.locator('[data-module="wealth"]')).to_contain_text("填写第一次月度盘点")
+        boxes = [cards.nth(index).bounding_box() for index in range(9)]
+        grid = summaries.locator(".summary-grid").bounding_box()
+        self.assertEqual({round(box["width"]) for box in boxes}, {round(boxes[0]["width"])})
+        for row in range(3):
+            first, *rest = boxes[row * 3:row * 3 + 3]
+            for box in rest:
+                self.assertEqual(box["y"], first["y"])
+                self.assertEqual(box["height"], first["height"])
+        self.assertAlmostEqual(boxes[2]["x"] + boxes[2]["width"], grid["x"] + grid["width"], delta=1)
+
+        wealth = summaries.locator('[data-module="wealth"]')
+        expect(wealth.get_by_text("暂无月度盘点", exact=True)).to_be_visible()
+        expect(wealth).to_contain_text("填写第一次月度盘点")
+        # A tile names its destination only when it opens something deeper than the module page.
+        expect(summaries.locator('[data-module="career"]').get_by_text("查看跟进", exact=True)).to_be_visible()
+        expect(summaries.locator('[data-module="annual-plan"] .summary-go-label')).to_have_count(0)
         summaries.locator('[data-module="practice"]').click()
         expect(page).to_have_url(f"{self.origin}/#/practice?record=new")
 
@@ -229,21 +233,30 @@ class DashboardBrowserTest(unittest.TestCase):
         annual = summaries.locator('[data-module="annual-plan"]')
         career = summaries.locator('[data-module="career"]')
         self.assertEqual(annual.bounding_box()["y"], career.bounding_box()["y"])
-        self.assertGreater(annual.bounding_box()["width"], career.bounding_box()["width"] * 1.5)
+        self.assertAlmostEqual(annual.bounding_box()["width"], career.bounding_box()["width"], delta=0.5)
+        expect(page.get_by_role("button", name="板块入口")).to_be_hidden()
 
-        for width in (768, 390, 320):
+        for width in (768, 390, 360, 320):
             with self.subTest(width=width):
                 page.set_viewport_size({"width": width, "height": 790})
                 self.assertTrue(page.evaluate(
                     "() => document.documentElement.scrollWidth === document.documentElement.clientWidth"
                 ))
-                if width <= 390:
-                    self.assertGreater(cards.last.bounding_box()["y"], cards.first.bounding_box()["y"])
-                    self.assertAlmostEqual(cards.first.bounding_box()["width"], summaries.bounding_box()["width"])
+                first, second = cards.nth(0).bounding_box(), cards.nth(1).bounding_box()
+                if width in (390, 360):
+                    expect(page.get_by_role("button", name="板块入口")).to_be_visible()
+                    self.assertEqual(first["y"], second["y"])
+                    self.assertLess(first["width"], summaries.bounding_box()["width"] / 2)
+                if width == 320:
+                    self.assertGreater(second["y"], first["y"])
+                    self.assertAlmostEqual(first["width"], summaries.bounding_box()["width"])
 
         response = page.request.patch(f"{self.origin}/api/settings", data={"homeSummaries": []})
         self.assertTrue(response.ok, response.text())
         page.reload()
         expect(panel.get_by_text("今天还没有事项。")).to_be_visible()
+        empty_progress = panel.get_by_role("progressbar", name="今日事项完成进度")
+        expect(empty_progress).to_have_attribute("aria-valuetext", "今天还没有事项。")
+        self.assertLessEqual(empty_progress.bounding_box()["height"], 1)
         expect(summaries).to_have_count(0)
         expect(page.get_by_role("button", name="板块入口")).to_have_count(0)

@@ -95,7 +95,9 @@ class HomeBrowserTest(unittest.TestCase):
             page.reload()
             expect(summaries.get_by_role("heading", level=3)).to_have_count(8)
             expect(summaries.get_by_role("heading", name="健康管理")).to_have_count(0)
-            expect(summaries.get_by_text("慢练指法 · 10 分钟")).to_be_visible()
+            practice_card = summaries.locator('[data-module="practice"]')
+            expect(practice_card.get_by_text("慢练指法", exact=True)).to_be_visible()
+            expect(practice_card.get_by_text("10 分钟", exact=True)).to_be_visible()
             nav.get_by_role("link", name="健康管理").click()
             expect(page.get_by_text("71.25 公斤")).to_be_visible()
 
