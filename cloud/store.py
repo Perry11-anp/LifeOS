@@ -13,11 +13,12 @@ MAX_DATABASE_BYTES = 64 * 1024 * 1024
 
 SELECT_SNAPSHOT = "SELECT database_bytes FROM lifeos_private.sqlite_snapshots WHERE owner_id = %s"
 LOCK_SNAPSHOT = f"{SELECT_SNAPSHOT} FOR UPDATE"
+# Snapshots travel in PostgreSQL's binary format (%b and binary=True): text would send bytea as hex, twice the size.
 INSERT_SNAPSHOT = """
     INSERT INTO lifeos_private.sqlite_snapshots (owner_id, database_bytes)
-    VALUES (%s, %s) ON CONFLICT (owner_id) DO NOTHING
+    VALUES (%s, %b) ON CONFLICT (owner_id) DO NOTHING
 """
-UPDATE_SNAPSHOT = "UPDATE lifeos_private.sqlite_snapshots SET database_bytes = %s WHERE owner_id = %s"
+UPDATE_SNAPSHOT = "UPDATE lifeos_private.sqlite_snapshots SET database_bytes = %b WHERE owner_id = %s"
 
 
 class SnapshotTooLarge(ValueError):
@@ -60,13 +61,13 @@ class SnapshotStore:
         with TemporaryDirectory(prefix="lifeos-cloud-") as directory:
             data_dir = Path(directory)
             with closing(_connect_postgres(self._dsn)) as connection:
-                row = connection.execute(selection, (owner,)).fetchone()
+                row = connection.execute(selection, (owner,), binary=True).fetchone()
                 if row is None and write:
                     path = initialize_database(data_dir)
                     inserted = connection.execute(INSERT_SNAPSHOT, (owner, path.read_bytes()))
                     if inserted.rowcount == 0:
                         # The conflicting first writer committed before this statement.
-                        row = connection.execute(LOCK_SNAPSHOT, (owner,)).fetchone()
+                        row = connection.execute(LOCK_SNAPSHOT, (owner,), binary=True).fetchone()
                         if row is None:
                             raise RuntimeError("无法锁定云端资料。")
 

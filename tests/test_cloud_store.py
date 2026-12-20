@@ -52,7 +52,7 @@ class SnapshotStoreTests(unittest.TestCase):
                 workspace.save()
 
         self.assertFalse(first_path.exists())
-        self.connection.execute.assert_called_once_with(SELECT_SNAPSHOT, (self.owner,))
+        self.connection.execute.assert_called_once_with(SELECT_SNAPSHOT, (self.owner,), binary=True)
         self.connection.rollback.assert_called_once_with()
         self.connection.commit.assert_not_called()
 
@@ -64,7 +64,7 @@ class SnapshotStoreTests(unittest.TestCase):
             workspace.save()
             self.connection.commit.assert_not_called()
 
-        self.assertEqual(self.connection.execute.call_args_list[0], call(LOCK_SNAPSHOT, (self.owner,)))
+        self.assertEqual(self.connection.execute.call_args_list[0], call(LOCK_SNAPSHOT, (self.owner,), binary=True))
         statement, (snapshot, owner) = self.connection.execute.call_args.args
         self.assertEqual((statement, owner), (UPDATE_SNAPSHOT, self.owner))
         with TemporaryDirectory() as directory:
