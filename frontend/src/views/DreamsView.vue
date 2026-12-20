@@ -71,10 +71,14 @@ function attachGoal() {
 }
 
 async function loadDreams() {
-  loading.value = true
+  const reading = readPlanning()
+  // Reopening the page shows what it showed before at once; the latest replaces it when it arrives.
+  const showLast = !data.value && reading.last !== undefined
+  if (showLast) data.value = reading.last
+  loading.value = !showLast
   loadError.value = ''
   try {
-    data.value = await readPlanning()
+    data.value = await reading
   } catch (error) {
     loadError.value = (error as Error).message
   } finally {

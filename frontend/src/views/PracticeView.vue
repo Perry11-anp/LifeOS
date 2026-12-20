@@ -86,10 +86,14 @@ const includedPlanningYear = computed(() =>
 const linkedMonth = computed(() => planning.value?.monthGoals.find((month) => month.id === linkedMonthId.value))
 
 async function loadPractice() {
-  loading.value = true
+  const reading = readPractice()
+  // Reopening the page shows what it showed before at once; the latest replaces it when it arrives.
+  const showLast = !data.value && reading.last !== undefined
+  if (showLast) data.value = reading.last
+  loading.value = !showLast
   loadError.value = ''
   try {
-    data.value = await readPractice()
+    data.value = await reading
   } catch (cause) {
     loadError.value = (cause as Error).message
   } finally {
@@ -102,8 +106,10 @@ async function loadPlanning(year?: number) {
   const requestId = ++planningRequest
   planningLoading.value = true
   planningError.value = ''
+  const reading = readPlanning(year)
+  planning.value ??= reading.last
   try {
-    const result = await readPlanning(year)
+    const result = await reading
     if (requestId === planningRequest) planning.value = result
   } catch (cause) {
     if (requestId === planningRequest) planningError.value = (cause as Error).message

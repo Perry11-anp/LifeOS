@@ -121,8 +121,11 @@ function useFrequency() {
 
 async function load() {
   loadError.value = ''
+  const reading = readCareer()
+  // Reopening the page shows what it showed before at once; the latest replaces it when it arrives.
+  data.value ??= reading.last
   try {
-    data.value = await readCareer()
+    data.value = await reading
   } catch (cause) {
     loadError.value = (cause as Error).message
   }

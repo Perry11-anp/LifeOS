@@ -1,6 +1,6 @@
 import { onMounted, ref, shallowRef } from 'vue'
 import { request } from './api'
-import type { Action } from './api'
+import type { Action, Read } from './api'
 import { saveRecord } from './planning'
 
 export interface Collection {
@@ -75,7 +75,7 @@ export function readMoments() {
   return request<MomentsData>('/api/moments', '重要时刻加载失败，请重试。')
 }
 
-export function useLibraryRecords<T>(read: () => Promise<T>) {
+export function useLibraryRecords<T>(read: () => Read<T>) {
   const data = shallowRef<T>()
   const loadingError = ref('')
   const error = ref('')
@@ -83,8 +83,11 @@ export function useLibraryRecords<T>(read: () => Promise<T>) {
 
   async function load() {
     loadingError.value = ''
+    const reading = read()
+    // Reopening a page shows what it showed before at once; the latest replaces it when it arrives.
+    data.value ??= reading.last
     try {
-      data.value = await read()
+      data.value = await reading
     } catch (cause) {
       loadingError.value = (cause as Error).message
     }

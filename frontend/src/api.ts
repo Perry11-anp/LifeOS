@@ -77,12 +77,56 @@ export function saveActionLink(id: number, link: ActionLink, expected?: ActionLi
 
 type ActionUpdate = Partial<Pick<Action, 'title' | 'completed' | 'date' | 'result'>>
 
-export async function request<T>(
+/** A read whose `last` is the response this tab received earlier from the same address, if any. */
+export type Read<T> = Promise<T> & { last?: T }
+
+// The latest response from each address read in this tab: a page opened again shows it while it reads again.
+const lastResponses = new Map<string, unknown>()
+const pendingWrites = new Set<Promise<unknown>>()
+let startedWrites = 0
+
+/** Forgets the responses this tab kept, after the data or the home page settings have changed wholesale. */
+export function forgetResponses() {
+  lastResponses.clear()
+}
+
+export function request<T>(
   path: string,
   fallbackError: string,
   init?: RequestInit,
   showServerError = false,
-): Promise<T> {
+): Read<T> {
+  if (init?.method && init.method !== 'GET') {
+    startedWrites++
+    const write = send<T>(path, fallbackError, init, showServerError)
+    pendingWrites.add(write)
+    void write.finally(() => pendingWrites.delete(write)).catch(() => undefined)
+    return write
+  }
+  const read: Read<T> = readLatest<T>(path, fallbackError, init, showServerError)
+  read.last = lastResponses.get(path) as T | undefined
+  return read
+}
+
+// A read that overlapped a save may have been answered before it, so it waits for the saves and reads again.
+// Otherwise a page showing earlier data could lose an edit made while it was reading.
+async function readLatest<T>(path: string, fallbackError: string, init?: RequestInit, showServerError = false) {
+  for (let attempt = 1; ; attempt++) {
+    const quiet = pendingWrites.size === 0
+    const writes = startedWrites
+    const data = await send<T>(path, fallbackError, init, showServerError)
+    if ((quiet && writes === startedWrites) || attempt === 3) {
+      // An unchanged response keeps the earlier object, so a page already showing it neither renders nor scrolls again.
+      const last = lastResponses.get(path)
+      const latest = last !== undefined && JSON.stringify(last) === JSON.stringify(data) ? last as T : data
+      lastResponses.set(path, latest)
+      return latest
+    }
+    await Promise.allSettled(pendingWrites)
+  }
+}
+
+async function send<T>(path: string, fallbackError: string, init?: RequestInit, showServerError = false): Promise<T> {
   let message = fallbackError
   try {
     const response = await lifeosFetch(path, init)

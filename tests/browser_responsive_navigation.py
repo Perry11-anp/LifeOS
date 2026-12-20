@@ -86,6 +86,26 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
         expect(page.get_by_role("heading", name="人生理想", exact=True)).to_be_visible()
         self.assertEqual(scripts, [])
 
+    def test_reopened_pages_show_their_earlier_data_while_reading_again(self):
+        page = self.open_page(*DESKTOP_VIEWPORTS[1])
+        navigation = page.get_by_role("navigation", name="主导航")
+        self.assertTrue(page.request.post(f"{self.origin}/api/career-projects", data={"name": "作品集网站"}).ok)
+        navigation.get_by_role("link", name="事业发展", exact=True).click()
+        expect(page.get_by_text("作品集网站").first).to_be_visible()
+        with page.expect_response("**/api/career"):
+            navigation.get_by_role("link", name="首页总览", exact=True).click()
+
+        # Another device adds a project. The page shows its earlier list at once and the new one once read.
+        self.assertTrue(page.request.post(f"{self.origin}/api/career-projects", data={"name": "摄影展"}).ok)
+        held = []
+        page.route("**/api/career", lambda route: held.append(route))
+        navigation.get_by_role("link", name="事业发展", exact=True).click()
+        expect(page.get_by_text("作品集网站").first).to_be_visible()
+        expect(page.get_by_text("摄影展")).to_have_count(0)
+        self.assertEqual(len(held), 1)
+        held[0].continue_()
+        expect(page.get_by_text("摄影展").first).to_be_visible()
+
     def test_desktop_defaults_match_viewport_and_workspace(self):
         page = self.open_page(*DESKTOP_VIEWPORTS[0])
         for width, height in DESKTOP_VIEWPORTS:

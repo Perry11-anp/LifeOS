@@ -64,14 +64,17 @@ const defaultActionDate = computed(() => {
   return month && !today.startsWith(`${month}-`) ? `${month}-01` : today
 })
 
-async function loadPlan() {
+async function loadPlan(showLast = false) {
   const attempt = ++loadAttempt
-  data.value = undefined
-  loading.value = true
+  const reading = readPlanning(requestedYear.value)
+  // Opening the page or a year shows what it showed before at once; the latest replaces it when it arrives.
+  data.value = showLast ? reading.last : undefined
+  if (data.value) yearInput.value = data.value.year
+  loading.value = !data.value
   loadError.value = ''
   annualForm.value = route.query.new === 'goal' ? 'new' : undefined
   try {
-    const planning = await readPlanning(requestedYear.value)
+    const planning = await reading
     if (attempt === loadAttempt) {
       data.value = planning
       yearInput.value = planning.year
@@ -85,7 +88,7 @@ async function loadPlan() {
 
 watch(requestedYear, (year) => {
   if (data.value && data.value.year === (year ?? Number(data.value.today.slice(0, 4)))) return
-  void loadPlan()
+  void loadPlan(true)
 }, { immediate: true })
 watch(() => route.query.new, (value) => {
   annualForm.value = value === 'goal' ? 'new' : undefined
@@ -109,11 +112,12 @@ watch(() => selectedMonth.value?.id, () => {
   actionForm.value = undefined
   if (monthForm.value === 'edit') monthForm.value = undefined
 })
+// Immediate, because a page reopened with its earlier data is loaded before this watcher starts.
 watch(selectedAction, async (action) => {
   if (!action) return
   await nextTick()
   document.getElementById(`annual-action-${action.id}`)?.scrollIntoView({ block: 'center' })
-}, { flush: 'post' })
+}, { flush: 'post', immediate: true })
 
 function outcomeText(goal: AnnualGoal) {
   if (goal.target === null) return goal.completed ? '已完成' : '进行中'
@@ -226,7 +230,7 @@ async function unlinkAction(action: Action) {
   <p v-if="loading" class="loading" role="status">正在读取年度计划…</p>
   <div v-else-if="loadError" class="load-error">
     <p class="error-message" role="alert">{{ loadError }}</p>
-    <button type="button" class="secondary-button" @click="loadPlan">重新加载</button>
+    <button type="button" class="secondary-button" @click="loadPlan()">重新加载</button>
   </div>
 
   <div v-else-if="data" class="annual-plan">
@@ -378,7 +382,7 @@ async function unlinkAction(action: Action) {
                   </RouterLink>
                 </div>
                 <ActionLinkPicker :key="'plan-' + selectedMonth.id"
-                  :source="{ kind: 'plan', sourceId: selectedMonth.id }" @updated="loadPlan" />
+                  :source="{ kind: 'plan', sourceId: selectedMonth.id }" @updated="loadPlan()" />
                 <MonthPracticeLinks :key="selectedMonth.id" :month-goal-id="selectedMonth.id" @changed="practiceLinkChanged" />
                 <PlanActionForm
                   v-if="actionForm === 'new'"

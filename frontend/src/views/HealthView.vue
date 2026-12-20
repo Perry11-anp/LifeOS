@@ -93,8 +93,11 @@ const activityColumns = computed(() => {
 async function load() {
   const request = ++sequence
   loadError.value = ''
+  const reading = readHealth(selectedDate.value)
+  // Reopening the page shows what it showed before at once; the latest replaces it when it arrives.
+  data.value ??= reading.last
   try {
-    const latest = await readHealth(selectedDate.value)
+    const latest = await reading
     if (request === sequence) data.value = latest
   } catch (cause) {
     if (request === sequence) loadError.value = (cause as Error).message
@@ -191,12 +194,13 @@ function recordDeleted(record: HealthRecord) {
 }
 
 watch(selectedDate, load, { immediate: true })
+// Immediate, because a page reopened with its earlier data is loaded before this watcher starts.
 watch([data, () => route.query.record], ([loaded, query]) => {
   if (loaded && query === 'new' && !recordForm.value) {
     openRecord()
     void router.replace({ name: 'health', query: { date: selectedDate.value } })
   }
-})
+}, { immediate: true })
 useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.value), () => openRecord(), recordComposer)
 </script>
 

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
 import AppIcon from './AppIcon.vue'
+import type { Read } from '../api'
 import { readCareer } from '../career'
 import type { Contact } from '../career'
 import { healthKinds, healthValue, readHealth } from '../health'
@@ -183,13 +184,16 @@ const cards = computed(() => summaryModules.flatMap((module) => {
 const available = computed(() => !loading.value && (cards.value.length > 0 || Boolean(error.value)))
 watch(available, (value) => emit('availability', value), { immediate: true })
 
-// Resolves to the error message of a failed read, so a hidden module's failure is never reported.
-function settle<T>(read: Promise<T>, show: (data: T) => void) {
+// Shows the module's earlier data at once, then the latest. Resolves to the error message of a failed read,
+// so a hidden module's failure is never reported.
+function settle<T>(read: Read<T>, show: (data: T) => void) {
+  if (read.last !== undefined) show(read.last)
   return read.then(show).then(() => '', (cause: Error) => cause.message)
 }
 
 async function loadSummaries() {
   error.value = ''
+  const settings = readSettings()
   // The settings only choose which cards show, so every module is read at the same time as them.
   const planningRead = settle(readPlanning(), (data) => { planning.value = data })
   const reads: Record<SummaryModule, Promise<string>> = {
@@ -203,8 +207,14 @@ async function loadSummaries() {
     hobbies: settle(readHobbies(), (data) => { hobbies.value = data }),
     moments: settle(readMoments(), (data) => { moments.value = data }),
   }
+  // Reopening the home page shows the boards as they were at once.
+  if (settings.last) {
+    visible.value = settings.last.homeSummaries
+    loading.value = false
+    emit('settled')
+  }
   try {
-    visible.value = (await readSettings()).homeSummaries
+    visible.value = (await settings).homeSummaries
     const failures = await Promise.all(visible.value.map((name) => reads[name]))
     error.value = failures.find(Boolean) ?? ''
   } catch (cause) {

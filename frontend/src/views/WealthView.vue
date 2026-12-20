@@ -77,10 +77,16 @@ function reviewStatus(month: WealthMonth) {
 
 async function load() {
   const request = ++sequence
+  const reading = readWealth(year.value)
+  // Opening the page or a year shows what it showed before at once; the latest replaces it when it arrives.
+  if (!data.value && reading.last) {
+    data.value = reading.last
+    yearInput.value = reading.last.year
+  }
   loading.value = true
   error.value = ''
   try {
-    const latest = await readWealth(year.value)
+    const latest = await reading
     if (request === sequence) {
       data.value = latest
       yearInput.value = latest.year
