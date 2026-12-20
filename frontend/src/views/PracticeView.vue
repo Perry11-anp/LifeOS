@@ -549,7 +549,7 @@ h3 {
 
 .practice-notice {
   margin-top: var(--space-3);
-  color: var(--green);
+  color: var(--accent-ink);
 }
 
 .selected-skill, .skill-form {
@@ -663,7 +663,7 @@ dd {
 .highlighted {
   border-radius: var(--radius-sm);
   padding-inline: var(--space-3);
-  background: var(--active);
+  background: var(--accent-soft);
 }
 
 @media (max-width: 520px) {

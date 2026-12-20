@@ -44,7 +44,7 @@ watchEffect((onCleanup) => {
       y: low === high ? (top + bottom) / 2 : bottom - (value - low) * (bottom - top) / (high - low),
     }))
     const theme = getComputedStyle(canvas)
-    const green = theme.getPropertyValue('--green').trim()
+    const accent = theme.getPropertyValue('--accent-ink').trim()
     context.fillStyle = theme.getPropertyValue('--muted').trim()
     context.font = `${theme.getPropertyValue('--text-caption').trim()} ${theme.fontFamily}`
     context.fillText(String(high), 3, top + 4)
@@ -61,9 +61,9 @@ watchEffect((onCleanup) => {
       else context.moveTo(x, y)
     })
     context.lineWidth = 2
-    context.strokeStyle = green
+    context.strokeStyle = accent
     context.stroke()
-    context.fillStyle = green
+    context.fillStyle = accent
     for (const { x, y } of coordinates) {
       context.beginPath()
       context.arc(x, y, 3, 0, 2 * Math.PI)

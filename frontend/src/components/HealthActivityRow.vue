@@ -126,6 +126,6 @@ async function removeActivity() {
 [aria-current="true"] {
   padding-inline: var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--active);
+  background: var(--accent-soft);
 }
 </style>

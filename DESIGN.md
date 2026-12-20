@@ -75,8 +75,8 @@
 | 文字 | `--ink` / `--muted` / `--faint` | 主文字 `#181818`、次要 `#6A6A6A`、弱化 `#6C6B66` |
 | 中性色 | `--canvas` / `--surface` / `--surface-subtle` / `--surface-hover` | 页面底色、卡片、次级底色、悬停 |
 | 描边 | `--line` / `--line-strong` | 卡片与控件边框 |
-| 强调色 | `--accent` / `--accent-hover` / `--accent-soft` / `--accent-ink` | 唯一的品牌强调色。`--accent` 只作白字下的填充（主按钮、勾选框），文字、图标、描边和进度条用 `--accent-ink` |
-| 状态 | `--error` / `--error-fill` / `--error-soft` | 错误文字与图标、白字下的删除确认填充、危险操作悬停底色 |
+| 强调色 | `--accent` / `--accent-ink` / `--on-accent` | 唯一的强调色。`--accent` 只作填充（主按钮、勾选框），填充上的文字和对勾用 `--on-accent`；文字、图标、描边和进度条用 `--accent-ink`。浅底 `--accent-soft`、描边 `--accent-line`、光晕 `--accent-glow` 和接触阴影 `--accent-shadow` 用 `color-mix()` 从这两个颜色调出，不单独取值 |
+| 状态 | `--error` / `--error-fill` / `--error-soft` / `--positive` | 错误文字与图标、白字下的删除确认填充、危险操作悬停底色；`--positive` 是增长（如净资产上涨）用的固定绿色，不随强调色变化 |
 | 间距 | `--space-1` … `--space-12` | 4px 的整数倍：4、8、12、16、20、24、32、40、48 |
 | 圆角 | `--radius-xs` … `--radius-2xl` / `--radius-pill` | 8、10、12、16、20、28，胶囊 999 |
 | 玻璃 | `--glass-fill` / `--glass-base` / `--glass-rim` / `--glass-shadow` / `--tint-sheen` / `--tint-rim` | 透明玻璃填充及其不透明底色、边缘高光、投影，着色玻璃的高光 |

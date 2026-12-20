@@ -44,7 +44,7 @@ label {
   display: grid;
   align-content: start;
   gap: 8px;
-  color: var(--green);
+  color: var(--accent-ink);
   font-size: var(--text-small);
   font-weight: 650;
 }

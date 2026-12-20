@@ -31,12 +31,17 @@
   --line: rgb(24 24 28 / 9%);
   --line-strong: rgb(24 24 28 / 16%);
 
+  /* --accent fills under --on-accent labels (main buttons, checkboxes); --accent-ink colours text, icons, outlines and
+     bars. Tints and shadows are mixed from those two, so an accent only sets its base colours. */
   --accent: #1d6b4f;
-  --accent-hover: #175a42;
-  --accent-soft: rgb(29 107 79 / 10%);
-  --accent-line: rgb(29 107 79 / 26%);
-  --accent-glow: rgb(29 107 79 / 30%);
   --accent-ink: var(--accent);
+  --on-accent: #fff;
+  --accent-soft: color-mix(in srgb, var(--accent-ink) 10%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-ink) 26%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+  --accent-shadow: color-mix(in srgb, color-mix(in srgb, var(--accent), black 50%) 24%, transparent);
+  /* Increases (net worth) stay green whichever accent is chosen. */
+  --positive: #1d6b4f;
   --focus: #181818;
   --error: #b42318;
   --error-strong: #891f16;
@@ -54,11 +59,6 @@
   --panel-edge: rgb(24 24 28 / 6%);
   --tooltip-surface: rgb(28 28 32 / 92%);
   --tooltip-glass: rgb(28 28 32 / 80%);
-
-  --green: var(--accent-ink);
-  --green-hover: var(--accent-hover);
-  --active: var(--accent-soft);
-  --active-line: var(--accent-line);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -154,11 +154,11 @@
   --line-strong: rgb(255 255 255 / 16%);
 
   --accent: #1f7a58;
-  --accent-hover: #22865f;
-  --accent-soft: rgb(92 196 151 / 16%);
-  --accent-line: rgb(92 196 151 / 34%);
-  --accent-glow: rgb(31 122 88 / 45%);
   --accent-ink: #5cc497;
+  --accent-soft: color-mix(in srgb, var(--accent-ink) 16%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent-ink) 34%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 45%, transparent);
+  --positive: #5cc497;
   --focus: #f2f2f4;
   --error: #ff7b72;
   --error-strong: #ffa198;
@@ -352,13 +352,13 @@ h1, h2, h3, h4 {
 
 .primary-button {
   background: var(--tint-sheen), var(--accent);
-  color: #fff;
-  box-shadow: var(--tint-rim), 0 1px 2px rgb(14 53 39 / 24%), 0 6px 16px -6px var(--accent-glow);
+  color: var(--on-accent);
+  box-shadow: var(--tint-rim), 0 1px 2px var(--accent-shadow), 0 6px 16px -6px var(--accent-glow);
 }
 
 .primary-button:hover:enabled {
   filter: brightness(1.08) saturate(1.05);
-  box-shadow: var(--tint-rim), 0 1px 2px rgb(14 53 39 / 24%), 0 10px 22px -8px var(--accent-glow);
+  box-shadow: var(--tint-rim), 0 1px 2px var(--accent-shadow), 0 10px 22px -8px var(--accent-glow);
 }
 
 .secondary-button {
@@ -457,13 +457,13 @@ h1, h2, h3, h4 {
 
 .add-button--primary {
   background: var(--tint-sheen), var(--accent);
-  box-shadow: var(--tint-rim), 0 1px 2px rgb(14 53 39 / 24%), 0 6px 16px -6px var(--accent-glow);
-  color: #fff;
+  box-shadow: var(--tint-rim), 0 1px 2px var(--accent-shadow), 0 6px 16px -6px var(--accent-glow);
+  color: var(--on-accent);
 }
 
 .add-button--primary:hover:enabled {
-  box-shadow: var(--tint-rim), 0 1px 2px rgb(14 53 39 / 24%), 0 10px 22px -8px var(--accent-glow);
-  color: #fff;
+  box-shadow: var(--tint-rim), 0 1px 2px var(--accent-shadow), 0 10px 22px -8px var(--accent-glow);
+  color: var(--on-accent);
   filter: brightness(1.08);
 }
 
@@ -698,7 +698,7 @@ input[type="checkbox"]::after {
   content: "";
   width: 5px;
   height: 10px;
-  border: solid #fff;
+  border: solid var(--on-accent);
   border-width: 0 2px 2px 0;
   border-radius: 1px;
   transform: translateY(-1px) rotate(45deg) scale(0);
@@ -717,7 +717,7 @@ input[type="checkbox"]:checked::after {
 
 input[type="radio"]:checked {
   border: 6px solid var(--accent);
-  background-color: #fff;
+  background-color: var(--on-accent);
 }
 
 input[type="checkbox"]:active:enabled,
@@ -1497,7 +1497,7 @@ input.action-checkbox::after {
 }
 
 .stat-delta.is-up {
-  color: var(--green);
+  color: var(--positive);
 }
 
 .stat-delta.is-down {

@@ -161,6 +161,6 @@ function submitMoment() {
   color: inherit;
   font: inherit;
 }
-.timeline { border-left: 2px solid var(--active); padding-left: 8px; }
+.timeline { border-left: 2px solid var(--accent-soft); padding-left: 8px; }
 .significance { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>
