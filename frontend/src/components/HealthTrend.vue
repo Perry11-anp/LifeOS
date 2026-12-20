@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
 import type { HealthRecord } from '../health'
-import { resolvedTheme } from '../theme'
+import { accent, resolvedTheme } from '../theme'
 
 const props = defineProps<{ records: HealthRecord[]; kind: 'weight' | 'sleep' }>()
 const chart = ref<HTMLCanvasElement>()
@@ -12,8 +12,9 @@ const samples = computed(() => props.records
 const label = computed(() => props.kind === 'weight' ? '体重趋势' : '睡眠趋势')
 
 watchEffect((onCleanup) => {
-  // Colours come from the page tokens, so a change of appearance redraws the chart.
+  // Colours come from the page tokens, so a change of appearance or accent redraws the chart.
   void resolvedTheme.value
+  void accent.value
   const canvas = chart.value
   const context = canvas?.getContext('2d')
   if (!canvas || !context || samples.value.length < 2) return
