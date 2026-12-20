@@ -6,7 +6,7 @@ import {
   notifyDataReplaced, previewBackup, readSettings, resetAllData, resetConfirmation, restoreBackup, saveSettings, summaryModules,
 } from '../settings'
 import type { SummaryModule } from '../settings'
-import { setThemePreference, themeOptions, themePreference } from '../theme'
+import { accent, accentOptions, setAccent, setThemePreference, themeOptions, themePreference } from '../theme'
 import { androidApp, cloudMode, lifeosFetch } from '../transport'
 
 const summaries = ref<SummaryModule[]>()
@@ -25,6 +25,7 @@ const backupNotice = ref('')
 const exportTime = computed(() => preview.value && new Date(preview.value.exportedAt).toLocaleString('zh-CN'))
 const backupOperation = computed(() => operation.value === 'reset' ? undefined : operation.value)
 const replacingData = computed(() => operation.value === 'restore' || operation.value === 'reset')
+const accentName = computed(() => accentOptions.find((option) => option.value === accent.value)?.label)
 
 const resetOpen = ref(false)
 const resetText = ref('')
@@ -228,11 +229,20 @@ onMounted(loadWindowsVersion)
 
     <section class="panel planning-panel" aria-labelledby="appearance-heading">
       <h2 id="appearance-heading">外观</h2>
-      <p class="planning-meta">跟随系统时随设备的浅色或深色设置切换。此选择只保存在当前浏览器或桌面应用中。</p>
+      <p class="planning-meta">跟随系统时随设备的浅色或深色设置切换。外观和主题色只保存在当前浏览器或桌面应用中。</p>
       <SegmentedControl
         class="appearance-control" label="外观模式" :options="themeOptions"
         :model-value="themePreference" @update:model-value="setThemePreference"
       />
+      <p id="accent-label" class="accent-label">主题色<span aria-hidden="true">{{ accentName }}</span></p>
+      <div class="accent-swatches" role="radiogroup" aria-labelledby="accent-label">
+        <label v-for="option in accentOptions" :key="option.value" class="accent-swatch" :data-accent="option.value">
+          <input
+            class="accent-input" type="radio" name="accent" :value="option.value" :aria-label="option.label"
+            :checked="accent === option.value" @change="setAccent(option.value)"
+          />
+        </label>
+      </div>
     </section>
 
     <section class="panel planning-panel" aria-label="首页摘要设置">
@@ -324,6 +334,97 @@ onMounted(loadWindowsVersion)
 <style scoped>
 .appearance-control {
   margin-top: var(--space-4);
+}
+
+.accent-label {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.accent-label > span {
+  color: var(--ink);
+}
+
+/* The discs, not their larger hit areas, line up with the label. */
+.accent-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  margin-inline-start: -4px;
+}
+
+/* Each swatch carries its preset's data-accent, so --accent here is that preset's fill in the current appearance.
+   The chosen one is ringed in its own colour, set off from the disc by a gap of panel. */
+.accent-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.accent-swatch::before {
+  content: "";
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--tint-sheen), var(--accent);
+  box-shadow: inset 0 0 0 1px var(--line);
+  forced-color-adjust: none;
+  transition: box-shadow var(--duration) var(--ease), transform var(--duration) var(--ease-spring);
+}
+
+.accent-swatch:hover::before {
+  transform: scale(1.08);
+}
+
+.accent-swatch:has(:checked)::before {
+  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  transform: none;
+}
+
+.accent-swatch:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.accent-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  opacity: 0;
+  cursor: inherit;
+}
+
+@media (pointer: coarse) {
+  .accent-swatches {
+    gap: 0;
+    margin-inline-start: -10px;
+  }
+
+  .accent-swatch {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+}
+
+@media (forced-colors: active) {
+  .accent-swatch:has(:checked) {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 .backup-picker {

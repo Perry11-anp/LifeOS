@@ -8,41 +8,77 @@ export const themeOptions = [
   { value: 'dark', label: '深色' },
 ] as const
 
-const storageKey = 'lifeos:theme'
+// Accent presets; their colours live in styles.css under [data-accent]. Green is the default.
+export const accentOptions = [
+  { value: 'green', label: '墨绿' },
+  { value: 'teal', label: '青碧' },
+  { value: 'blue', label: '靛蓝' },
+  { value: 'purple', label: '暮紫' },
+  { value: 'amber', label: '琥珀' },
+  { value: 'graphite', label: '石墨' },
+] as const
+
+export type Accent = typeof accentOptions[number]['value']
+
+const themeKey = 'lifeos:theme'
+const accentKey = 'lifeos:accent'
 // Browser chrome (address bar, status bar) matches the canvas of each appearance.
 const chromeColors = { light: '#f6f7f3', dark: '#111113' }
 const darkSystem = window.matchMedia('(prefers-color-scheme: dark)')
 const systemDark = ref(darkSystem.matches)
 
-export const themePreference = ref<ThemePreference>(readPreference())
+export const themePreference = ref<ThemePreference>(readTheme())
+export const accent = ref<Accent>(readAccent())
 export const resolvedTheme = computed(() =>
   themePreference.value === 'system' ? (systemDark.value ? 'dark' : 'light') : themePreference.value,
 )
 
-function readPreference(): ThemePreference {
+function read(key: string) {
   try {
-    const value = window.localStorage.getItem(storageKey)
-    return value === 'light' || value === 'dark' ? value : 'system'
+    return window.localStorage.getItem(key)
   } catch {
-    return 'system'
+    return null
+  }
+}
+
+function readTheme(): ThemePreference {
+  const value = read(themeKey)
+  return value === 'light' || value === 'dark' ? value : 'system'
+}
+
+function readAccent(): Accent {
+  const value = read(accentKey)
+  return accentOptions.find((option) => option.value === value)?.value ?? 'green'
+}
+
+// A default choice is stored as no entry.
+function store(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key)
+    else window.localStorage.setItem(key, value)
+  } catch {
+    // The choice still applies to this visit when storage is unavailable.
   }
 }
 
 function apply() {
   const theme = resolvedTheme.value
-  document.documentElement.dataset.theme = theme
+  const root = document.documentElement
+  root.dataset.theme = theme
+  root.dataset.accent = accent.value
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) meta.setAttribute('content', chromeColors[theme])
 }
 
-// The choice belongs to this browser or desktop app, like the sidebar preference; "system" follows the device.
+// Both choices belong to this browser or desktop app, like the sidebar preference; "system" follows the device.
 export function setThemePreference(preference: ThemePreference) {
   themePreference.value = preference
-  try {
-    if (preference === 'system') window.localStorage.removeItem(storageKey)
-    else window.localStorage.setItem(storageKey, preference)
-  } catch {
-    // The choice still applies to this visit when storage is unavailable.
-  }
+  store(themeKey, preference === 'system' ? null : preference)
+  apply()
+}
+
+export function setAccent(value: Accent) {
+  accent.value = value
+  store(accentKey, value === 'green' ? null : value)
   apply()
 }
 
@@ -53,8 +89,9 @@ export function initTheme() {
     apply()
   })
   window.addEventListener('storage', (event) => {
-    if (event.key !== storageKey && event.key !== null) return
-    themePreference.value = readPreference()
+    if (event.key !== themeKey && event.key !== accentKey && event.key !== null) return
+    themePreference.value = readTheme()
+    accent.value = readAccent()
     apply()
   })
 }
