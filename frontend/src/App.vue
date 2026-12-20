@@ -5,6 +5,7 @@ import AppIcon from './components/AppIcon.vue'
 import HomeSourceReturn from './components/HomeSourceReturn.vue'
 import MobileNavigation from './components/MobileNavigation.vue'
 import { navigation } from './navigation'
+import { preloadViews } from './router'
 import { restoreEventKey } from './settings'
 
 const route = useRoute()
@@ -58,6 +59,7 @@ function handleStorage(event: StorageEvent) {
 }
 
 onMounted(() => {
+  preloadViews()
   window.addEventListener('storage', handleStorage)
   desktopViewport.addEventListener('change', syncBreakpoints)
   wideViewport.addEventListener('change', syncBreakpoints)
