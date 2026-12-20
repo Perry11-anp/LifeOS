@@ -23,7 +23,7 @@ export type Accent = typeof accentOptions[number]['value']
 const themeKey = 'lifeos:theme'
 const accentKey = 'lifeos:accent'
 // Browser chrome (address bar, status bar) matches the canvas of each appearance.
-const chromeColors = { light: '#f6f7f3', dark: '#111113' }
+const chromeColors = { light: '#f2f2f4', dark: '#111113' }
 const darkSystem = window.matchMedia('(prefers-color-scheme: dark)')
 const systemDark = ref(darkSystem.matches)
 
