@@ -70,6 +70,22 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
         self.assertAlmostEqual(workspace_box["x"], expected_width + (lane_width - expected_workspace_width) / 2, delta=0.5)
         self.assert_page_fits(page)
 
+    def test_pages_load_their_code_in_the_background(self):
+        page = self.open_page(*DESKTOP_VIEWPORTS[1])
+        views = ("DreamsView", "AnnualPlanView", "CareerView", "HealthView", "WealthView", "PracticeView",
+                 "LearningView", "HobbiesView", "MomentsView")
+        page.wait_for_function(
+            """(views) => views.every((view) => performance.getEntriesByType('resource')
+                .some((entry) => new URL(entry.name).pathname.startsWith(`/assets/${view}-`)))""",
+            arg=list(views),
+        )
+        # A first visit then waits only for the page's data.
+        scripts = []
+        page.on("request", lambda request: scripts.append(request.url) if request.resource_type == "script" else None)
+        page.get_by_role("navigation", name="主导航").get_by_role("link", name="人生理想", exact=True).click()
+        expect(page.get_by_role("heading", name="人生理想", exact=True)).to_be_visible()
+        self.assertEqual(scripts, [])
+
     def test_desktop_defaults_match_viewport_and_workspace(self):
         page = self.open_page(*DESKTOP_VIEWPORTS[0])
         for width, height in DESKTOP_VIEWPORTS:

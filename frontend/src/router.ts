@@ -8,8 +8,7 @@ import ModuleView from './views/ModuleView.vue'
 import MoreView from './views/MoreView.vue'
 import SettingsView from './views/SettingsView.vue'
 
-const views: Record<string, RouteRecordRaw['component']> = {
-  home: HomeView,
+const lazyViews = {
   dreams: () => import('./views/DreamsView.vue'),
   'annual-plan': () => import('./views/AnnualPlanView.vue'),
   career: () => import('./views/CareerView.vue'),
@@ -19,7 +18,17 @@ const views: Record<string, RouteRecordRaw['component']> = {
   learning: () => import('./views/LearningView.vue'),
   hobbies: () => import('./views/HobbiesView.vue'),
   moments: () => import('./views/MomentsView.vue'),
-  settings: SettingsView,
+}
+const views: Record<string, RouteRecordRaw['component']> = { home: HomeView, ...lazyViews, settings: SettingsView }
+
+/** Loads the other pages' code once the browser is idle, so opening a page for the first time waits only for its data. */
+export function preloadViews() {
+  const load = () => {
+    // A load error shows up when the page is opened, as it would without preloading.
+    for (const view of Object.values(lazyViews)) void view().catch(() => undefined)
+  }
+  if ('requestIdleCallback' in window) window.requestIdleCallback(load, { timeout: 3000 })
+  else setTimeout(load, 1000)
 }
 
 export const router = createRouter({
