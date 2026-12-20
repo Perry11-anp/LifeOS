@@ -557,7 +557,7 @@ onMounted(() => {
 }
 .career-card:hover { background: var(--surface-hover); }
 .career-card:hover .career-card-arrow { color: var(--ink); }
-.career-card[aria-current="true"] { background: var(--active); }
+.career-card[aria-current="true"] { background: var(--accent-soft); }
 .career-card :is(span, time) { color: var(--muted); font-size: var(--text-caption); }
 .communication-note p { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .career-todo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-height: var(--space-10); }

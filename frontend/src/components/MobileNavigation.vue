@@ -159,8 +159,8 @@ defineExpose({ focusCurrent })
   border: 0;
   border-radius: 50%;
   background: var(--tint-sheen), var(--accent);
-  box-shadow: var(--tint-rim), 0 1px 2px rgb(14 53 39 / 28%), 0 8px 18px -6px var(--accent-glow);
-  color: #fff;
+  box-shadow: var(--tint-rim), 0 1px 2px var(--accent-shadow), 0 8px 18px -6px var(--accent-glow);
+  color: var(--on-accent);
   transition: transform var(--duration) var(--ease-spring), filter var(--duration-fast) var(--ease);
 }
 

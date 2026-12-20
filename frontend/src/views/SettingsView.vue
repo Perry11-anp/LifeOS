@@ -345,7 +345,7 @@ onMounted(loadWindowsVersion)
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-control);
   background: var(--surface);
-  color: var(--green);
+  color: var(--accent-ink);
   font: inherit;
   font-size: var(--text-small);
   font-weight: 600;
