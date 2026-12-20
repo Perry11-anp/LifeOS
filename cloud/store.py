@@ -1,7 +1,8 @@
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
 from typing import Iterator
 from uuid import UUID
 
@@ -33,15 +34,32 @@ class SnapshotTooLarge(ValueError):
         super().__init__("云端资料超过当前支持的 64 MiB 上限。")
 
 
-def _connect_postgres(dsn: str):
-    import psycopg
+def _connection_options(dsn: str) -> dict:
     from psycopg.conninfo import conninfo_to_dict
 
     sslmode = conninfo_to_dict(dsn).get("sslmode", "require")
     if sslmode not in {"require", "verify-ca", "verify-full"}:
         raise ValueError("云端数据库必须通过 TLS 连接。")
-    connection = psycopg.connect(dsn, sslmode=sslmode, prepare_threshold=None)
+    return {"sslmode": sslmode, "prepare_threshold": None}
+
+
+def _read_committed(connection):
+    import psycopg
+
+    # A locked read then waits for a concurrent save and sees what it saved.
     connection.isolation_level = psycopg.IsolationLevel.READ_COMMITTED
+
+
+def _check_alive(connection):
+    # A plain query, which Supabase's transaction pooler passes through like any other.
+    connection.execute("SELECT 1")
+
+
+def _connect_postgres(dsn: str):
+    import psycopg
+
+    connection = psycopg.connect(dsn, **_connection_options(dsn))
+    _read_committed(connection)
     return connection
 
 
@@ -57,11 +75,39 @@ class SnapshotWorkspace:
         self._save_requested = True
 
 
+def _open_copy(data_dir: Path, content: bytes | None, write: bool) -> SnapshotWorkspace:
+    # Each request works on its own copy, so the snapshot kept for later requests never changes.
+    if content is not None:
+        (data_dir / DATABASE_FILENAME).write_bytes(content)
+    return SnapshotWorkspace(initialize_database(data_dir), write)
+
+
 class SnapshotStore:
     def __init__(self, dsn: str):
         self._dsn = dsn
+        self._pool = None
+        self._pool_lock = Lock()
         # The latest version and bytes seen of each owner's snapshot, shared by the requests of a warm function.
         self._known: dict[UUID, tuple[str, bytes]] = {}
+
+    def _connection(self):
+        with self._pool_lock:
+            if self._pool is None:
+                from psycopg_pool import ConnectionPool
+
+                # A warm function keeps its connections, so a request skips the TLS handshake and login. Each one is
+                # checked before use, as the database may have closed it while the function was idle.
+                self._pool = ConnectionPool(
+                    self._dsn, kwargs={**_connection_options(self._dsn), "autocommit": True},
+                    configure=_read_committed, check=_check_alive, min_size=1, max_size=8, timeout=10, open=True,
+                )
+        return self._pool.connection()
+
+    def close(self):
+        with self._pool_lock:
+            if self._pool is not None:
+                self._pool.close()
+                self._pool = None
 
     def _snapshot(self, connection, query: str, owner: UUID) -> bytes | None:
         known = self._known.get(owner)
@@ -81,30 +127,35 @@ class SnapshotStore:
         owner = UUID(owner_id)
         with TemporaryDirectory(prefix="lifeos-cloud-") as directory:
             data_dir = Path(directory)
-            with closing(_connect_postgres(self._dsn)) as connection:
-                content = self._snapshot(connection, LOCK_SNAPSHOT if write else SELECT_SNAPSHOT, owner)
-                if content is None and write:
-                    path = initialize_database(data_dir)
-                    inserted = connection.execute(INSERT_SNAPSHOT, (owner, path.read_bytes()))
-                    if inserted.rowcount == 0:
+            if not write:
+                # A single statement needs no transaction, and the connection is free while the request is handled.
+                with self._connection() as connection:
+                    content = self._snapshot(connection, SELECT_SNAPSHOT, owner)
+                yield _open_copy(data_dir, content, write=False)
+                return
+
+            from psycopg import Rollback
+
+            saved = None
+            with self._connection() as connection, connection.transaction():
+                content = self._snapshot(connection, LOCK_SNAPSHOT, owner)
+                if content is None:
+                    seed = initialize_database(data_dir).read_bytes()
+                    if connection.execute(INSERT_SNAPSHOT, (owner, seed)).rowcount == 0:
                         # The conflicting first writer committed before this statement.
                         content = self._snapshot(connection, LOCK_SNAPSHOT, owner)
                         if content is None:
                             raise RuntimeError("无法锁定云端资料。")
 
-                # Each request works on its own copy, so the snapshot kept for later requests never changes.
-                if content is not None:
-                    (data_dir / DATABASE_FILENAME).write_bytes(content)
-
-                workspace = SnapshotWorkspace(initialize_database(data_dir), write)
+                workspace = _open_copy(data_dir, content, write=True)
                 yield workspace
 
-                if workspace._save_requested:
-                    if workspace.path.stat().st_size > MAX_DATABASE_BYTES:
-                        raise SnapshotTooLarge()
-                    content = workspace.path.read_bytes()
-                    (version,) = connection.execute(UPDATE_SNAPSHOT, (content, owner)).fetchone()
-                    connection.commit()
-                    self._known[owner] = (version, content)
-                else:
-                    connection.rollback()
+                if not workspace._save_requested:
+                    raise Rollback()  # Also undoes the seed of a first write.
+                if workspace.path.stat().st_size > MAX_DATABASE_BYTES:
+                    raise SnapshotTooLarge()
+                content = workspace.path.read_bytes()
+                (version,) = connection.execute(UPDATE_SNAPSHOT, (content, owner)).fetchone()
+                saved = version, content
+            if saved:
+                self._known[owner] = saved  # Committed by now.
