@@ -74,11 +74,16 @@ function summariesLoaded() {
 
 async function loadDay() {
   const read = ++readSequence
-  loading.value = true
+  const reading = readTodayActions(selectedDate.value)
+  // Reopening the home page shows the day as it was at once; the latest replaces it when it arrives.
+  const showLast = !day.value && reading.last !== undefined
+  if (showLast) day.value = reading.last
+  loading.value = !showLast
   loadError.value = ''
+  if (showLast) void restoreOriginWhenReady()
 
   try {
-    const latest = await readTodayActions(selectedDate.value)
+    const latest = await reading
     if (read === readSequence) day.value = latest
   } catch (error) {
     if (read === readSequence) loadError.value = (error as Error).message

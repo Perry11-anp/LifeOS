@@ -1,4 +1,4 @@
-import { request } from './api'
+import { forgetResponses, request } from './api'
 
 export const summaryModules = [
   { name: 'dreams', label: '人生理想', icon: 'sparkles' },
@@ -29,12 +29,15 @@ export function readSettings() {
   return request<Settings>('/api/settings', '无法读取首页摘要设置，请重试。')
 }
 
-export function saveSettings(homeSummaries: SummaryModule[]) {
-  return request<Settings>('/api/settings', '设置保存失败，请重试。', {
+export async function saveSettings(homeSummaries: SummaryModule[]) {
+  const saved = await request<Settings>('/api/settings', '设置保存失败，请重试。', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ homeSummaries }),
   }, true)
+  // The home page then shows the boards chosen here, not the ones it kept from before.
+  forgetResponses()
+  return saved
 }
 
 export const resetConfirmation = '重置所有信息'
@@ -67,7 +70,9 @@ export function restoreBackup(file: File, confirmation: string) {
 
 export const restoreEventKey = 'lifeos:last-restore'
 
+/** Drops the responses this tab kept and has other tabs reload, after a reset or restore replaced the data. */
 export function notifyDataReplaced() {
+  forgetResponses()
   try {
     localStorage.setItem(restoreEventKey, String(Date.now()))
   } catch {

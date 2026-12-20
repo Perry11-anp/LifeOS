@@ -234,6 +234,61 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(summaries.locator(".summary-card")).to_have_count(2)
         expect(summaries.get_by_role("alert")).to_have_count(0)
 
+    def test_an_action_added_while_the_day_is_read_again_is_kept(self):
+        page = self.page
+        self.create("actions", title="整理笔记")
+        page.goto(self.origin)
+        panel = page.get_by_role("region", name="今日事项")
+        expect(panel.get_by_text("整理笔记")).to_be_visible()
+        navigation = page.get_by_role("navigation", name="主导航")
+        navigation.get_by_role("link", name="人生理想", exact=True).click()
+        expect(page.get_by_role("heading", name="人生理想", exact=True)).to_be_visible()
+
+        # The day reopens from before at once. Its new read gets what the server had before the save below.
+        stale = []
+
+        def answer_late(route):
+            if route.request.method == "GET" and not stale:
+                stale.append((route, route.fetch()))
+            else:
+                route.fallback()
+
+        page.route("**/api/actions", answer_late)
+        navigation.get_by_role("link", name="首页总览", exact=True).click()
+        composer = panel.get_by_role("form", name="新增事项")
+        composer.get_by_role("textbox", name="事项名称").fill("预约体检")
+        composer.get_by_role("button", name="添加事项").click()
+        added = panel.get_by_role("checkbox", name="为「预约体检」标记完成")
+        expect(added).to_be_visible()
+        route, response = stale[0]
+        with page.expect_request_finished(lambda request: request.method == "GET"
+                                          and request.url.endswith("/api/actions") and request != route.request):
+            route.fulfill(response=response)
+        expect(added).to_be_visible()
+        expect(panel.get_by_role("progressbar", name="今日事项完成进度")).to_have_attribute(
+            "aria-valuetext", "已完成 0 / 2 项")
+
+    def test_saved_board_choice_replaces_the_one_kept_from_before(self):
+        page = self.page
+        page.goto(self.origin)
+        summaries = page.get_by_role("region", name="模块摘要")
+        expect(summaries.locator(".summary-card")).to_have_count(9)
+        navigation = page.get_by_role("navigation", name="主导航")
+        navigation.get_by_role("link", name="数据与设置", exact=True).click()
+        page.get_by_role("checkbox", name="健康管理").uncheck()
+        page.get_by_role("button", name="保存首页摘要设置").click()
+        expect(page.get_by_text("已保存首页摘要设置。")).to_be_visible()
+
+        held = []
+        page.route("**/api/settings", lambda route: held.append(route))
+        navigation.get_by_role("link", name="首页总览", exact=True).click()
+        # The boards wait for the saved choice instead of showing the one from before saving.
+        expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
+        expect(summaries.locator('[data-module="health"]')).to_have_count(0)
+        held[0].continue_()
+        expect(summaries.locator(".summary-card")).to_have_count(8)
+        expect(summaries.locator('[data-module="health"]')).to_have_count(0)
+
     def test_dashboard_reflows_and_hides_disabled_board_entries(self):
         page = self.page
         page.set_viewport_size({"width": 1440, "height": 900})
