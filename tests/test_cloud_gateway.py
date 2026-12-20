@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -22,6 +23,7 @@ from cloud.gateway import CHUNK_BYTES, configuration
 ORIGIN = "https://lifeos.example.test"
 OWNER = "51cf8b17-6d80-4677-a859-485be430eef4"
 PUBLIC_OWNER = "94b4f184-4e12-4870-81dc-2b7bcd75316d"
+ROOT = Path(__file__).resolve().parents[1]
 PNG = b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWU0AAAAASUVORK5CYII=")
 
 
@@ -42,6 +44,20 @@ class CloudConfigurationTest(unittest.TestCase):
             config = configuration()
             self.assertEqual(config.public_owner, PUBLIC_OWNER)
             self.assertIsNone(config.auth)
+
+    def test_vercel_caches_hashed_assets_but_never_the_entry_points(self):
+        rules = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))["headers"]
+
+        def headers(path):
+            return {header["key"]: header["value"]
+                    for rule in rules if re.fullmatch(rule["source"], path) for header in rule["headers"]}
+
+        # Every build gives its scripts and styles new names, so a cached copy never goes stale.
+        self.assertEqual(headers("/assets/index-CUZtY0VU.js")["Cache-Control"], "public, max-age=31536000, immutable")
+        for path in ("/", "/index.html", "/version.json"):
+            with self.subTest(path=path):
+                self.assertEqual(headers(path)["Cache-Control"], "no-store")
+                self.assertIn("Content-Security-Policy", headers(path))
 
 
 class CloudGatewayTest(unittest.TestCase):
