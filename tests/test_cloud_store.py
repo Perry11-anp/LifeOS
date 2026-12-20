@@ -10,6 +10,8 @@ import unittest
 from unittest.mock import Mock, call, patch
 from uuid import uuid4
 
+from psycopg import Rollback
+
 from backend.database import DATABASE_FILENAME, MIGRATIONS, add_action, connect, list_actions, migrate
 from cloud.store import (
     INSERT_SNAPSHOT,
@@ -25,14 +27,31 @@ from cloud.store import (
 TODAY = date(2026, 11, 26).isoformat()
 
 
+class Transaction:
+    """Stands in for psycopg's transaction block: it commits, or rolls back when the block raised."""
+
+    def __init__(self, connection):
+        self.connection = connection
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, kind, error, trace):
+        (self.connection.commit if kind is None else self.connection.rollback)()
+        return kind is Rollback
+
+
 class SnapshotStoreTests(unittest.TestCase):
     def setUp(self):
         self.owner = uuid4()
         self.connection = Mock()
-        mocked_connect = patch("cloud.store._connect_postgres", return_value=self.connection)
-        mocked_connect.start()
-        self.addCleanup(mocked_connect.stop)
-        self.store = SnapshotStore("unused test DSN")
+        self.connection.transaction.side_effect = lambda: Transaction(self.connection)
+        mocked_pool = patch("psycopg_pool.ConnectionPool")
+        self.pool_class = mocked_pool.start()
+        self.lent = self.pool_class.return_value.connection.return_value
+        self.addCleanup(mocked_pool.stop)
+        self.lent.__enter__.return_value = self.connection
+        self.store = SnapshotStore("host=db.invalid")
         self.old_snapshot = self.snapshot("旧记录")
 
     @staticmethod
@@ -63,11 +82,22 @@ class SnapshotStoreTests(unittest.TestCase):
             self.assertEqual([action["title"] for action in list_actions(first_path, TODAY)], ["旧记录"])
             with self.assertRaises(RuntimeError):
                 workspace.save()
+            # The connection went back to the pool before the request was handled.
+            self.lent.__exit__.assert_called_once()
 
         self.assertFalse(first_path.exists())
         self.connection.execute.assert_called_once_with(SELECT_SNAPSHOT, (None, self.owner), binary=True)
-        self.connection.rollback.assert_called_once_with()
-        self.connection.commit.assert_not_called()
+        self.connection.transaction.assert_not_called()
+
+    def test_connections_use_tls(self):
+        self.connection.execute.return_value.fetchone.return_value = ("7", self.old_snapshot)
+        for dsn, sslmode in (("host=db.invalid", "require"), ("host=db.invalid sslmode=verify-full", "verify-full")):
+            with SnapshotStore(dsn).workspace(str(self.owner), write=False):
+                self.assertEqual(self.pool_class.call_args.kwargs["kwargs"]["sslmode"], sslmode)
+
+        with self.assertRaisesRegex(ValueError, "TLS"):
+            with SnapshotStore("host=db.invalid sslmode=prefer").workspace(str(self.owner), write=False):
+                self.fail("connected without TLS")
 
     def test_save_commits_existing_records_and_new_edit(self):
         self.connection.execute.return_value.fetchone.side_effect = [("7", self.old_snapshot), ("8",)]
@@ -156,67 +186,77 @@ class SnapshotStoreTests(unittest.TestCase):
 
 @unittest.skipUnless(os.environ.get("LIFEOS_TEST_POSTGRES_DSN"), "requires an isolated migrated PostgreSQL database")
 class SnapshotPostgresTests(unittest.TestCase):
+    def setUp(self):
+        self.dsn = os.environ["LIFEOS_TEST_POSTGRES_DSN"]
+        self.owner = str(uuid4())
+        self.addCleanup(self.delete_snapshot)
+
+    def delete_snapshot(self):
+        with closing(_connect_postgres(self.dsn)) as connection:
+            connection.execute("DELETE FROM lifeos_private.sqlite_snapshots WHERE owner_id = %s", (self.owner,))
+            connection.commit()
+
+    def value(self, query, params=None):
+        with closing(_connect_postgres(self.dsn)) as connection:
+            return connection.execute(query, params).fetchone()[0]
+
+    def warm_function(self):
+        store = SnapshotStore(self.dsn)
+        self.addCleanup(store.close)
+        return store
+
+    def write(self, store, title):
+        with store.workspace(self.owner, write=True) as workspace:
+            add_action(workspace.path, title, TODAY)
+            workspace.save()
+
+    def titles(self, store, owner=None):
+        with store.workspace(owner or self.owner, write=False) as workspace:
+            return {row["title"] for row in list_actions(workspace.path, TODAY)}
+
     def test_concurrent_first_writes_on_postgres(self):
-        dsn = os.environ["LIFEOS_TEST_POSTGRES_DSN"]
-        owner, other = uuid4(), uuid4()
-        store = SnapshotStore(dsn)
+        store = self.warm_function()
         start = Barrier(2)
 
         def write(title):
             start.wait(timeout=10)
-            with store.workspace(str(owner), write=True) as workspace:
-                add_action(workspace.path, title, TODAY)
-                workspace.save()
+            self.write(store, title)
 
-        try:
-            with ThreadPoolExecutor(max_workers=2) as executor:
-                list(executor.map(write, ["手机", "电脑"]))
-            with store.workspace(str(owner), write=False) as workspace:
-                self.assertEqual({row["title"] for row in list_actions(workspace.path, TODAY)}, {"手机", "电脑"})
-            with store.workspace(str(other), write=False) as workspace:
-                self.assertEqual(list_actions(workspace.path, TODAY), [])
-        finally:
-            with closing(_connect_postgres(dsn)) as connection:
-                connection.execute("DELETE FROM lifeos_private.sqlite_snapshots WHERE owner_id = %s", (owner,))
-                connection.commit()
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            list(executor.map(write, ["手机", "电脑"]))
+        self.assertEqual(self.titles(store), {"手机", "电脑"})
+        self.assertEqual(self.titles(store, str(uuid4())), set())
 
     def test_warm_functions_never_lose_each_others_saves(self):
-        dsn = os.environ["LIFEOS_TEST_POSTGRES_DSN"]
-        owner = str(uuid4())
         # Two warm functions, each keeping the snapshot it saw last.
-        first, second = SnapshotStore(dsn), SnapshotStore(dsn)
+        first, second = self.warm_function(), self.warm_function()
+        self.write(first, "早餐")
+        self.assertEqual((self.titles(first), self.titles(second)), ({"早餐"}, {"早餐"}))
 
-        def write(store, title):
-            with store.workspace(owner, write=True) as workspace:
-                add_action(workspace.path, title, TODAY)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with first.workspace(self.owner, write=True) as workspace:
+                add_action(workspace.path, "午餐", TODAY)
                 workspace.save()
+                # The second function asks for the snapshot it kept while the first is saving over it.
+                waiting = executor.submit(self.write, second, "晚餐")
+                deadline = monotonic() + 10
+                while not self.value("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                                     "AND query LIKE '%sqlite_snapshots%'"):
+                    self.assertLess(monotonic(), deadline, "the second save did not wait for the first")
+                    sleep(0.02)
+            waiting.result(timeout=10)
+        self.assertEqual((self.titles(first), self.titles(second)), ({"早餐", "午餐", "晚餐"},) * 2)
 
-        def titles(store):
-            with store.workspace(owner, write=False) as workspace:
-                return {row["title"] for row in list_actions(workspace.path, TODAY)}
+    def test_connections_closed_by_the_database_are_replaced(self):
+        since = self.value("SELECT clock_timestamp()")
+        store = self.warm_function()
+        self.write(store, "早餐")
 
-        def saves_waiting():
-            with closing(_connect_postgres(dsn)) as connection:
-                return connection.execute(
-                    "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%sqlite_snapshots%'"
-                ).fetchone()[0]
-
-        try:
-            write(first, "早餐")
-            self.assertEqual((titles(first), titles(second)), ({"早餐"}, {"早餐"}))
-            with ThreadPoolExecutor(max_workers=1) as executor:
-                with first.workspace(owner, write=True) as workspace:
-                    add_action(workspace.path, "午餐", TODAY)
-                    workspace.save()
-                    # The second function asks for the snapshot it kept while the first is saving over it.
-                    waiting = executor.submit(write, second, "晚餐")
-                    deadline = monotonic() + 10
-                    while not saves_waiting():
-                        self.assertLess(monotonic(), deadline, "the second save did not wait for the first")
-                        sleep(0.02)
-                waiting.result(timeout=10)
-            self.assertEqual((titles(first), titles(second)), ({"早餐", "午餐", "晚餐"},) * 2)
-        finally:
-            with closing(_connect_postgres(dsn)) as connection:
-                connection.execute("DELETE FROM lifeos_private.sqlite_snapshots WHERE owner_id = %s", (owner,))
-                connection.commit()
+        # After a long pause, the database may have closed the connections a warm function kept.
+        closed = self.value("""
+            SELECT count(pg_terminate_backend(pid, 5000)) FROM pg_stat_activity
+            WHERE backend_start > %s AND usename = current_user AND pid <> pg_backend_pid()
+        """, (since,))
+        self.assertGreater(closed, 0)
+        self.write(store, "午餐")
+        self.assertEqual(self.titles(store), {"早餐", "午餐"})
