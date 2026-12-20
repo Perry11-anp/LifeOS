@@ -20,7 +20,7 @@
   --ink: #181818;
   --ink-soft: #2b2b2b;
   --muted: #6a6a6a;
-  --faint: #6c6b66;
+  --faint: #6c6c72;
   --canvas: #f2f2f4;
   --surface: #fff;
   --surface-subtle: #f6f6f8;
@@ -121,7 +121,7 @@
   --chrome-glass: rgb(247 247 249 / 72%);
   --glass-nav-surface: rgb(250 250 252 / 70%);
   --modal-backdrop: rgb(24 24 28 / 28%);
-  --dialog-glass: rgb(252 252 250 / 92%);
+  --dialog-glass: rgb(252 252 253 / 92%);
   --card-glass: rgb(255 255 255 / 68%);
   --card-glass-hover: rgb(255 255 255 / 86%);
   --chrome-highlight: none;

@@ -75,6 +75,7 @@ class ThemeBrowserTest(unittest.TestCase):
         expect(control.get_by_role("radio", name="跟随系统", exact=True)).to_be_checked()
         control.get_by_role("radio", name="浅色", exact=True).check()
         expect(root).to_have_attribute("data-theme", "light")
+        expect(page.locator('meta[name="theme-color"]').first).to_have_attribute("content", "#f2f2f4")
         page.reload()
         expect(root).to_have_attribute("data-theme", "light")
         expect(control.get_by_role("radio", name="浅色", exact=True)).to_be_checked()

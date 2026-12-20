@@ -72,7 +72,7 @@
 
 | 类别 | 变量 | 用途 |
 | --- | --- | --- |
-| 文字 | `--ink` / `--muted` / `--faint` | 主文字 `#181818`、次要 `#6A6A6A`、弱化 `#6C6B66` |
+| 文字 | `--ink` / `--muted` / `--faint` | 主文字 `#181818`、次要 `#6A6A6A`、弱化 `#6C6C72` |
 | 中性色 | `--canvas` / `--surface` / `--surface-subtle` / `--surface-hover` | 页面底色、卡片、次级底色、悬停 |
 | 描边 | `--line` / `--line-strong` | 卡片与控件边框 |
 | 强调色 | `--accent` / `--accent-ink` / `--on-accent` | 唯一的强调色。`--accent` 只作填充（主按钮、勾选框），填充上的文字和对勾用 `--on-accent`；文字、图标、描边和进度条用 `--accent-ink`。浅底 `--accent-soft`、描边 `--accent-line`、光晕 `--accent-glow` 和接触阴影 `--accent-shadow` 用 `color-mix()` 从这两个颜色调出，不单独取值 |
