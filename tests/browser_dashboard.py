@@ -219,6 +219,21 @@ class DashboardBrowserTest(unittest.TestCase):
         expect(source_link).to_be_focused()
         self.assertEqual(page.evaluate("window.scrollY"), scroll_before)
 
+    def test_board_entries_are_read_with_the_settings_and_hidden_failures_stay_quiet(self):
+        page = self.page
+        response = page.request.patch(f"{self.origin}/api/settings", data={"homeSummaries": ["dreams", "career"]})
+        self.assertTrue(response.ok, response.text())
+        held_settings = []
+        page.route("**/api/settings", lambda route: held_settings.append(route))
+        page.route("**/api/hobbies", lambda route: route.fulfill(status=503, json={"error": "暂不可用"}))
+        # The settings only choose which cards show, so the modules are requested before they arrive.
+        with page.expect_request("**/api/career", timeout=5000):
+            page.goto(self.origin)
+        held_settings[0].continue_()
+        summaries = page.get_by_role("region", name="模块摘要")
+        expect(summaries.locator(".summary-card")).to_have_count(2)
+        expect(summaries.get_by_role("alert")).to_have_count(0)
+
     def test_dashboard_reflows_and_hides_disabled_board_entries(self):
         page = self.page
         page.set_viewport_size({"width": 1440, "height": 900})

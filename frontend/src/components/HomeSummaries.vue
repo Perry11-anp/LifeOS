@@ -183,31 +183,30 @@ const cards = computed(() => summaryModules.flatMap((module) => {
 const available = computed(() => !loading.value && (cards.value.length > 0 || Boolean(error.value)))
 watch(available, (value) => emit('availability', value), { immediate: true })
 
+// Resolves to the error message of a failed read, so a hidden module's failure is never reported.
+function settle<T>(read: Promise<T>, show: (data: T) => void) {
+  return read.then(show).then(() => '', (cause: Error) => cause.message)
+}
+
 async function loadSummaries() {
   error.value = ''
+  // The settings only choose which cards show, so every module is read at the same time as them.
+  const planningRead = settle(readPlanning(), (data) => { planning.value = data })
+  const reads: Record<SummaryModule, Promise<string>> = {
+    dreams: planningRead,
+    'annual-plan': planningRead,
+    career: settle(readCareer(), (data) => { career.value = data }),
+    health: settle(readHealth(), (data) => { health.value = data }),
+    wealth: settle(readWealthSummary(), (data) => { wealth.value = data }),
+    practice: settle(readPractice(), (data) => { practice.value = data }),
+    learning: settle(readLearning(), (data) => { learning.value = data }),
+    hobbies: settle(readHobbies(), (data) => { hobbies.value = data }),
+    moments: settle(readMoments(), (data) => { moments.value = data }),
+  }
   try {
-    const settings = await readSettings()
-    visible.value = settings.homeSummaries
-    const results = await Promise.allSettled([
-      visible.value.some((name) => name === 'dreams' || name === 'annual-plan')
-        ? readPlanning().then((data) => { planning.value = data }) : undefined,
-      visible.value.includes('practice')
-        ? readPractice().then((data) => { practice.value = data }) : undefined,
-      visible.value.includes('wealth')
-        ? readWealthSummary().then((data) => { wealth.value = data }) : undefined,
-      visible.value.includes('career')
-        ? readCareer().then((data) => { career.value = data }) : undefined,
-      visible.value.includes('health')
-        ? readHealth().then((data) => { health.value = data }) : undefined,
-      visible.value.includes('learning')
-        ? readLearning().then((data) => { learning.value = data }) : undefined,
-      visible.value.includes('hobbies')
-        ? readHobbies().then((data) => { hobbies.value = data }) : undefined,
-      visible.value.includes('moments')
-        ? readMoments().then((data) => { moments.value = data }) : undefined,
-    ])
-    const failed = results.find((result) => result.status === 'rejected')
-    if (failed) error.value = (failed.reason as Error).message
+    visible.value = (await readSettings()).homeSummaries
+    const failures = await Promise.all(visible.value.map((name) => reads[name]))
+    error.value = failures.find(Boolean) ?? ''
   } catch (cause) {
     error.value = (cause as Error).message
   } finally {
