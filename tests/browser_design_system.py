@@ -121,6 +121,8 @@ class DesignSystemBrowserTest(unittest.TestCase):
             self.assertTrue(response.ok, response.text())
         page.goto(self.origin)
         expect(page.get_by_role("region", name="今日事项")).to_be_visible()
+        # The board cards load separately from the day panel; measure once they are there.
+        expect(page.locator('[data-module="career"]')).to_be_visible()
         layout = page.evaluate("""() => {
             const box = (selector) => document.querySelector(selector).getBoundingClientRect()
             const annual = box('[data-module="annual-plan"]')
