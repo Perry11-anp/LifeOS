@@ -27,6 +27,12 @@ class FormDialogBrowserTest(unittest.TestCase):
         expect(page.get_by_role("heading", name="理想看板")).to_be_visible()
         return page
 
+    @staticmethod
+    def settled(dialog):
+        # Reduced motion shortens the entrance to 0.01ms but does not skip it: measure after it ends.
+        dialog.evaluate("(element) => Promise.all(element.getAnimations().map((animation) => animation.finished))")
+        return dialog
+
     def test_desktop_dialog_creates_and_edits_a_dream_without_losing_typed_text(self):
         page = self.open_dreams(viewport={"width": 1440, "height": 900})
         add = page.get_by_role("button", name="新建理想")
@@ -34,7 +40,7 @@ class FormDialogBrowserTest(unittest.TestCase):
         dialog = page.get_by_role("dialog", name="新建理想")
         name = dialog.get_by_label("理想名称")
         expect(name).to_be_focused()
-        box = dialog.bounding_box()
+        box = self.settled(dialog).bounding_box()
         self.assertAlmostEqual(box["x"] + box["width"] / 2, 720, delta=1)
         self.assertAlmostEqual(box["y"] + box["height"] / 2, 450, delta=1)
 
@@ -130,7 +136,7 @@ class FormDialogBrowserTest(unittest.TestCase):
         dialog = page.get_by_role("dialog", name="新建理想")
         save = dialog.get_by_role("button", name="保存理想")
         expect(save).to_have_text("保存", use_inner_text=True)
-        layout = dialog.evaluate("""(dialog) => {
+        layout = self.settled(dialog).evaluate("""(dialog) => {
             const box = (element) => element.getBoundingClientRect().toJSON()
             const button = (label) => [...dialog.querySelectorAll('button')].find((item) => item.innerText.trim() === label)
             return {
