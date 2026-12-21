@@ -4,6 +4,7 @@ import type { Action } from '../api'
 import { saveLibraryAction } from '../library'
 import ActionRow from './ActionRow.vue'
 import ActionLinkPicker from './ActionLinkPicker.vue'
+import FormDialog from './FormDialog.vue'
 import TaskProgress from './TaskProgress.vue'
 
 const props = defineProps<{
@@ -39,20 +40,11 @@ async function submit() {
       <button class="secondary-button" type="button" @click="draft = { title: '', date: today }; error = ''">{{ label }}</button>
     </div>
     <TaskProgress label="行动完成进度" :completed="completedActions" :total="actions.length" empty="还没有安排的行动。" />
-    <form v-if="draft" class="planning-form" @submit.prevent="submit">
-      <label>行动名称<input v-model="draft.title" maxlength="200" required /></label>
-      <label>执行日期<input v-model="draft.date" type="date" required /></label>
-      <div class="planning-actions planning-wide">
-        <button class="primary-button" type="submit" :disabled="saving">保存行动</button>
-        <button class="secondary-button" type="button" @click="draft = undefined; error = ''">取消</button>
-      </div>
-    </form>
     <ActionLinkPicker
       :source="{ kind: source.kind, sourceId: source.kind === 'learning' ? source.resourceId : source.hobbyId }"
       :disabled="saving"
       @updated="emit('updated')"
     />
-    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
     <ul v-if="actions.length" class="planning-action-list">
       <ActionRow
         v-for="action in actions"
@@ -65,5 +57,14 @@ async function submit() {
         @deleted="emit('updated')"
       />
     </ul>
+    <FormDialog
+      :open="Boolean(draft)" :title="label" submit-label="保存行动" :busy="saving" :error="error"
+      @submit="submit" @close="draft = undefined"
+    >
+      <template v-if="draft">
+        <label>行动名称<input v-model="draft.title" maxlength="200" required /></label>
+        <label>执行日期<input v-model="draft.date" type="date" required /></label>
+      </template>
+    </FormDialog>
   </section>
 </template>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import FormDialog from '../components/FormDialog.vue'
 import RowActions from '../components/RowActions.vue'
 import { readMoments, saveMoment, useLibraryRecords } from '../library'
 import type { Moment } from '../library'
@@ -11,10 +12,9 @@ import { useQuickCreate } from '../quick-create'
 
 const route = useRoute()
 const router = useRouter()
-const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readMoments)
+const { data, loadingError, formError, saving, load, submit } = useLibraryRecords(readMoments)
 const selectedYear = ref<number | ''>('')
 const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId: number | null }>()
-const momentComposer = useTemplateRef<HTMLFormElement>('moment-composer')
 const originalGoalId = computed(() => data.value?.moments.find((record) => record.id === form.value?.id)?.goalId)
 const goalChoices = computed(() => data.value?.goals.filter((goal) => goal.completed || goal.id === originalGoalId.value) ?? [])
 const linkedMoment = computed(() => data.value?.moments.find((record) => String(record.id) === route.query.moment))
@@ -37,13 +37,13 @@ function openMoment(record?: Moment) {
     year: record?.year ?? Number(data.value?.today.slice(0, 4)), date: record?.date ?? '',
     significance: record?.significance ?? '', goalId: record ? record.goalId : goal?.id ?? null,
   }
-  error.value = ''
+  formError.value = ''
 }
 
 watch([data, () => route.query.goal], ([loaded, goal]) => {
   if (loaded && goal && !form.value) openMoment()
 })
-useQuickCreate('moments', () => Boolean(data.value && !loadingError.value && !saving.value), () => openMoment(), momentComposer)
+useQuickCreate('moments', () => Boolean(data.value && !loadingError.value && !saving.value), () => openMoment())
 
 async function closeForm() {
   form.value = undefined
@@ -67,7 +67,7 @@ function submitMoment() {
     }, id)
     if (selectedYear.value) selectedYear.value = saved.year
     await closeForm()
-  })
+  }, formError)
 }
 </script>
 
@@ -84,39 +84,13 @@ function submitMoment() {
         <h2 id="timeline-heading">成长时间线</h2>
         <AddButton label="记录重要时刻" @click="openMoment()" />
       </div>
-      <form
-        v-if="form" ref="moment-composer" class="planning-form planning-subsection"
-        :aria-label="form.id ? '更正重要时刻' : '记录重要时刻'"
-        tabindex="-1" @submit.prevent="submitMoment"
-      >
-        <label class="planning-wide">时刻名称<input v-model="form.title" maxlength="200" required /></label>
-        <label>发生年份<input v-model.number="form.year" type="number" min="1" max="9999" required /></label>
-        <label>具体日期（可空）
-          <input v-model="form.date" type="date" @change="form.date && (form.year = Number(form.date.slice(0, 4)))" />
-        </label>
-        <label class="planning-wide">意义<textarea v-model="form.significance" rows="4" maxlength="8000" /></label>
-        <label class="planning-wide">
-          关联年度目标
-          <select v-model="form.goalId" :disabled="saving">
-            <option :value="null">不关联年度目标</option>
-            <option v-for="goal in goalChoices" :key="goal.id" :value="goal.id">
-              {{ goal.year }} 年 · {{ goal.title }}{{ goal.completed ? '' : '（已关联，目标已重新打开）' }}
-            </option>
-          </select>
-        </label>
-        <div class="planning-actions planning-wide">
-          <button class="primary-button" type="submit" :disabled="saving">保存时刻</button>
-          <button class="secondary-button" type="button" @click="closeForm">取消</button>
-        </div>
-      </form>
-      <p v-if="error" class="error-message" role="alert">{{ error }}</p>
       <label v-if="years.length" class="planning-controls year-select">筛选年份
         <select v-model="selectedYear">
           <option value="">全部年份</option>
           <option v-for="year in years" :key="year" :value="year">{{ year }} 年</option>
         </select>
       </label>
-      <p v-else-if="!form" class="planning-empty">暂无重要时刻。</p>
+      <p v-else class="planning-empty">暂无重要时刻。</p>
       <div v-if="timeline.length" class="record-board" aria-label="重要时刻看板" role="group">
         <section v-for="year in timeline" :key="year" class="record-board-column" :aria-label="`${year} 年`">
           <h3>{{ year }} 年</h3>
@@ -148,6 +122,28 @@ function submitMoment() {
         </section>
       </div>
     </section>
+    <FormDialog
+      :open="Boolean(form)" :title="form?.id ? '更正重要时刻' : '记录重要时刻'" submit-label="保存时刻"
+      :busy="saving" :error="formError" @submit="submitMoment" @close="closeForm"
+    >
+      <template v-if="form">
+        <label>时刻名称<input v-model="form.title" maxlength="200" required /></label>
+        <label>发生年份<input v-model.number="form.year" type="number" min="1" max="9999" required /></label>
+        <label>具体日期（可空）
+          <input v-model="form.date" type="date" @change="form.date && (form.year = Number(form.date.slice(0, 4)))" />
+        </label>
+        <label>意义<textarea v-model="form.significance" rows="4" maxlength="8000" /></label>
+        <label>
+          关联年度目标
+          <select v-model="form.goalId" :disabled="saving">
+            <option :value="null">不关联年度目标</option>
+            <option v-for="goal in goalChoices" :key="goal.id" :value="goal.id">
+              {{ goal.year }} 年 · {{ goal.title }}{{ goal.completed ? '' : '（已关联，目标已重新打开）' }}
+            </option>
+          </select>
+        </label>
+      </template>
+    </FormDialog>
   </div>
 </template>
 

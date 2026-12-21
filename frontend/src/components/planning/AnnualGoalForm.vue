@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { saveAnnualGoal } from '../../planning'
 import type { AnnualGoal, Dream } from '../../planning'
+import FormDialog from '../FormDialog.vue'
 
 const props = defineProps<{ year: number; dreams: Dream[]; goal?: AnnualGoal; initialDreamId?: number }>()
 const emit = defineEmits<{ saved: [goal: AnnualGoal]; cancelled: [] }>()
@@ -48,8 +49,11 @@ async function submit() {
 </script>
 
 <template>
-  <form class="planning-form" @submit.prevent="submit">
-    <label class="planning-wide">年度目标名称<input v-model="draft.title" maxlength="200" :readonly="pending" required /></label>
+  <FormDialog
+    open :title="goal ? '编辑年度目标' : '新建年度目标'" submit-label="保存年度目标" :submit-disabled="!draft.title.trim()"
+    :busy="pending" :error="errorMessage" @submit="submit" @close="emit('cancelled')"
+  >
+    <label>年度目标名称<input v-model="draft.title" maxlength="200" :readonly="pending" required /></label>
     <label>
       关联理想
       <select v-model="draft.dreamId" aria-label="关联理想" :disabled="pending">
@@ -59,20 +63,15 @@ async function submit() {
     </label>
     <label>优先级<input v-model.trim="draft.priority" maxlength="50" :readonly="pending" /></label>
     <label class="planning-check"><input v-model="quantitative" type="checkbox" :disabled="pending" /> 数量型目标</label>
-    <label class="planning-wide">达成标准<textarea v-model="draft.criteria" rows="2" maxlength="2000" :readonly="pending"></textarea></label>
+    <label>达成标准<textarea v-model="draft.criteria" rows="2" maxlength="2000" :readonly="pending"></textarea></label>
     <template v-if="quantitative">
-      <label class="planning-wide">单位<input v-model="draft.unit" maxlength="50" :readonly="pending" required /></label>
+      <label>单位<input v-model="draft.unit" maxlength="50" :readonly="pending" required /></label>
       <label>目标值<input v-model.number="draft.target" type="number" min="0" step="any" :readonly="pending" required /></label>
       <label>已达成值<input v-model.number="draft.achieved" type="number" min="0" step="any" :readonly="pending" placeholder="0" /></label>
     </template>
-    <label class="planning-wide">阶段成果<textarea v-model="draft.progress" rows="3" maxlength="2000" :readonly="pending"></textarea></label>
-    <label v-if="!quantitative" class="planning-check planning-wide">
+    <label>阶段成果<textarea v-model="draft.progress" rows="3" maxlength="2000" :readonly="pending"></textarea></label>
+    <label v-if="!quantitative" class="planning-check">
       <input v-model="draft.completed" type="checkbox" :disabled="pending" /> 年度目标已完成
     </label>
-    <div class="planning-actions planning-wide">
-      <button type="submit" class="primary-button" :disabled="pending || !draft.title.trim()">保存年度目标</button>
-      <button type="button" class="secondary-button" :disabled="pending" @click="emit('cancelled')">取消</button>
-    </div>
-    <p v-if="errorMessage" class="error-message planning-wide" role="alert">{{ errorMessage }}</p>
-  </form>
+  </FormDialog>
 </template>

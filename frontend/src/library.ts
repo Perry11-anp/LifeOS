@@ -79,6 +79,7 @@ export function useLibraryRecords<T>(read: () => Read<T>) {
   const data = shallowRef<T>()
   const loadingError = ref('')
   const error = ref('')
+  const formError = ref('')
   const saving = ref(false)
 
   async function load() {
@@ -93,22 +94,23 @@ export function useLibraryRecords<T>(read: () => Read<T>) {
     }
   }
 
-  async function submit(save: () => Promise<void>) {
+  // A save from a form dialog passes `formError`, so its failure shows in the dialog that stays open.
+  async function submit(save: () => Promise<void>, failure = error) {
     if (saving.value) return
     saving.value = true
-    error.value = ''
+    failure.value = ''
     try {
       await save()
       await load()
     } catch (cause) {
-      error.value = (cause as Error).message
+      failure.value = (cause as Error).message
     } finally {
       saving.value = false
     }
   }
 
   onMounted(load)
-  return { data, loadingError, error, saving, load, submit }
+  return { data, loadingError, error, formError, saving, load, submit }
 }
 
 export function saveCollection(module: 'learning-directions' | 'hobbies', values: Omit<Collection, 'id'>, id?: number) {

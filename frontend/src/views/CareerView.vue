@@ -5,6 +5,7 @@ import { updateAction } from '../api'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import FormDialog from '../components/FormDialog.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import ActionLinkPicker from '../components/ActionLinkPicker.vue'
 import RowActions from '../components/RowActions.vue'
@@ -22,6 +23,7 @@ const data = ref<Awaited<ReturnType<typeof readCareer>>>()
 const loadError = ref('')
 const saving = ref(false)
 const error = ref('')
+const formError = ref('')
 const selectedProjectHeading = useTemplateRef<HTMLElement>('selected-project')
 const selectedContactHeading = useTemplateRef<HTMLElement>('selected-contact')
 focusInitialDashboardRecord(() => selectedProjectHeading.value ?? selectedContactHeading.value)
@@ -82,7 +84,7 @@ function editProject(project?: Project) {
     name: project?.name ?? '', status: project?.status ?? 'planned', delivery: project?.delivery ?? '',
     deadline: project?.deadline ?? '', nextStep: project?.nextStep ?? '', actionDate: project?.actionDate ?? '',
   }
-  error.value = ''
+  formError.value = ''
 }
 
 function editContact(contact?: Contact) {
@@ -90,7 +92,7 @@ function editContact(contact?: Contact) {
     name: contact?.name ?? '', background: contact?.background ?? '',
     frequency: contact?.frequency ?? null, nextDate: contact?.nextDate ?? '',
   }
-  error.value = ''
+  formError.value = ''
 }
 
 function editCommunication(record?: Communication) {
@@ -107,7 +109,7 @@ function editCommunication(record?: Communication) {
     id: record?.id, contactId: contact.id, date: record?.date ?? today, notes: record?.notes ?? '',
     nextDate: '', actionId: record ? undefined : actionId, linked: Boolean(record?.actionId),
   }
-  error.value = ''
+  formError.value = ''
 }
 
 function useFrequency() {
@@ -131,15 +133,16 @@ async function load() {
   }
 }
 
-async function submit(operation: () => Promise<void>) {
+// A save from a form dialog passes `formError`, so its failure shows in the dialog that stays open.
+async function submit(operation: () => Promise<void>, failure = error) {
   if (saving.value) return
   saving.value = true
-  error.value = ''
+  failure.value = ''
   try {
     await operation()
     await load()
   } catch (cause) {
-    error.value = (cause as Error).message
+    failure.value = (cause as Error).message
   } finally {
     saving.value = false
   }
@@ -154,7 +157,7 @@ function submitProject() {
     }, selectedProject.value?.id)
     await router.replace({ name: 'career', query: { project: project.id } })
     projectForm.value = undefined
-  })
+  }, formError)
 }
 
 function submitContact() {
@@ -166,7 +169,7 @@ function submitContact() {
     }, selectedContact.value?.id)
     await router.replace({ name: 'career', query: { contact: contact.id } })
     contactForm.value = undefined
-  })
+  }, formError)
 }
 
 function submitCommunication() {
@@ -181,7 +184,7 @@ function submitCommunication() {
     }
     await router.replace({ name: 'career', query: { contact: contact.id } })
     communicationForm.value = undefined
-  })
+  }, formError)
 }
 
 function moveCommunicationToContact(id: number) {
@@ -315,7 +318,7 @@ onMounted(() => {
         </section>
       </div>
 
-      <section v-if="selectedProject && !projectForm" class="planning-subsection" aria-labelledby="selected-project">
+      <section v-if="selectedProject" class="planning-subsection" aria-labelledby="selected-project">
         <div class="planning-header">
           <h3 id="selected-project" ref="selected-project" tabindex="-1">{{ selectedProject.name }}</h3>
           <div class="planning-actions">
@@ -409,22 +412,6 @@ onMounted(() => {
         </section>
       </section>
 
-      <form v-if="projectForm" class="planning-form planning-subsection" aria-label="项目资料" @submit.prevent="submitProject">
-        <label>项目名称<input v-model="projectForm.name" maxlength="200" required /></label>
-        <label>项目阶段
-          <select v-model="projectForm.status">
-            <option v-for="stage in projectStages" :key="stage.id" :value="stage.id">{{ stage.label }}</option>
-          </select>
-        </label>
-        <label class="planning-wide">交付成果<textarea v-model="projectForm.delivery" rows="2" maxlength="2000" /></label>
-        <label>截止日期<input v-model="projectForm.deadline" type="date" /></label>
-        <label>下一步执行日期<input v-model="projectForm.actionDate" type="date" /></label>
-        <label class="planning-wide">下一步<input v-model="projectForm.nextStep" maxlength="200" :required="Boolean(projectForm.actionDate)" /></label>
-        <div class="planning-actions planning-wide">
-          <button class="primary-button" type="submit" :disabled="saving">保存项目</button>
-          <button class="secondary-button" type="button" @click="projectForm = undefined">取消</button>
-        </div>
-      </form>
     </section>
 
     <section class="panel planning-panel" aria-labelledby="contacts">
@@ -441,17 +428,6 @@ onMounted(() => {
         </li>
       </ul>
       <p v-else class="planning-empty">暂无联系人</p>
-
-      <form v-if="contactForm" class="planning-form planning-subsection" aria-label="联系人资料" @submit.prevent="submitContact">
-        <label>联系人姓名<input v-model="contactForm.name" maxlength="190" required /></label>
-        <label>联系频率（天）<input v-model.number="contactForm.frequency" type="number" min="1" max="3650" /></label>
-        <label class="planning-wide">认识背景<textarea v-model="contactForm.background" rows="2" maxlength="2000" /></label>
-        <label>下次跟进日期<input v-model="contactForm.nextDate" type="date" /></label>
-        <div class="planning-actions planning-wide">
-          <button class="primary-button" type="submit" :disabled="saving">保存联系人</button>
-          <button class="secondary-button" type="button" @click="contactForm = undefined">取消</button>
-        </div>
-      </form>
 
       <section v-if="selectedContact" class="planning-subsection" aria-labelledby="selected-contact">
         <div class="planning-header">
@@ -484,27 +460,8 @@ onMounted(() => {
           pending-only
           @updated="load"
         />
-        <form v-if="communicationForm" class="planning-form" aria-label="沟通记录" @submit.prevent="submitCommunication">
-          <label>沟通日期<input v-model="communicationForm.date" type="date" required /></label>
-          <label>沟通所属联系人
-            <select v-model="communicationForm.contactId" :disabled="saving || communicationForm.linked" @change="communicationForm.actionId = undefined" required>
-              <option v-for="item in data.contacts" :key="item.id" :value="item.id">{{ item.name }}</option>
-            </select>
-          </label>
-          <label v-if="!communicationForm.id">安排下次跟进<input v-model="communicationForm.nextDate" type="date" /></label>
-          <label class="planning-wide">沟通要点<textarea v-model="communicationForm.notes" rows="3" maxlength="2000" required /></label>
-          <p v-if="communicationForm.actionId" class="planning-meta planning-wide">保存时将完成所关联的跟进事项。</p>
-          <p v-else-if="communicationForm.linked" class="planning-meta planning-wide">这条记录的联系人与已完成的跟进事项相同。</p>
-          <div class="planning-actions planning-wide">
-            <button class="primary-button" type="submit" :disabled="saving">保存沟通</button>
-            <button v-if="communicationContact?.frequency && !communicationForm.id" class="secondary-button" type="button" @click="useFrequency">
-              按频率填写下次日期
-            </button>
-            <button class="secondary-button" type="button" @click="communicationForm = undefined">取消</button>
-          </div>
-        </form>
         <MoveRecordForm
-          v-else :key="selectedContact.id" label="其他联系人的独立沟通" button="移入现有沟通"
+          :key="selectedContact.id" label="其他联系人的独立沟通" button="移入现有沟通"
           :choices="otherCommunications" :saving="saving" @move="moveCommunicationToContact"
         />
         <div class="planning-subsection">
@@ -531,6 +488,54 @@ onMounted(() => {
       </section>
     </section>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <FormDialog
+      :open="Boolean(projectForm)" :title="selectedProject ? '编辑项目' : '新建项目'" submit-label="保存项目"
+      :busy="saving" :error="formError" @submit="submitProject" @close="projectForm = undefined"
+    >
+      <template v-if="projectForm">
+        <label>项目名称<input v-model="projectForm.name" maxlength="200" required /></label>
+        <label>项目阶段
+          <select v-model="projectForm.status">
+            <option v-for="stage in projectStages" :key="stage.id" :value="stage.id">{{ stage.label }}</option>
+          </select>
+        </label>
+        <label>交付成果<textarea v-model="projectForm.delivery" rows="2" maxlength="2000" /></label>
+        <label>截止日期<input v-model="projectForm.deadline" type="date" /></label>
+        <label>下一步执行日期<input v-model="projectForm.actionDate" type="date" /></label>
+        <label>下一步<input v-model="projectForm.nextStep" maxlength="200" :required="Boolean(projectForm.actionDate)" /></label>
+      </template>
+    </FormDialog>
+    <FormDialog
+      :open="Boolean(contactForm)" :title="selectedContact ? '编辑联系人' : '新建联系人'" submit-label="保存联系人"
+      :busy="saving" :error="formError" @submit="submitContact" @close="contactForm = undefined"
+    >
+      <template v-if="contactForm">
+        <label>联系人姓名<input v-model="contactForm.name" maxlength="190" required /></label>
+        <label>联系频率（天）<input v-model.number="contactForm.frequency" type="number" min="1" max="3650" /></label>
+        <label>认识背景<textarea v-model="contactForm.background" rows="2" maxlength="2000" /></label>
+        <label>下次跟进日期<input v-model="contactForm.nextDate" type="date" /></label>
+      </template>
+    </FormDialog>
+    <FormDialog
+      :open="Boolean(communicationForm)" :title="communicationForm?.id ? '更正沟通' : '记录沟通'" submit-label="保存沟通"
+      :busy="saving" :error="formError" @submit="submitCommunication" @close="communicationForm = undefined"
+    >
+      <template v-if="communicationForm">
+        <label>沟通日期<input v-model="communicationForm.date" type="date" required /></label>
+        <label>沟通所属联系人
+          <select v-model="communicationForm.contactId" :disabled="saving || communicationForm.linked" @change="communicationForm.actionId = undefined" required>
+            <option v-for="item in data.contacts" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <label v-if="!communicationForm.id">安排下次跟进<input v-model="communicationForm.nextDate" type="date" /></label>
+        <div v-if="communicationContact?.frequency && !communicationForm.id" class="planning-actions">
+          <button class="secondary-button" type="button" @click="useFrequency">按频率填写下次日期</button>
+        </div>
+        <label>沟通要点<textarea v-model="communicationForm.notes" rows="3" maxlength="2000" required /></label>
+        <p v-if="communicationForm.actionId" class="planning-meta">保存时将完成所关联的跟进事项。</p>
+        <p v-else-if="communicationForm.linked" class="planning-meta">这条记录的联系人与已完成的跟进事项相同。</p>
+      </template>
+    </FormDialog>
   </div>
 </template>
 

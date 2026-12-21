@@ -281,14 +281,14 @@ class ResponsiveNavigationBrowserTest(unittest.TestCase):
                 page.wait_for_url(lambda url: "goal=" in url and "year=" in url)
                 goal_url = page.url
                 select_action("新建年度目标")
-                goal_composer = page.get_by_role("region", name="新建年度目标", exact=True)
-                expect(goal_composer).to_be_focused()
+                goal_composer = page.get_by_role("dialog", name="新建年度目标", exact=True)
+                expect(goal_composer.get_by_label("年度目标名称", exact=True)).to_be_focused()
                 expect(page).to_have_url(goal_url)
                 goal_composer.get_by_role("button", name="取消", exact=True).tap()
                 expect(goal_composer).to_be_hidden()
 
                 select_action("添加健康记录")
-                record_form = page.get_by_role("form", name="健康数据")
+                record_form = page.get_by_role("dialog", name="记录健康数据")
                 record_form.get_by_label("体重（公斤）", exact=True).fill("68.5")
                 record_form.get_by_role("button", name="保存健康记录", exact=True).tap()
                 expect(record_form).to_be_hidden()

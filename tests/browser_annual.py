@@ -192,8 +192,10 @@ class AnnualPlanBrowserTest(unittest.TestCase):
 
                 edit_action = month.get_by_role("listitem").filter(has=page.get_by_text("录制第二稿", exact=True))
                 edit_action.get_by_role("button", name="更正行动").click()
-                edit_action.get_by_role("checkbox", name="行动已完成").check()
-                edit_action.get_by_role("button", name="保存行动").click()
+                action_dialog = page.get_by_role("dialog", name="更正行动")
+                action_dialog.get_by_role("checkbox", name="行动已完成").check()
+                action_dialog.get_by_role("button", name="保存行动").click()
+                expect(action_dialog).to_have_count(0)
                 progress(month, "月目标行动完成进度", 2, 2)
                 expect(month_link("录制曲子")).to_contain_text("2/2 项行动")
                 progress(details, "关联行动进度", 3, 3)
@@ -201,8 +203,10 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 progress(goals, "年度目标完成进度", 1, 2)
 
                 details.get_by_role("button", name="编辑年度目标").click()
-                details.get_by_label("已达成值", exact=True).fill("5")
-                details.get_by_role("button", name="保存年度目标").click()
+                goal_dialog = page.get_by_role("dialog", name="编辑年度目标")
+                goal_dialog.get_by_label("已达成值", exact=True).fill("5")
+                goal_dialog.get_by_role("button", name="保存年度目标").click()
+                expect(goal_dialog).to_have_count(0)
                 progress(goals, "年度目标完成进度", 2, 2)
                 expect(item).to_contain_text("5/5 首")
                 page.reload()
@@ -320,11 +324,11 @@ class AnnualPlanBrowserTest(unittest.TestCase):
                 page.mouse.wheel(0, 400)
                 expect(goals).to_be_in_viewport()
 
+                # The new goal opens in a dialog over the page, so the chosen goal stays selected behind it.
                 page.get_by_role("button", name="新建年度目标", exact=True).click()
-                composer = page.get_by_role("region", name="新建年度目标")
-                expect(composer).to_be_visible()
-                self.assertGreaterEqual(composer.bounding_box()["x"], list_box["x"] + list_box["width"])
-                expect(goals.locator('[aria-current="true"]')).to_have_count(0)
+                composer = page.get_by_role("dialog", name="新建年度目标")
+                expect(composer.get_by_label("年度目标名称", exact=True)).to_be_focused()
+                expect(goals.get_by_role("link", name=re.compile("^目标 12"))).to_have_attribute("aria-current", "true")
 
                 phone, phone_requests = local_page(
                     browser, origin, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,

@@ -5,6 +5,7 @@ import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
 import CloudWorkImage from '../components/CloudWorkImage.vue'
+import FormDialog from '../components/FormDialog.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import RowActions from '../components/RowActions.vue'
@@ -14,7 +15,7 @@ import { cloudMode } from '../transport'
 
 const route = useRoute()
 const router = useRouter()
-const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readHobbies)
+const { data, loadingError, error, formError, saving, load, submit } = useLibraryRecords(readHobbies)
 const hobby = computed(() => data.value?.hobbies.find((item) => String(item.id) === route.query.hobby))
 const entries = computed(() => data.value?.entries.filter((item) => item.hobbyId === hobby.value?.id) ?? [])
 const otherEntries = computed(() => data.value?.entries.filter((item) => item.hobbyId !== hobby.value?.id)
@@ -33,7 +34,7 @@ watch(() => route.query.hobby, () => {
 
 function openHobby(item?: Collection) {
   hobbyForm.value = { id: item?.id, name: item?.name ?? '', description: item?.description ?? '' }
-  error.value = ''
+  formError.value = ''
 }
 
 function openEntry(item?: HobbyEntry) {
@@ -43,7 +44,7 @@ function openEntry(item?: HobbyEntry) {
     date: item?.date ?? data.value?.today ?? '', notes: item?.notes ?? '', location: item?.location ?? '',
     rating: item?.rating ?? '', attachmentId: item?.attachmentId ?? null,
   }
-  error.value = ''
+  formError.value = ''
 }
 
 function pickImage(event: Event) {
@@ -58,7 +59,7 @@ function submitHobby() {
     const item = await saveCollection('hobbies', values, id)
     hobbyForm.value = undefined
     await router.replace({ name: 'hobbies', query: { hobby: item.id } })
-  })
+  }, formError)
 }
 
 function submitEntry() {
@@ -72,7 +73,7 @@ function submitEntry() {
     }, id)
     entryForm.value = undefined
     if (entry.hobbyId !== hobby.value?.id) await router.replace({ name: 'hobbies', query: { hobby: entry.hobbyId } })
-  })
+  }, formError)
 }
 
 function moveEntry(id: number) {
@@ -117,15 +118,7 @@ function pictureDeleted(id: number) {
           </RouterLink>
         </li>
       </ul>
-      <p v-else-if="!hobbyForm" class="planning-empty">创建一个爱好，保存相关活动与作品。</p>
-      <form v-if="hobbyForm" class="planning-form planning-subsection" @submit.prevent="submitHobby">
-        <label>爱好名称<input v-model="hobbyForm.name" maxlength="200" required /></label>
-        <label class="planning-wide">爱好说明<textarea v-model="hobbyForm.description" rows="2" maxlength="2000" /></label>
-        <div class="planning-wide planning-actions">
-          <button class="primary-button" type="submit" :disabled="saving">保存爱好</button>
-          <button class="secondary-button" type="button" @click="hobbyForm = undefined">取消</button>
-        </div>
-      </form>
+      <p v-else class="planning-empty">创建一个爱好，保存相关活动与作品。</p>
     </section>
     <section v-if="hobby" class="panel planning-panel" aria-label="爱好详情">
       <div class="planning-header">
@@ -142,34 +135,9 @@ function pictureDeleted(id: number) {
       </div>
       <p v-if="hobby.description" class="planning-empty">{{ hobby.description }}</p>
       <MoveRecordForm
-        v-if="!entryForm" :key="hobby.id" label="其他爱好的活动或作品" button="移入现有活动或作品"
+        :key="hobby.id" label="其他爱好的活动或作品" button="移入现有活动或作品"
         :choices="otherEntries" :saving="saving" @move="moveEntry"
       />
-      <form v-if="entryForm" class="planning-form planning-subsection" @submit.prevent="submitEntry">
-        <label>活动或作品名称<input v-model="entryForm.name" maxlength="200" required /></label>
-        <label>所属爱好
-          <select v-model="entryForm.hobbyId" :disabled="saving">
-            <option v-for="item in data.hobbies" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-        </label>
-        <div class="entry-field">
-          <label for="hobby-entry-kind">记录类型</label>
-          <select id="hobby-entry-kind" v-model="entryForm.kind"><option value="activity">活动</option><option value="work">作品</option></select>
-        </div>
-        <label>记录日期<input v-model="entryForm.date" type="date" required /></label>
-        <label>地点<input v-model="entryForm.location" maxlength="200" /></label>
-        <label>评分（1 至 10 分）<input v-model.number="entryForm.rating" type="number" min="1" max="10" step="1" /></label>
-        <label>作品图片<input type="file" accept="image/png,image/jpeg,image/webp" @change="pickImage" /></label>
-        <DeleteRecordButton
-          v-if="entryForm.attachmentId" resource="attachments" :id="entryForm.attachmentId" label="删除作品图片"
-          :disabled="saving" details="活动或作品记录会保留。" @deleted="pictureDeleted(entryForm.attachmentId)"
-        />
-        <label class="planning-wide">记录与感受<textarea v-model="entryForm.notes" rows="4" maxlength="8000" /></label>
-        <div class="planning-wide planning-actions">
-          <button class="primary-button" type="submit" :disabled="saving">保存活动或作品</button>
-          <button class="secondary-button" type="button" @click="entryForm = undefined">取消</button>
-        </div>
-      </form>
       <div v-if="entries.length" class="record-board" aria-label="活动与作品看板" role="group">
         <section v-for="column in entryColumns" :key="column.kind" class="record-board-column" :aria-label="column.label">
           <h3>{{ column.label }}</h3>
@@ -197,7 +165,7 @@ function pictureDeleted(id: number) {
               <img :src="`/api/attachments/${entry.attachmentId}`" :alt="entry.name" loading="lazy" />
             </a>
             <DeleteRecordButton
-              v-if="entry.attachmentId && entryForm?.id !== entry.id" :key="entry.attachmentId" resource="attachments"
+              v-if="entry.attachmentId" :key="entry.attachmentId" resource="attachments"
               :id="entry.attachmentId" label="删除作品图片" :disabled="saving"
               details="随图片关联的活动或作品记录仍可查看。" @deleted="pictureDeleted(entry.attachmentId)"
             />
@@ -210,6 +178,41 @@ function pictureDeleted(id: number) {
       />
     </section>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <FormDialog
+      :open="Boolean(hobbyForm)" :title="hobbyForm?.id ? '编辑爱好' : '新建爱好'" submit-label="保存爱好"
+      :busy="saving" :error="formError" @submit="submitHobby" @close="hobbyForm = undefined"
+    >
+      <template v-if="hobbyForm">
+        <label>爱好名称<input v-model="hobbyForm.name" maxlength="200" required /></label>
+        <label>爱好说明<textarea v-model="hobbyForm.description" rows="2" maxlength="2000" /></label>
+      </template>
+    </FormDialog>
+    <FormDialog
+      :open="Boolean(entryForm)" :title="entryForm?.id ? '编辑活动或作品' : '添加活动或作品'" submit-label="保存活动或作品"
+      :busy="saving" :error="formError" @submit="submitEntry" @close="entryForm = undefined"
+    >
+      <template v-if="entryForm">
+        <label>活动或作品名称<input v-model="entryForm.name" maxlength="200" required /></label>
+        <label>所属爱好
+          <select v-model="entryForm.hobbyId" :disabled="saving">
+            <option v-for="item in data.hobbies" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <div class="entry-field">
+          <label for="hobby-entry-kind">记录类型</label>
+          <select id="hobby-entry-kind" v-model="entryForm.kind"><option value="activity">活动</option><option value="work">作品</option></select>
+        </div>
+        <label>记录日期<input v-model="entryForm.date" type="date" required /></label>
+        <label>地点<input v-model="entryForm.location" maxlength="200" /></label>
+        <label>评分（1 至 10 分）<input v-model.number="entryForm.rating" type="number" min="1" max="10" step="1" /></label>
+        <label>作品图片<input type="file" accept="image/png,image/jpeg,image/webp" @change="pickImage" /></label>
+        <DeleteRecordButton
+          v-if="entryForm.attachmentId" resource="attachments" :id="entryForm.attachmentId" label="删除作品图片"
+          :disabled="saving" details="活动或作品记录会保留。" @deleted="pictureDeleted(entryForm.attachmentId)"
+        />
+        <label>记录与感受<textarea v-model="entryForm.notes" rows="4" maxlength="8000" /></label>
+      </template>
+    </FormDialog>
   </div>
 </template>
 

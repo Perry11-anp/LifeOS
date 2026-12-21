@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import FormDialog from '../components/FormDialog.vue'
 import HealthActivityRow from '../components/HealthActivityRow.vue'
 import HealthTrend from '../components/HealthTrend.vue'
 import RowActions from '../components/RowActions.vue'
@@ -19,13 +20,13 @@ const data = ref<Awaited<ReturnType<typeof readHealth>>>()
 const busy = ref(false)
 const loadError = ref('')
 const error = ref('')
+const formError = ref('')
 const filter = ref<'all' | HealthRecord['kind']>('all')
 const filterOptions = [
   { value: 'all', label: '全部' },
   ...(Object.keys(healthKinds) as HealthRecord['kind'][]).map((kind) => ({ value: kind, label: healthKinds[kind] })),
 ] as const
 const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; date: string; name: string; value: number | string }>()
-const recordComposer = useTemplateRef<HTMLFormElement>('record-composer')
 const scheduleForm = ref<{ name: string; startsOn: string; intervalDays: number; endsOn: string }>()
 const endForm = ref<{ id: number; endsOn: string; startsOn: string }>()
 let sequence = 0
@@ -104,15 +105,16 @@ async function load() {
   }
 }
 
-async function submit(operation: () => Promise<void>) {
+// A save from a form dialog passes `formError`, so its failure shows in the dialog that stays open.
+async function submit(operation: () => Promise<void>, failure = error) {
   if (busy.value) return
   busy.value = true
-  error.value = ''
+  failure.value = ''
   try {
     await operation()
     await load()
   } catch (cause) {
-    error.value = (cause as Error).message
+    failure.value = (cause as Error).message
   } finally {
     busy.value = false
   }
@@ -123,7 +125,7 @@ function openRecord(record?: HealthRecord) {
     original: record, kind: record?.kind ?? 'weight', date: record?.date ?? data.value?.today ?? '',
     name: record?.name ?? '', value: record ? record.value / (record.kind === 'weight' ? 100 : 1) : '',
   }
-  error.value = ''
+  formError.value = ''
 }
 
 function submitRecord() {
@@ -143,12 +145,12 @@ function submitRecord() {
       }, original?.id ?? undefined)
     }
     recordForm.value = undefined
-  })
+  }, formError)
 }
 
 function openSchedule() {
   scheduleForm.value = { name: '', startsOn: data.value?.date ?? '', intervalDays: 0, endsOn: '' }
-  error.value = ''
+  formError.value = ''
 }
 
 function submitSchedule() {
@@ -157,7 +159,7 @@ function submitSchedule() {
   void submit(async () => {
     await saveSchedule({ ...form, endsOn: form.intervalDays ? form.endsOn || null : null })
     scheduleForm.value = undefined
-  })
+  }, formError)
 }
 
 function submitEndDate() {
@@ -201,7 +203,7 @@ watch([data, () => route.query.record], ([loaded, query]) => {
     void router.replace({ name: 'health', query: { date: selectedDate.value } })
   }
 }, { immediate: true })
-useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.value), () => openRecord(), recordComposer)
+useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.value), () => openRecord())
 </script>
 
 <template>
@@ -245,22 +247,6 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
         <h2 id="activities">活动安排</h2>
         <AddButton label="安排运动" @click="openSchedule" />
       </div>
-      <form v-if="scheduleForm" class="planning-form planning-subsection" aria-label="运动安排" @submit.prevent="submitSchedule">
-        <label>安排的运动项目<input v-model="scheduleForm.name" maxlength="200" required /></label>
-        <label>开始日期<input v-model="scheduleForm.startsOn" type="date" required /></label>
-        <label>重复频率
-          <select v-model.number="scheduleForm.intervalDays">
-            <option :value="0">单次</option><option :value="1">每天</option><option :value="7">每周</option>
-          </select>
-        </label>
-        <label v-if="scheduleForm.intervalDays">
-          重复结束日期<input v-model="scheduleForm.endsOn" type="date" :min="scheduleForm.startsOn" />
-        </label>
-        <div class="planning-actions planning-wide">
-          <button class="primary-button" type="submit" :disabled="busy">保存运动安排</button>
-          <button class="secondary-button" type="button" @click="scheduleForm = undefined">取消</button>
-        </div>
-      </form>
       <div class="planning-controls planning-year">
         <label for="health-date">查看安排日期</label>
         <input id="health-date" type="date" :value="data.date" @change="changeDate" />
@@ -323,31 +309,6 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
         <h2 id="records">健康记录</h2>
         <AddButton label="记录健康数据" @click="openRecord()" />
       </div>
-      <form
-        v-if="recordForm" ref="record-composer" class="planning-form planning-subsection" aria-label="健康数据"
-        tabindex="-1" @submit.prevent="submitRecord"
-      >
-        <label>记录类型
-          <select v-model="recordForm.kind" :disabled="Boolean(recordForm.original)" @change="recordForm.value = ''">
-            <option v-for="(kind, key) in healthKinds" :key="key" :value="key">{{ kind }}</option>
-          </select>
-        </label>
-        <label>记录日期<input v-model="recordForm.date" type="date" required /></label>
-        <label v-if="recordForm.kind === 'exercise'">运动项目
-          <input v-model="recordForm.name" maxlength="200" :readonly="Boolean(recordForm.original?.scheduleId)" required />
-        </label>
-        <label>
-          {{ { weight: '体重（公斤）', sleep: '睡眠时长（分钟）', exercise: '运动时长（分钟）' }[recordForm.kind] }}
-          <input
-            v-model.number="recordForm.value" type="number" :min="recordForm.kind === 'weight' ? 0.01 : 1"
-            :max="recordForm.kind === 'weight' ? 1000 : 1440" :step="recordForm.kind === 'weight' ? 0.01 : 1" required
-          />
-        </label>
-        <div class="planning-actions planning-wide">
-          <button class="primary-button" type="submit" :disabled="busy">保存健康记录</button>
-          <button class="secondary-button" type="button" @click="recordForm = undefined">取消</button>
-        </div>
-      </form>
       <HealthTrend :records="data.records" kind="sleep" />
       <SegmentedControl v-model="filter" class="health-filter" label="筛选记录" :options="filterOptions" />
       <ul v-if="history?.length" class="planning-action-list" aria-label="健康记录历史">
@@ -378,6 +339,46 @@ useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.v
       <p v-else class="planning-empty">暂无符合筛选条件的记录。</p>
     </section>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <FormDialog
+      :open="Boolean(scheduleForm)" title="安排运动" submit-label="保存运动安排"
+      :busy="busy" :error="formError" @submit="submitSchedule" @close="scheduleForm = undefined"
+    >
+      <template v-if="scheduleForm">
+        <label>安排的运动项目<input v-model="scheduleForm.name" maxlength="200" required /></label>
+        <label>开始日期<input v-model="scheduleForm.startsOn" type="date" required /></label>
+        <label>重复频率
+          <select v-model.number="scheduleForm.intervalDays">
+            <option :value="0">单次</option><option :value="1">每天</option><option :value="7">每周</option>
+          </select>
+        </label>
+        <label v-if="scheduleForm.intervalDays">
+          重复结束日期<input v-model="scheduleForm.endsOn" type="date" :min="scheduleForm.startsOn" />
+        </label>
+      </template>
+    </FormDialog>
+    <FormDialog
+      :open="Boolean(recordForm)" :title="recordForm?.original ? '更正健康记录' : '记录健康数据'" submit-label="保存健康记录"
+      :busy="busy" :error="formError" @submit="submitRecord" @close="recordForm = undefined"
+    >
+      <template v-if="recordForm">
+        <label>记录类型
+          <select v-model="recordForm.kind" :disabled="Boolean(recordForm.original)" @change="recordForm.value = ''">
+            <option v-for="(kind, key) in healthKinds" :key="key" :value="key">{{ kind }}</option>
+          </select>
+        </label>
+        <label>记录日期<input v-model="recordForm.date" type="date" required /></label>
+        <label v-if="recordForm.kind === 'exercise'">运动项目
+          <input v-model="recordForm.name" maxlength="200" :readonly="Boolean(recordForm.original?.scheduleId)" required />
+        </label>
+        <label>
+          {{ { weight: '体重（公斤）', sleep: '睡眠时长（分钟）', exercise: '运动时长（分钟）' }[recordForm.kind] }}
+          <input
+            v-model.number="recordForm.value" type="number" :min="recordForm.kind === 'weight' ? 0.01 : 1"
+            :max="recordForm.kind === 'weight' ? 1000 : 1440" :step="recordForm.kind === 'weight' ? 0.01 : 1" required
+          />
+        </label>
+      </template>
+    </FormDialog>
   </div>
 </template>
 

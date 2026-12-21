@@ -81,7 +81,7 @@ class HomeBrowserTest(unittest.TestCase):
             shortcuts.get_by_role("link", name="记一次练习").click()
             page.get_by_label("技能名称").fill("钢琴")
             page.get_by_role("button", name="保存技能").click()
-            editor = page.get_by_role("region", name="编辑练习")
+            editor = page.get_by_role("dialog", name="记录练习")
             editor.get_by_label("练习名称").fill("慢练指法")
             editor.get_by_label("实际时长（分钟）").fill("10")
             editor.get_by_role("button", name="保存练习").click()
