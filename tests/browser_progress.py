@@ -43,8 +43,9 @@ class ProgressBrowserTest(unittest.TestCase):
         expect(bar).to_have_attribute("value", "1")
         exercise = page.get_by_role("listitem").filter(has_text="晨间散步")
         exercise.get_by_role("button", name="完成运动").click()
-        exercise.get_by_label("实际时长（分钟）").fill("30")
-        exercise.get_by_role("button", name="保存运动结果").click()
+        dialog = page.get_by_role("dialog", name="完成运动")
+        dialog.get_by_label("实际时长（分钟）").fill("30")
+        dialog.get_by_role("button", name="保存运动结果").click()
         expect(bar).to_have_attribute("value", "2")
 
         page.get_by_role("link", name="打开月度盘点").click()

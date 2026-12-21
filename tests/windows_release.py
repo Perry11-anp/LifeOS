@@ -513,8 +513,9 @@ class WindowsReleaseTest(unittest.TestCase):
                 nav.get_by_role("link", name="首页总览", exact=True).click()
                 exercise = page.get_by_role("listitem").filter(has_text="散步")
                 exercise.get_by_role("button", name="完成运动").click()
-                exercise.get_by_label("实际时长（分钟）").fill("20")
-                exercise.get_by_role("button", name="保存运动结果").click()
+                dialog = page.get_by_role("dialog", name="完成运动")
+                dialog.get_by_label("实际时长（分钟）").fill("20")
+                dialog.get_by_role("button", name="保存运动结果").click()
                 expect(exercise).to_contain_text("已完成 · 20 分钟")
                 nav.get_by_role("link", name="数据与设置", exact=True).click()
                 with page.expect_download() as download:

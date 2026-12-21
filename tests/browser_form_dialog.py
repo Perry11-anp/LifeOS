@@ -218,5 +218,54 @@ class FormDialogBrowserTest(unittest.TestCase):
         expect(page.get_by_text("周末画水彩", exact=True)).to_be_visible()
 
 
+    def test_finishing_a_practice_or_exercise_opens_a_dialog_over_its_row(self):
+        page = self.open("practice", "技能", viewport={"width": 1440, "height": 900})
+
+        def post(resource, **fields):
+            response = page.request.post(f"{self.origin}/api/{resource}", data=fields)
+            self.assertTrue(response.ok, response.text())
+            return response.json()
+
+        skill = post("skills", name="指弹")
+        for title in ("练习音阶", "练习琶音"):
+            post("actions", kind="practice", title=title, date=str(TODAY), skillId=skill["id"])
+        post("health-schedules", name="晨跑", startsOn=str(TODAY), intervalDays=1)
+
+        page.goto(f"{self.origin}/#/practice?skill={skill['id']}")
+        page.reload()
+        finish = page.locator(".hover-row", has_text="练习音阶").get_by_role("button", name="完成练习", exact=True)
+        finish.click()
+        dialog = page.get_by_role("dialog", name="完成练习")
+        expect(dialog.get_by_text("练习音阶", exact=True)).to_be_visible()
+        # The date already holds the usual value, so the dialog starts in the minutes field.
+        expect(dialog.get_by_label("实际时长（分钟）", exact=True)).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        expect(finish).to_be_focused()
+        finish.click()
+        dialog.get_by_label("实际时长（分钟）", exact=True).fill("20")
+        dialog.get_by_role("button", name="保存练习").click()
+        expect(dialog).to_have_count(0)
+        expect(page.get_by_text("1 次练习 · 累计 20 分钟", exact=True)).to_be_visible()
+
+        # On the home page the row stays in place behind the dialog, and closing it goes back to the checkbox.
+        page.goto(f"{self.origin}/#/")
+        checkbox = page.get_by_role("checkbox", name="为「练习琶音」标记完成")
+        checkbox.click()
+        expect(dialog.get_by_text("练习琶音", exact=True)).to_be_visible()
+        expect(page.locator(".action-row", has_text="练习琶音").locator(".action-checkbox")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(dialog).to_have_count(0)
+        expect(checkbox).to_be_focused()
+
+        run = page.get_by_role("button", name="完成运动", exact=True)
+        run.click()
+        exercise = page.get_by_role("dialog", name="完成运动")
+        expect(exercise.get_by_text("晨跑", exact=True)).to_be_visible()
+        expect(exercise.get_by_label("实际时长（分钟）", exact=True)).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(exercise).to_have_count(0)
+        expect(run).to_be_focused()
+
 if __name__ == "__main__":
     unittest.main()
