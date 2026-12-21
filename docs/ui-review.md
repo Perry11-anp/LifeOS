@@ -130,3 +130,15 @@
 | --- | --- | --- |
 | 桌面 1440×900 | ![修改前年度计划桌面](ui-review/form-dialog-rollout-before-1440.png) | ![修改后新建年度目标弹窗](ui-review/form-dialog-rollout-after-1440.png) |
 | 手机 390×844 | ![修改前刻意练习手机](ui-review/form-dialog-rollout-before-390.png) | ![修改后记录练习底部面板](ui-review/form-dialog-rollout-after-390.png) |
+
+## 完成练习与运动改用弹窗 · 2026-12-21
+
+- 刻意练习页和首页的「完成练习」「更正练习结果」、健康管理的「完成运动」「更正运动结果」改用 [FormDialog.vue](../frontend/src/components/FormDialog.vue)。原来表单插在那一行下面，首页还会把这一行换成表单；现在列表不动，弹窗里写明是哪一项。
+- 日期默认已填好，弹窗打开后光标直接在「实际时长」里。关闭后焦点回到打开它的按钮或勾选框。
+- 改期、改名、改所属分类和设置关联只改一项，仍在行内完成。
+- 检查了 1440×900 和 390×844 的 Chromium 实际渲染。
+
+| 视口 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 桌面 1440×900 | ![修改前完成练习桌面](ui-review/form-dialog-results-before-1440.png) | ![修改后完成练习弹窗](ui-review/form-dialog-results-after-1440.png) |
+| 手机 390×844 | ![修改前完成练习手机](ui-review/form-dialog-results-before-390.png) | ![修改后完成练习底部面板](ui-review/form-dialog-results-after-390.png) |
