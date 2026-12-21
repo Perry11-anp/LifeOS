@@ -31,8 +31,10 @@ function fieldValues() {
   }))
 }
 
+// A form names the field to start in with `autofocus` when the first one already holds the usual value.
 function firstField() {
-  return fields.value?.querySelector<HTMLElement>(':is(input, select, textarea):not(:disabled)')
+  return fields.value?.querySelector<HTMLElement>(':is(input, select, textarea)[autofocus]:not(:disabled)')
+    ?? fields.value?.querySelector<HTMLElement>(':is(input, select, textarea):not(:disabled)')
 }
 
 watch(() => props.open, async (open) => {

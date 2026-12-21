@@ -482,6 +482,7 @@ onMounted(loadPractice)
               >查看月目标<AppIcon name="chevronRight" /></RouterLink>
               <PracticeResultForm
                 v-if="resultActionId === action.id"
+                :name="action.title"
                 :date="data.today"
                 :result="action.result"
                 :save="(result) => saveResult(action, result)"

@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import type { PracticeResult } from '../api'
+import FormDialog from './FormDialog.vue'
 import PracticeResultFields from './PracticeResultFields.vue'
 import { practiceResultDraft, practiceResultFrom } from './practice-form'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
+  name: string
   date: string
   result?: PracticeResult | null
   save: (draft: PracticeResult) => Promise<void>
-  submitLabel?: string
   disabled?: boolean
-}>(), { submitLabel: '保存练习' })
+}>()
 const emit = defineEmits<{ cancel: []; pendingChange: [pending: boolean] }>()
 
 const draft = ref(practiceResultDraft(props.date, props.result))
@@ -34,37 +35,19 @@ async function submit() {
 </script>
 
 <template>
-  <form class="result-form" aria-label="练习结果" @submit.prevent="submit">
-    <fieldset :disabled="pending || disabled">
-      <PracticeResultFields v-model="draft" />
-      <p v-if="error" role="alert" class="error-message">{{ error }}</p>
-      <div class="result-buttons">
-        <button type="submit" class="primary-button">{{ pending ? '正在保存…' : submitLabel }}</button>
-        <button type="button" class="secondary-button" @click="emit('cancel')">取消</button>
-      </div>
-    </fieldset>
-  </form>
+  <FormDialog
+    open :title="result ? '更正练习结果' : '完成练习'" submit-label="保存练习" :submit-disabled="disabled"
+    :busy="pending" :error="error" @submit="submit" @close="emit('cancel')"
+  >
+    <p class="result-name">{{ name }}</p>
+    <PracticeResultFields v-model="draft" autofocus-minutes />
+  </FormDialog>
 </template>
 
 <style scoped>
-.result-form {
-  margin-top: 16px;
-}
-
-fieldset {
-  min-width: 0;
+.result-name {
   margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.result-buttons {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.error-message {
-  margin-top: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 </style>

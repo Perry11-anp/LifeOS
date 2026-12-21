@@ -3,6 +3,8 @@ import { practiceMinutesLimit } from './practice-form'
 import type { PracticeResultDraft } from './practice-form'
 
 const model = defineModel<PracticeResultDraft>({ required: true })
+// The date starts as the practice day, so a result form starts in the minutes field.
+defineProps<{ autofocusMinutes?: boolean }>()
 </script>
 
 <template>
@@ -20,6 +22,7 @@ const model = defineModel<PracticeResultDraft>({ required: true })
         :max="practiceMinutesLimit"
         required
         inputmode="numeric"
+        :autofocus="autofocusMinutes"
       />
     </label>
     <label class="full-width">

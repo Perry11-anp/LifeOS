@@ -103,6 +103,7 @@ function startPracticeResult() {
 async function savePracticeResult(result: PracticeResult) {
   const updated = await patchPlannedAction(props.action.id, { result })
   emit('updated', updated)
+  // A completed practice disables its checkbox, so focus moves to the row's edit button instead.
   await closeEdit()
 }
 
@@ -168,13 +169,6 @@ async function unlink() {
         <button class="secondary-button" type="button" :disabled="pending" @click="closeEdit">取消</button>
       </div>
     </form>
-    <PracticeResultForm
-      v-else-if="editing === 'result'"
-      :date="action.result?.practicedOn ?? action.date"
-      :result="action.result"
-      :save="savePracticeResult"
-      @cancel="closeEdit"
-    />
     <ActionSourceEditor
       v-else-if="editing === 'source'"
       :action="action"
@@ -246,6 +240,14 @@ async function unlink() {
       </div>
     </div>
     <p v-if="errorMessage" class="error-message" role="alert">{{ errorMessage }}</p>
+    <PracticeResultForm
+      v-if="editing === 'result'"
+      :name="action.title"
+      :date="action.result?.practicedOn ?? action.date"
+      :result="action.result"
+      :save="savePracticeResult"
+      @cancel="editing = undefined"
+    />
   </li>
 </template>
 
