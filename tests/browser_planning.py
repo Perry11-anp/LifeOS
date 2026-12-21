@@ -32,7 +32,7 @@ def add_piano_skill(page):
 class PlanningBrowserTest(unittest.TestCase):
     def schedule_practice(self, page):
         add_piano_skill(page)
-        editor = page.get_by_role("region", name="编辑练习")
+        editor = page.get_by_role("dialog", name="安排练习")
         selected_month = editor.get_by_label("关联月目标（可选）", exact=True).locator("option:checked")
         expect(selected_month).to_have_text("2026-11 · 弹熟第一首曲子")
         editor.get_by_label("练习名称", exact=True).fill("分手慢练")
@@ -164,7 +164,7 @@ class PlanningBrowserTest(unittest.TestCase):
 
                 for count in (1, 2):
                     button(page, "记录练习").click()
-                    editor = page.get_by_role("region", name="编辑练习")
+                    editor = page.get_by_role("dialog", name="记录练习")
                     editor.get_by_label("练习名称", exact=True).fill("音阶")
                     editor.get_by_label("实际时长（分钟）", exact=True).fill("10")
                     button(editor, "保存练习").click()
@@ -178,7 +178,7 @@ class PlanningBrowserTest(unittest.TestCase):
                 expect(page.get_by_text("今天还没有事项。", exact=True)).to_be_visible()
                 navigate(page, "刻意练习")
                 button(page, "安排练习").click()
-                editor = page.get_by_role("region", name="编辑练习")
+                editor = page.get_by_role("dialog", name="安排练习")
                 editor.get_by_label("练习名称", exact=True).fill("热身")
                 button(editor, "保存练习").click()
                 expect(progress).to_have_attribute("value", "2")

@@ -19,7 +19,8 @@ export function useQuickCreate(
   name: QuickCreateRoute,
   ready: WatchSource<boolean>,
   open: () => void | Promise<void>,
-  target: Readonly<Ref<HTMLElement | null>>,
+  // Where an inline composer takes focus. Forms in a dialog focus their first field themselves.
+  target?: Readonly<Ref<HTMLElement | null>>,
 ) {
   const route = useRoute()
   const router = useRouter()
@@ -33,7 +34,7 @@ export function useQuickCreate(
     await open()
     await nextTick()
     if (route.fullPath !== path) return
-    target.value?.focus({ preventScroll: true })
-    target.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    target?.value?.focus({ preventScroll: true })
+    target?.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
   }, { immediate: true, flush: 'post' })
 }

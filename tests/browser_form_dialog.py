@@ -20,12 +20,15 @@ class FormDialogBrowserTest(unittest.TestCase):
         self.origin = self.enterContext(serving(server))
         self.browser = self.enterContext(isolated_browser())
 
-    def open_dreams(self, **context_options):
+    def open(self, path, heading, **context_options):
         page, external = local_page(self.browser, self.origin, reduced_motion="reduce", **context_options)
         self.addCleanup(self.assertEqual, external, [])
-        page.goto(f"{self.origin}/#/dreams")
-        expect(page.get_by_role("heading", name="理想看板")).to_be_visible()
+        page.goto(f"{self.origin}/#/{path}")
+        expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
         return page
+
+    def open_dreams(self, **context_options):
+        return self.open("dreams", "理想看板", **context_options)
 
     @staticmethod
     def settled(dialog):
@@ -162,6 +165,57 @@ class FormDialogBrowserTest(unittest.TestCase):
         expect(page.get_by_role("group", name="理想看板").get_by_role("link", name="学会弹钢琴")).to_have_attribute(
             "aria-current", "true",
         )
+
+    def test_every_page_opens_its_new_record_form_in_the_dialog(self):
+        page = self.open("moments", "成长时间线", viewport={"width": 1440, "height": 900})
+        for path, heading, label, first_field in (
+            ("moments", "成长时间线", "记录重要时刻", "时刻名称"),
+            ("hobbies", "爱好档案", "新建爱好", "爱好名称"),
+            ("learning", "学习方向", "新建学习方向", "方向名称"),
+            ("health", "活动安排", "安排运动", "安排的运动项目"),
+            ("health", "健康记录", "记录健康数据", "记录类型"),
+            ("career", "项目看板", "新建项目", "项目名称"),
+            ("career", "人脉管理", "新建联系人", "联系人姓名"),
+            ("annual-plan", "2026 年目标", "新建年度目标", "年度目标名称"),
+            ("practice", "技能", "新增技能", "技能名称"),
+        ):
+            with self.subTest(label):
+                page.goto(f"{self.origin}/#/{path}")
+                expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
+                add = page.get_by_role("button", name=label, exact=True)
+                add.click()
+                dialog = page.get_by_role("dialog", name=label)
+                # Not exact: the text of a label that wraps a select includes its options.
+                expect(dialog.get_by_label(first_field)).to_be_focused()
+                # Annual plan forms are components that leave the page on close; focus still comes back.
+                page.keyboard.press("Escape")
+                expect(dialog).to_have_count(0)
+                expect(add).to_be_focused()
+
+    def test_required_fields_stop_ctrl_enter_and_a_failed_save_stays_in_the_dialog(self):
+        page = self.open("hobbies", "爱好档案", viewport={"width": 1440, "height": 900})
+        page.get_by_role("button", name="新建爱好", exact=True).click()
+        dialog = page.get_by_role("dialog", name="新建爱好")
+        name = dialog.get_by_label("爱好名称", exact=True)
+        description = dialog.get_by_label("爱好说明", exact=True)
+        description.fill("周末画水彩")
+        description.press("Control+Enter")
+        expect(name).to_be_focused()
+        self.assertTrue(name.evaluate("(field) => field.validity.valueMissing"))
+
+        page.route("**/api/hobbies", lambda route: (
+            route.fulfill(status=500, json={"error": "资料库暂时无法写入。"}) if route.request.method == "POST" else route.continue_()
+        ))
+        name.fill("绘画")
+        description.press("Control+Enter")
+        expect(dialog.get_by_role("alert")).to_have_text("资料库暂时无法写入。")
+        expect(page.get_by_role("alert")).to_have_count(1)
+
+        page.unroute("**/api/hobbies")
+        dialog.get_by_role("button", name="保存爱好").click()
+        expect(dialog).to_have_count(0)
+        expect(page.get_by_role("link", name="绘画", exact=True)).to_have_attribute("aria-current", "true")
+        expect(page.get_by_text("周末画水彩", exact=True)).to_be_visible()
 
 
 if __name__ == "__main__":

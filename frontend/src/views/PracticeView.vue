@@ -6,6 +6,7 @@ import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import FormDialog from '../components/FormDialog.vue'
 import RowActions from '../components/RowActions.vue'
 import PracticeResultFields from '../components/PracticeResultFields.vue'
 import PracticeResultForm from '../components/PracticeResultForm.vue'
@@ -337,19 +338,14 @@ onMounted(loadPractice)
         />
       </div>
       <p v-else class="practice-muted">先新增一项想练习的技能。</p>
-
-      <form v-if="skillEditor" class="skill-form" aria-label="编辑技能" @submit.prevent="submitSkill">
-        <label>
-          技能名称
-          <input v-model="skillName" type="text" maxlength="200" required :readonly="skillSaving" />
-        </label>
-        <div class="practice-buttons">
-          <button type="submit" class="primary-button" :disabled="busy || !skillName.trim()">保存技能</button>
-          <button type="button" class="secondary-button" :disabled="skillSaving" @click="skillEditor = undefined">取消</button>
-        </div>
-        <p v-if="skillError" class="error-message" role="alert">{{ skillError }}</p>
-      </form>
     </section>
+    <FormDialog
+      :open="Boolean(skillEditor)" :title="skillEditor === 'rename' ? '更正技能名称' : '新增技能'" submit-label="保存技能"
+      :submit-disabled="!skillName.trim()" :busy="skillSaving" :error="skillError"
+      @submit="submitSkill" @close="skillEditor = undefined"
+    >
+      <label>技能名称<input v-model="skillName" type="text" maxlength="200" required :readonly="skillSaving" /></label>
+    </FormDialog>
 
     <template v-if="selectedSkill">
       <section class="panel practice-panel" aria-label="练习概况">
@@ -384,58 +380,51 @@ onMounted(loadPractice)
         <p v-if="feedbackNotice" class="practice-notice" role="status">{{ feedbackNotice }}</p>
       </section>
 
-      <section v-if="editor" class="panel practice-panel" aria-label="编辑练习">
-        <h2>{{ editorTitle }}</h2>
-        <form @submit.prevent="submitPractice">
-          <fieldset :disabled="busy" class="practice-fields">
-            <label>
-              练习名称
-              <input v-model="draft.title" type="text" maxlength="200" required />
-            </label>
-            <label>
-              练习技能
-              <select v-model="draft.skillId" aria-label="练习技能" required>
-                <option v-for="skill in data.skills" :key="skill.id" :value="skill.id">{{ skill.name }}</option>
-              </select>
-            </label>
-            <label v-if="editor !== 'record' && !editingDirectRecord">
-              执行日期
-              <input v-model="draft.date" type="date" required />
-            </label>
-            <label>
-              练习难点
-              <input v-model="draft.difficulty" type="text" maxlength="200" />
-            </label>
-            <label class="wide-field">
-              练习方法
-              <textarea v-model="draft.method" rows="3" maxlength="2000"></textarea>
-            </label>
-            <label v-if="planning && planning.years.length > 1">
-              关联目标年份
-              <select :value="includedPlanningYear" aria-label="关联目标年份" @change="changeGoalYear">
-                <option v-for="year in planning.years" :key="year" :value="year">{{ year }} 年</option>
-              </select>
-            </label>
-            <label>
-              关联月目标（可选）
-              <select v-model="draft.monthGoalId" aria-label="关联月目标（可选）" :disabled="planningLoading || !!planningError">
-                <option :value="null">无关联</option>
-                <option v-for="month in planning?.monthGoals" :key="month.id" :value="month.id">{{ month.month }} · {{ month.title }}</option>
-              </select>
-            </label>
-            <div v-if="planningError" class="wide-field">
-              <p class="error-message" role="alert">{{ planningError }}</p>
-              <button type="button" class="secondary-button" @click="loadPlanning(includedPlanningYear)">重新加载月目标</button>
-            </div>
-            <PracticeResultFields v-if="editor === 'record'" v-model="resultDraft" class="wide-field" />
-            <p v-if="saveError" class="error-message wide-field" role="alert">{{ saveError }}</p>
-            <div class="practice-buttons wide-field">
-              <button type="submit" class="primary-button" :disabled="!draft.title.trim()">{{ saving ? '正在保存…' : '保存练习' }}</button>
-              <button type="button" class="secondary-button" @click="closeEditor">取消</button>
-            </div>
-          </fieldset>
-        </form>
-      </section>
+      <FormDialog
+        :open="Boolean(editor)" :title="editorTitle" submit-label="保存练习" :submit-disabled="!draft.title.trim()"
+        :busy="busy" :error="saveError" @submit="submitPractice" @close="closeEditor"
+      >
+        <label>
+          练习名称
+          <input v-model="draft.title" type="text" maxlength="200" required />
+        </label>
+        <label>
+          练习技能
+          <select v-model="draft.skillId" aria-label="练习技能" required>
+            <option v-for="skill in data.skills" :key="skill.id" :value="skill.id">{{ skill.name }}</option>
+          </select>
+        </label>
+        <label v-if="editor !== 'record' && !editingDirectRecord">
+          执行日期
+          <input v-model="draft.date" type="date" required />
+        </label>
+        <label>
+          练习难点
+          <input v-model="draft.difficulty" type="text" maxlength="200" />
+        </label>
+        <label>
+          练习方法
+          <textarea v-model="draft.method" rows="3" maxlength="2000"></textarea>
+        </label>
+        <label v-if="planning && planning.years.length > 1">
+          关联目标年份
+          <select :value="includedPlanningYear" aria-label="关联目标年份" @change="changeGoalYear">
+            <option v-for="year in planning.years" :key="year" :value="year">{{ year }} 年</option>
+          </select>
+        </label>
+        <label>
+          关联月目标（可选）
+          <select v-model="draft.monthGoalId" aria-label="关联月目标（可选）" :disabled="planningLoading || !!planningError">
+            <option :value="null">无关联</option>
+            <option v-for="month in planning?.monthGoals" :key="month.id" :value="month.id">{{ month.month }} · {{ month.title }}</option>
+          </select>
+        </label>
+        <div v-if="planningError">
+          <p class="error-message" role="alert">{{ planningError }}</p>
+          <button type="button" class="secondary-button" @click="loadPlanning(includedPlanningYear)">重新加载月目标</button>
+        </div>
+        <PracticeResultFields v-if="editor === 'record'" v-model="resultDraft" />
+      </FormDialog>
 
       <div class="record-board practice-board" aria-label="练习看板" role="group">
         <section v-for="group in actionGroups" :key="group.name" class="record-board-column" :aria-label="group.name">
@@ -558,7 +547,7 @@ h3 {
   color: var(--accent-ink);
 }
 
-.selected-skill, .skill-form {
+.selected-skill {
   display: flex;
   align-items: flex-end;
   flex-wrap: wrap;
@@ -566,32 +555,14 @@ h3 {
   margin-top: var(--space-4);
 }
 
-.selected-skill > label, .skill-form > label {
+.selected-skill > label {
   flex: 0 1 280px;
-}
-
-.skill-form > .error-message {
-  flex-basis: 100%;
 }
 
 .practice-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
-}
-
-.practice-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  min-width: 0;
-  gap: var(--space-4);
-  margin: var(--space-4) 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.wide-field {
-  grid-column: 1 / -1;
 }
 
 label {
@@ -670,11 +641,5 @@ dd {
   border-radius: var(--radius-sm);
   padding-inline: var(--space-3);
   background: var(--accent-soft);
-}
-
-@media (max-width: 520px) {
-  .practice-fields {
-    grid-template-columns: 1fr;
-  }
 }
 </style>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref, useId, watch } from 'vue'
+import { nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps<{
@@ -32,7 +32,7 @@ function fieldValues() {
 }
 
 function firstField() {
-  return fields.value?.querySelector<HTMLElement>('input, select, textarea')
+  return fields.value?.querySelector<HTMLElement>(':is(input, select, textarea):not(:disabled)')
 }
 
 watch(() => props.open, async (open) => {
@@ -49,6 +49,9 @@ watch(() => props.open, async (open) => {
   lastField?.focus()
   openedValues = fieldValues()
 }, { immediate: true })
+
+// A form that is removed while open (its parent stops showing it) still hands focus back.
+onBeforeUnmount(() => dialog.value?.close())
 
 function requestClose() {
   if (props.busy) return
@@ -112,7 +115,7 @@ function submit() {
     >
       <form
         ref="form" class="form-dialog-form"
-        @submit.prevent="submit" @keydown.ctrl.enter.prevent="submit" @keydown.meta.enter.prevent="submit"
+        @submit.prevent="submit" @keydown.ctrl.enter.prevent="form?.requestSubmit()" @keydown.meta.enter.prevent="form?.requestSubmit()"
       >
         <h2 :id="titleId" class="form-dialog-title">{{ title }}</h2>
         <button

@@ -26,7 +26,6 @@ const loading = ref(true)
 const loadError = ref('')
 const yearInput = ref<number>()
 const annualForm = ref<'new' | 'edit'>()
-const annualComposer = useTemplateRef<HTMLElement>('annual-composer')
 const monthForm = ref<'new' | 'edit'>()
 const actionForm = ref<number | 'new'>()
 const unlinking = ref(false)
@@ -95,7 +94,7 @@ watch(() => route.query.new, (value) => {
 })
 useQuickCreate('annual-plan', () => Boolean(data.value && !loading.value), () => {
   annualForm.value = 'new'
-}, annualComposer)
+})
 watch(() => selectedGoal.value?.id, () => {
   monthForm.value = undefined
   actionForm.value = undefined
@@ -234,7 +233,7 @@ async function unlinkAction(action: Action) {
   </div>
 
   <div v-else-if="data" class="annual-plan">
-    <div class="planning-view annual-layout" :class="{ 'has-detail': annualForm === 'new' || selectedGoal }">
+    <div class="planning-view annual-layout" :class="{ 'has-detail': selectedGoal }">
       <section class="panel planning-panel annual-list" aria-label="年度目标列表">
         <div class="planning-header">
           <h2>{{ data.year }} 年目标</h2>
@@ -255,7 +254,7 @@ async function unlinkAction(action: Action) {
           <li v-for="{ goal } in cards" :key="goal.id">
             <RouterLink
               :to="{ name: 'annual-plan', query: { year: data.year, goal: goal.id } }"
-              :aria-current="annualForm !== 'new' && goal.id === selectedGoal?.id ? 'true' : undefined"
+              :aria-current="goal.id === selectedGoal?.id ? 'true' : undefined"
               @click="openGoal(goal.id, $event)"
             >
               <span class="annual-goal-title">{{ goal.title }}</span>
@@ -270,17 +269,15 @@ async function unlinkAction(action: Action) {
         </ul>
       </section>
 
-      <section
-        v-if="annualForm === 'new'" ref="annual-composer" class="panel planning-panel annual-detail" aria-label="新建年度目标" tabindex="-1"
-      >
-        <h2>新建年度目标</h2>
-        <AnnualGoalForm :year="data.year" :dreams="data.dreams" :initial-dream-id="linkedDream?.id" @saved="annualSaved" @cancelled="cancelAnnualForm" />
-      </section>
+      <AnnualGoalForm
+        v-if="annualForm === 'new'" :year="data.year" :dreams="data.dreams" :initial-dream-id="linkedDream?.id"
+        @saved="annualSaved" @cancelled="cancelAnnualForm"
+      />
 
-      <section v-else-if="selectedGoal" ref="goal-detail" class="panel planning-panel annual-detail" aria-label="年度目标详情">
+      <section v-if="selectedGoal" ref="goal-detail" class="panel planning-panel annual-detail" aria-label="年度目标详情">
         <div class="planning-header">
           <h2>{{ selectedGoal.title }}</h2>
-          <div v-if="annualForm !== 'edit'" class="planning-actions">
+          <div class="planning-actions">
             <button type="button" class="secondary-button" @click="annualForm = 'edit'">编辑年度目标</button>
             <DeleteRecordButton :key="selectedGoal.id" resource="annual-goals" :id="selectedGoal.id" label="删除年度目标"
               :name="selectedGoal.title" details="下属月目标会一并删除。每日事项、练习和重要时刻会保留，并解除相关关联。"
@@ -296,153 +293,149 @@ async function unlinkAction(action: Action) {
           @saved="annualSaved"
           @cancelled="cancelAnnualForm"
         />
-        <template v-else>
-          <dl class="planning-facts">
-            <template v-if="selectedGoal.criteria"><dt>达成标准</dt><dd>{{ selectedGoal.criteria }}</dd></template>
-            <dt>优先级</dt><dd>{{ selectedGoal.priority || '未设置' }}</dd>
-            <dt>年度成果</dt>
-            <dd v-if="selectedGoal.target !== null">
-              {{ selectedGoal.achieved }}/{{ selectedGoal.target }} {{ selectedGoal.unit }}
-              <progress aria-label="年度成果进度" :max="selectedGoal.target" :value="selectedGoal.achieved ?? 0"></progress>
-            </dd>
-            <dd v-else>
-              {{ selectedGoal.completed ? '已完成' : '进行中' }}
-              <progress aria-label="年度成果进度" max="1" :value="Number(selectedGoal.completed)"></progress>
-            </dd>
-            <template v-if="selectedGoal.progress"><dt>阶段成果</dt><dd>{{ selectedGoal.progress }}</dd></template>
-          </dl>
-          <TaskProgress
-            v-if="selectedCard" class="annual-plan-progress"
-            label="关联行动进度" v-bind="selectedCard.progress" unit="项行动" empty="还没有关联行动。"
+        <dl class="planning-facts">
+          <template v-if="selectedGoal.criteria"><dt>达成标准</dt><dd>{{ selectedGoal.criteria }}</dd></template>
+          <dt>优先级</dt><dd>{{ selectedGoal.priority || '未设置' }}</dd>
+          <dt>年度成果</dt>
+          <dd v-if="selectedGoal.target !== null">
+            {{ selectedGoal.achieved }}/{{ selectedGoal.target }} {{ selectedGoal.unit }}
+            <progress aria-label="年度成果进度" :max="selectedGoal.target" :value="selectedGoal.achieved ?? 0"></progress>
+          </dd>
+          <dd v-else>
+            {{ selectedGoal.completed ? '已完成' : '进行中' }}
+            <progress aria-label="年度成果进度" max="1" :value="Number(selectedGoal.completed)"></progress>
+          </dd>
+          <template v-if="selectedGoal.progress"><dt>阶段成果</dt><dd>{{ selectedGoal.progress }}</dd></template>
+        </dl>
+        <TaskProgress
+          v-if="selectedCard" class="annual-plan-progress"
+          label="关联行动进度" v-bind="selectedCard.progress" unit="项行动" empty="还没有关联行动。"
+        />
+        <RouterLink v-if="selectedGoal.dreamId" class="link-action" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
+          查看关联理想<AppIcon name="chevronRight" />
+        </RouterLink>
+        <AnnualMomentLinks :key="selectedGoal.id" :goal="selectedGoal" />
+
+        <section class="planning-subsection" aria-label="月目标">
+          <div class="planning-header">
+            <h3>月目标</h3>
+            <AddButton label="新建月目标" @click="monthForm = 'new'" />
+          </div>
+          <p v-if="monthGoals.length === 0" class="planning-empty">还没有月目标。</p>
+          <ul v-if="monthGoals.length" class="planning-menu">
+            <li v-for="{ month, progress } in monthGoals" :key="month.id">
+              <RouterLink
+                :to="{ name: 'annual-plan', query: { year: data.year, goal: selectedGoal.id, month: month.id } }"
+                :aria-current="month.id === selectedMonth?.id ? 'true' : undefined"
+                @click="monthForm = undefined"
+              >
+                {{ month.title }}
+                <span class="planning-meta">
+                  <time :datetime="month.month">{{ month.month }}</time>
+                  · {{ progress.total ? `${progress.completed}/${progress.total} 项行动` : '无行动' }}
+                </span>
+              </RouterLink>
+            </li>
+          </ul>
+
+          <MonthGoalForm
+            v-if="monthForm === 'new' || (monthForm === 'edit' && selectedMonth)"
+            :key="monthForm === 'edit' ? selectedMonth?.id : 'new'"
+            :annual-goal-id="selectedGoal.id"
+            :annual-goals="data.annualGoals"
+            :year="data.year"
+            :default-month="data.today.slice(5, 7)"
+            :month-goal="monthForm === 'edit' ? selectedMonth : undefined"
+            @saved="monthSaved"
+            @cancelled="monthForm = undefined"
           />
-          <RouterLink v-if="selectedGoal.dreamId" class="link-action" :to="{ name: 'dreams', query: { dream: selectedGoal.dreamId } }">
-            查看关联理想<AppIcon name="chevronRight" />
-          </RouterLink>
-          <AnnualMomentLinks :key="selectedGoal.id" :goal="selectedGoal" />
 
-          <section class="planning-subsection" aria-label="月目标">
+          <article v-if="selectedMonth && selectedMonthCard" class="planning-month" aria-label="月计划详情">
             <div class="planning-header">
-              <h3>月目标</h3>
-              <AddButton label="新建月目标" @click="monthForm = 'new'" />
+              <h4 ref="selected-month" tabindex="-1">{{ selectedMonth.title }}</h4>
+              <div class="planning-actions">
+                <button type="button" class="secondary-button" @click="monthForm = 'edit'">编辑月目标</button>
+                <DeleteRecordButton :key="selectedMonth.id" resource="month-goals" :id="selectedMonth.id" label="删除月目标"
+                  :name="selectedMonth.title" details="每日事项和练习会保留，并解除与此月目标的关联。" @deleted="planDeleted('month')" />
+              </div>
             </div>
-            <p v-if="monthGoals.length === 0 && !monthForm" class="planning-empty">还没有月目标。</p>
-            <ul v-if="monthGoals.length" class="planning-menu">
-              <li v-for="{ month, progress } in monthGoals" :key="month.id">
-                <RouterLink
-                  :to="{ name: 'annual-plan', query: { year: data.year, goal: selectedGoal.id, month: month.id } }"
-                  :aria-current="month.id === selectedMonth?.id ? 'true' : undefined"
-                  @click="monthForm = undefined"
-                >
-                  {{ month.title }}
-                  <span class="planning-meta">
-                    <time :datetime="month.month">{{ month.month }}</time>
-                    · {{ progress.total ? `${progress.completed}/${progress.total} 项行动` : '无行动' }}
-                  </span>
-                </RouterLink>
-              </li>
-            </ul>
-
-            <div v-if="monthForm === 'new' || (monthForm === 'edit' && selectedMonth)" class="planning-month">
-              <h4>{{ monthForm === 'edit' ? '编辑月目标' : '新建月目标' }}</h4>
-              <MonthGoalForm
-                :key="monthForm === 'edit' ? selectedMonth?.id : 'new'"
-                :annual-goal-id="selectedGoal.id"
-                :annual-goals="data.annualGoals"
-                :year="data.year"
-                :default-month="data.today.slice(5, 7)"
-                :month-goal="monthForm === 'edit' ? selectedMonth : undefined"
-                @saved="monthSaved"
-                @cancelled="monthForm = undefined"
+            <dl v-if="selectedMonth.expected || selectedMonth.review" class="planning-facts">
+              <template v-if="selectedMonth.expected"><dt>预期成果</dt><dd>{{ selectedMonth.expected }}</dd></template>
+              <template v-if="selectedMonth.review"><dt>月度回顾</dt><dd>{{ selectedMonth.review }}</dd></template>
+            </dl>
+            <div class="planning-subsection">
+              <h4>每日行动</h4>
+              <TaskProgress
+                class="annual-plan-progress" label="月目标行动完成进度" v-bind="selectedMonthCard.progress"
+                unit="项行动" empty="还没有关联行动。"
               />
-            </div>
-
-            <article v-else-if="selectedMonth && selectedMonthCard" class="planning-month" aria-label="月计划详情">
-              <div class="planning-header">
-                <h4 ref="selected-month" tabindex="-1">{{ selectedMonth.title }}</h4>
-                <div class="planning-actions">
-                  <button type="button" class="secondary-button" @click="monthForm = 'edit'">编辑月目标</button>
-                  <DeleteRecordButton :key="selectedMonth.id" resource="month-goals" :id="selectedMonth.id" label="删除月目标"
-                    :name="selectedMonth.title" details="每日事项和练习会保留，并解除与此月目标的关联。" @deleted="planDeleted('month')" />
-                </div>
+              <div class="planning-controls">
+                <AddButton label="安排每日行动" text variant="secondary" @click="actionForm = 'new'" />
+                <RouterLink class="link-action" :to="{ name: 'practice', query: { month: selectedMonth.id, year: data.year } }">
+                  <AppIcon name="calendar" />安排练习<AppIcon name="chevronRight" />
+                </RouterLink>
               </div>
-              <dl v-if="selectedMonth.expected || selectedMonth.review" class="planning-facts">
-                <template v-if="selectedMonth.expected"><dt>预期成果</dt><dd>{{ selectedMonth.expected }}</dd></template>
-                <template v-if="selectedMonth.review"><dt>月度回顾</dt><dd>{{ selectedMonth.review }}</dd></template>
-              </dl>
-              <div class="planning-subsection">
-                <h4>每日行动</h4>
-                <TaskProgress
-                  class="annual-plan-progress" label="月目标行动完成进度" v-bind="selectedMonthCard.progress"
-                  unit="项行动" empty="还没有关联行动。"
-                />
-                <div class="planning-controls">
-                  <AddButton label="安排每日行动" text variant="secondary" @click="actionForm = 'new'" />
-                  <RouterLink class="link-action" :to="{ name: 'practice', query: { month: selectedMonth.id, year: data.year } }">
-                    <AppIcon name="calendar" />安排练习<AppIcon name="chevronRight" />
-                  </RouterLink>
-                </div>
-                <ActionLinkPicker :key="'plan-' + selectedMonth.id"
-                  :source="{ kind: 'plan', sourceId: selectedMonth.id }" @updated="loadPlan()" />
-                <MonthPracticeLinks :key="selectedMonth.id" :month-goal-id="selectedMonth.id" @changed="practiceLinkChanged" />
-                <PlanActionForm
-                  v-if="actionForm === 'new'"
-                  :month-goal-id="selectedMonth.id"
-                  :default-date="defaultActionDate"
-                  @saved="actionSaved"
-                  @cancelled="actionForm = undefined"
-                />
-                <ul v-if="monthActions.length" class="planning-action-list">
-                  <li
-                    v-for="action in monthActions"
-                    :id="`annual-action-${action.id}`"
-                    :key="action.id"
-                    class="hover-row"
-                    :aria-current="action.id === selectedAction?.id ? 'true' : undefined"
-                  >
-                    <div class="planning-header">
-                      <div>
-                        <p class="action-title">{{ action.title }}</p>
-                        <p class="planning-meta">
-                          <time :datetime="action.date">{{ action.date }}</time> · {{ action.completed ? '已完成' : '待完成' }}
-                          <template v-if="action.kind === 'practice' && action.result"> · {{ action.result.minutes }} 分钟</template>
-                        </p>
-                      </div>
-                      <RowActions v-if="actionForm !== action.id" label="行动操作">
-                        <RouterLink v-if="action.kind === 'practice'" class="link-action" :to="actionDetailLink(action)!">
-                          查看练习<AppIcon name="chevronRight" />
-                        </RouterLink>
-                        <button
-                          v-else class="icon-button" type="button" aria-label="更正行动" data-tooltip="更正行动"
-                          @click="actionForm = action.id"
-                        ><AppIcon name="edit" /></button>
-                        <template v-if="action.kind === 'plan'">
-                          <button
-                            class="icon-button" type="button" aria-label="解除事项关联" data-tooltip="解除事项关联"
-                            :disabled="unlinking" @click="unlinkAction(action)"
-                          ><AppIcon name="linkOff" /></button>
-                          <DeleteRecordButton
-                            resource="actions" :id="action.id" label="删除行动" :name="action.title"
-                            details="此事项也会从首页对应日期移除。" :disabled="unlinking" @deleted="actionDeleted(action.id)"
-                          />
-                        </template>
-                      </RowActions>
+              <ActionLinkPicker :key="'plan-' + selectedMonth.id"
+                :source="{ kind: 'plan', sourceId: selectedMonth.id }" @updated="loadPlan()" />
+              <MonthPracticeLinks :key="selectedMonth.id" :month-goal-id="selectedMonth.id" @changed="practiceLinkChanged" />
+              <PlanActionForm
+                v-if="actionForm === 'new'"
+                :month-goal-id="selectedMonth.id"
+                :default-date="defaultActionDate"
+                @saved="actionSaved"
+                @cancelled="actionForm = undefined"
+              />
+              <ul v-if="monthActions.length" class="planning-action-list">
+                <li
+                  v-for="action in monthActions"
+                  :id="`annual-action-${action.id}`"
+                  :key="action.id"
+                  class="hover-row"
+                  :aria-current="action.id === selectedAction?.id ? 'true' : undefined"
+                >
+                  <div class="planning-header">
+                    <div>
+                      <p class="action-title">{{ action.title }}</p>
+                      <p class="planning-meta">
+                        <time :datetime="action.date">{{ action.date }}</time> · {{ action.completed ? '已完成' : '待完成' }}
+                        <template v-if="action.kind === 'practice' && action.result"> · {{ action.result.minutes }} 分钟</template>
+                      </p>
                     </div>
-                    <p v-if="actionError?.id === action.id" class="error-message" role="alert">{{ actionError.message }}</p>
-                    <PlanActionForm
-                      v-if="actionForm === action.id"
-                      :key="action.id"
-                      :month-goal-id="selectedMonth.id"
-                      :default-date="defaultActionDate"
-                      :action="action"
-                      @saved="actionSaved"
-                      @cancelled="actionForm = undefined"
-                    />
-                  </li>
-                </ul>
-              </div>
-            </article>
-          </section>
-        </template>
+                    <RowActions label="行动操作">
+                      <RouterLink v-if="action.kind === 'practice'" class="link-action" :to="actionDetailLink(action)!">
+                        查看练习<AppIcon name="chevronRight" />
+                      </RouterLink>
+                      <button
+                        v-else class="icon-button" type="button" aria-label="更正行动" data-tooltip="更正行动"
+                        @click="actionForm = action.id"
+                      ><AppIcon name="edit" /></button>
+                      <template v-if="action.kind === 'plan'">
+                        <button
+                          class="icon-button" type="button" aria-label="解除事项关联" data-tooltip="解除事项关联"
+                          :disabled="unlinking" @click="unlinkAction(action)"
+                        ><AppIcon name="linkOff" /></button>
+                        <DeleteRecordButton
+                          resource="actions" :id="action.id" label="删除行动" :name="action.title"
+                          details="此事项也会从首页对应日期移除。" :disabled="unlinking" @deleted="actionDeleted(action.id)"
+                        />
+                      </template>
+                    </RowActions>
+                  </div>
+                  <p v-if="actionError?.id === action.id" class="error-message" role="alert">{{ actionError.message }}</p>
+                  <PlanActionForm
+                    v-if="actionForm === action.id"
+                    :key="action.id"
+                    :month-goal-id="selectedMonth.id"
+                    :default-date="defaultActionDate"
+                    :action="action"
+                    @saved="actionSaved"
+                    @cancelled="actionForm = undefined"
+                  />
+                </li>
+              </ul>
+            </div>
+          </article>
+        </section>
       </section>
     </div>
   </div>

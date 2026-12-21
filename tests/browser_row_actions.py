@@ -286,7 +286,10 @@ class RowActionsBrowserTest(unittest.TestCase):
         self.expect_opacity(correct, 1)
         self.expect_opacity(earlier.get_by_role("button", name="更正记录"), 0)
         correct.click()
-        expect(page.get_by_role("form", name="健康数据")).to_be_visible()
+        record_dialog = page.get_by_role("dialog", name="更正健康记录")
+        expect(record_dialog).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(record_dialog).to_have_count(0)
 
         page.get_by_text("全部运动安排", exact=True).click()
         schedule = page.get_by_role("group", name="运动安排操作")

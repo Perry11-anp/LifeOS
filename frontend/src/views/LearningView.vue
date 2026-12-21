@@ -3,6 +3,7 @@ import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import FormDialog from '../components/FormDialog.vue'
 import LibraryActions from '../components/LibraryActions.vue'
 import MoveRecordForm from '../components/MoveRecordForm.vue'
 import TaskProgress from '../components/TaskProgress.vue'
@@ -14,7 +15,7 @@ const route = useRoute()
 const router = useRouter()
 const resourceHeading = useTemplateRef<HTMLElement>('resource-heading')
 focusInitialDashboardRecord(() => resourceHeading.value)
-const { data, loadingError, error, saving, load, submit } = useLibraryRecords(readLearning)
+const { data, loadingError, error, formError, saving, load, submit } = useLibraryRecords(readLearning)
 const resource = computed(() => data.value?.resources.find((item) => String(item.id) === route.query.resource))
 const direction = computed(() => data.value?.directions.find((item) =>
   resource.value ? item.id === resource.value.directionId : String(item.id) === route.query.direction,
@@ -34,7 +35,7 @@ watch(() => route.query, () => {
 
 function openDirection(item?: Collection) {
   directionForm.value = { id: item?.id, name: item?.name ?? '', description: item?.description ?? '' }
-  error.value = ''
+  formError.value = ''
 }
 
 function openResource(item?: LearningResource) {
@@ -43,7 +44,7 @@ function openResource(item?: LearningResource) {
     id: item?.id, directionId: direction.value.id, name: item?.name ?? '', kind: item?.kind ?? 'book',
     status: item?.status ?? 'planned', notes: item?.notes ?? '', application: item?.application ?? '',
   }
-  error.value = ''
+  formError.value = ''
 }
 
 function submitDirection() {
@@ -54,7 +55,7 @@ function submitDirection() {
     const item = await saveCollection('learning-directions', values, id)
     directionForm.value = undefined
     await router.replace({ name: 'learning', query: { direction: item.id } })
-  })
+  }, formError)
 }
 
 function submitResource() {
@@ -65,7 +66,7 @@ function submitResource() {
     const item = await saveResource(values, id)
     resourceForm.value = undefined
     await router.replace({ name: 'learning', query: { resource: item.id } })
-  })
+  }, formError)
 }
 
 function moveResource(id: number) {
@@ -108,19 +109,11 @@ async function resourceDeleted(id: number, directionId: number) {
           </RouterLink>
         </li>
       </ul>
-      <p v-else-if="!directionForm" class="planning-empty">创建学习方向后，可以在名下保存资料和笔记。</p>
+      <p v-else class="planning-empty">创建学习方向后，可以在名下保存资料和笔记。</p>
       <TaskProgress
         v-if="!direction && data.directions.length" label="全部学习资料完成进度"
         :completed="completedResources" :total="progressResources.length" unit="份" empty="还没有学习资料。"
       />
-      <form v-if="directionForm" class="planning-form planning-subsection" @submit.prevent="submitDirection">
-        <label>方向名称<input v-model="directionForm.name" maxlength="200" required /></label>
-        <label class="planning-wide">方向说明<textarea v-model="directionForm.description" rows="2" maxlength="2000" /></label>
-        <div class="planning-wide planning-actions">
-          <button class="primary-button" type="submit" :disabled="saving">保存学习方向</button>
-          <button class="secondary-button" type="button" @click="directionForm = undefined">取消</button>
-        </div>
-      </form>
     </section>
     <section v-if="direction" class="panel planning-panel" aria-label="方向详情">
       <div class="planning-header">
@@ -141,7 +134,7 @@ async function resourceDeleted(id: number, directionId: number) {
         unit="份" empty="此方向还没有学习资料。"
       />
       <MoveRecordForm
-        v-if="!resourceForm" :key="direction.id" label="其他方向的资料" button="移入现有资料"
+        :key="direction.id" label="其他方向的资料" button="移入现有资料"
         :choices="otherResources" :saving="saving" @move="moveResource"
       />
       <div v-if="resources.length" class="record-board" aria-label="学习资料看板" role="group">
@@ -157,23 +150,7 @@ async function resourceDeleted(id: number, directionId: number) {
           </ul>
         </section>
       </div>
-      <form v-if="resourceForm" class="planning-form planning-subsection" @submit.prevent="submitResource">
-          <label>资料名称<input v-model="resourceForm.name" maxlength="200" required /></label>
-          <label>所属学习方向
-            <select v-model="resourceForm.directionId" :disabled="saving">
-              <option v-for="item in data.directions" :key="item.id" :value="item.id">{{ item.name }}</option>
-            </select>
-          </label>
-          <label>资料类型<select v-model="resourceForm.kind"><option v-for="(label, key) in resourceKinds" :key="key" :value="key">{{ label }}</option></select></label>
-          <label>学习状态<select v-model="resourceForm.status"><option v-for="(label, key) in resourceStates" :key="key" :value="key">{{ label }}</option></select></label>
-          <label class="planning-wide">学习笔记<textarea v-model="resourceForm.notes" rows="4" maxlength="8000" /></label>
-          <label class="planning-wide">应用与成果<textarea v-model="resourceForm.application" rows="3" maxlength="8000" /></label>
-          <div class="planning-wide planning-actions">
-            <button class="primary-button" type="submit" :disabled="saving">保存资料</button>
-            <button class="secondary-button" type="button" @click="resourceForm = undefined">取消</button>
-          </div>
-      </form>
-      <article v-if="resource && !resourceForm" class="planning-subsection">
+      <article v-if="resource" class="planning-subsection">
         <div class="planning-header">
           <h3 ref="resource-heading" tabindex="-1">{{ resource.name }}</h3>
           <div class="planning-actions">
@@ -198,5 +175,31 @@ async function resourceDeleted(id: number, directionId: number) {
       </article>
     </section>
     <p v-if="error" class="error-message" role="alert">{{ error }}</p>
+    <FormDialog
+      :open="Boolean(directionForm)" :title="directionForm?.id ? '编辑学习方向' : '新建学习方向'" submit-label="保存学习方向"
+      :busy="saving" :error="formError" @submit="submitDirection" @close="directionForm = undefined"
+    >
+      <template v-if="directionForm">
+        <label>方向名称<input v-model="directionForm.name" maxlength="200" required /></label>
+        <label>方向说明<textarea v-model="directionForm.description" rows="2" maxlength="2000" /></label>
+      </template>
+    </FormDialog>
+    <FormDialog
+      :open="Boolean(resourceForm)" :title="resourceForm?.id ? '编辑资料' : '添加资料'" submit-label="保存资料"
+      :busy="saving" :error="formError" @submit="submitResource" @close="resourceForm = undefined"
+    >
+      <template v-if="resourceForm">
+        <label>资料名称<input v-model="resourceForm.name" maxlength="200" required /></label>
+        <label>所属学习方向
+          <select v-model="resourceForm.directionId" :disabled="saving">
+            <option v-for="item in data.directions" :key="item.id" :value="item.id">{{ item.name }}</option>
+          </select>
+        </label>
+        <label>资料类型<select v-model="resourceForm.kind"><option v-for="(label, key) in resourceKinds" :key="key" :value="key">{{ label }}</option></select></label>
+        <label>学习状态<select v-model="resourceForm.status"><option v-for="(label, key) in resourceStates" :key="key" :value="key">{{ label }}</option></select></label>
+        <label>学习笔记<textarea v-model="resourceForm.notes" rows="4" maxlength="8000" /></label>
+        <label>应用与成果<textarea v-model="resourceForm.application" rows="3" maxlength="8000" /></label>
+      </template>
+    </FormDialog>
   </div>
 </template>
