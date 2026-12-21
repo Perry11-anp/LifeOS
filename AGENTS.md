@@ -34,6 +34,6 @@ Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `
 
 ## 界面与共享组件
 
-- 在 [styles.css](frontend/src/styles.css) 复用全局颜色、间距、按钮及焦点样式，在 [planning.css](frontend/src/planning.css) 复用规划表单和记录布局。遵循 [DESIGN.md](DESIGN.md) 的多端导航规则，网页端和桌面端使用可折叠侧栏，手机端使用底部导航及新建面板，各端保留键盘操作。顶栏、侧栏、首页概览与板块卡片以及删除对话框使用毛玻璃，模糊不可用时保留不透明底色。日常录入区使用不透明底色。
+- 在 [styles.css](frontend/src/styles.css) 复用全局颜色、间距、按钮及焦点样式，在 [planning.css](frontend/src/planning.css) 复用规划表单和记录布局。遵循 [DESIGN.md](DESIGN.md) 的多端导航规则，网页端和桌面端使用可折叠侧栏，手机端使用底部导航及新建面板，各端保留键盘操作。顶栏、侧栏、首页概览与板块卡片以及删除对话框和表单弹窗使用毛玻璃，模糊不可用时保留不透明底色。日常录入区使用不透明底色。
 - 事项展示与编辑复用 [ActionRow.vue](frontend/src/components/ActionRow.vue)、[ActionLinkPicker.vue](frontend/src/components/ActionLinkPicker.vue) 和 [ActionSourceEditor.vue](frontend/src/components/ActionSourceEditor.vue)。从每日计划打开详情时复用 [HomeSourceLink.vue](frontend/src/components/HomeSourceLink.vue) 与 [HomeSourceReturn.vue](frontend/src/components/HomeSourceReturn.vue)，返回时恢复日期、滚动位置和焦点。
-- 任务计数使用 [TaskProgress.vue](frontend/src/components/TaskProgress.vue) 的条形或环形样式，并保留可读的进度文本。删除记录复用 [DeleteRecordButton.vue](frontend/src/components/DeleteRecordButton.vue) 的居中确认对话框，默认聚焦取消，提交期间防止重复操作，失败时显示错误。
+- 任务计数使用 [TaskProgress.vue](frontend/src/components/TaskProgress.vue) 的条形或环形样式，并保留可读的进度文本。删除记录复用 [DeleteRecordButton.vue](frontend/src/components/DeleteRecordButton.vue) 的居中确认对话框，默认聚焦取消，提交期间防止重复操作，失败时显示错误。新建和编辑整条记录复用 [FormDialog.vue](frontend/src/components/FormDialog.vue)：桌面端居中，手机端从底部滑出；有未保存的内容时，关闭前先确认。

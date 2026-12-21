@@ -1572,7 +1572,7 @@ input.action-checkbox::after {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  :root:has(.quick-create-sheet[open]) {
+  :root:has(:is(.quick-create-sheet, .form-dialog)[open]) {
     overflow: hidden;
   }
 

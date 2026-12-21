@@ -4,6 +4,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import DeleteRecordButton from '../components/DeleteRecordButton.vue'
+import FormDialog from '../components/FormDialog.vue'
 import TaskProgress from '../components/TaskProgress.vue'
 import { linkAnnualGoal, readPlanning, saveDream } from '../planning'
 import type { Dream, PlanningData } from '../planning'
@@ -15,6 +16,7 @@ const loading = ref(true)
 const loadError = ref('')
 const saving = ref(false)
 const saveError = ref('')
+const formError = ref('')
 const mode = ref<'view' | 'new' | 'edit'>('view')
 const draft = ref({ title: '', reason: '', criteria: '', targetDate: '' })
 const selected = computed(() => {
@@ -95,14 +97,14 @@ function openForm(dream?: Dream) {
   draft.value = dream
     ? { title: dream.title, reason: dream.reason, criteria: dream.criteria, targetDate: dream.targetDate ?? '' }
     : { title: '', reason: '', criteria: '', targetDate: '' }
-  saveError.value = ''
+  formError.value = ''
   mode.value = dream ? 'edit' : 'new'
 }
 
 async function submitDream() {
   if (saving.value || !draft.value.title.trim() || !data.value) return
   saving.value = true
-  saveError.value = ''
+  formError.value = ''
   try {
     const saved = await saveDream(
       { ...draft.value, targetDate: draft.value.targetDate || null },
@@ -114,7 +116,7 @@ async function submitDream() {
     mode.value = 'view'
     await router.replace({ name: 'dreams', query: { dream: saved.id } })
   } catch (error) {
-    saveError.value = (error as Error).message
+    formError.value = (error as Error).message
   } finally {
     saving.value = false
   }
@@ -137,7 +139,7 @@ onMounted(loadDreams)
         <h2 id="dream-board-title">理想看板</h2>
         <AddButton label="新建理想" :disabled="saving" @click="openForm()" />
       </div>
-      <p v-if="data.dreams.length === 0 && mode === 'view'" class="planning-empty">还没有理想。</p>
+      <p v-if="!data.dreams.length" class="planning-empty">还没有理想。</p>
       <div v-if="data.dreams.length" class="record-board" aria-label="理想看板" role="group">
         <section v-for="column in dreamColumns" :key="column.name" class="record-board-column" :aria-label="column.name">
           <h3>{{ column.name }}</h3>
@@ -147,7 +149,7 @@ onMounted(loadDreams)
               <RouterLink
                 :to="{ name: 'dreams', query: { dream: dream.id } }"
                 :aria-current="dream.id === selected?.id ? 'true' : undefined"
-                @click="mode = 'view'; goalToLink = null; saveError = ''"
+                @click="goalToLink = null; saveError = ''"
               >
                 {{ dream.title }}
                 <time v-if="dream.targetDate" class="planning-meta" :datetime="dream.targetDate">{{ dream.targetDate }}</time>
@@ -160,22 +162,7 @@ onMounted(loadDreams)
       </div>
     </section>
 
-    <section v-if="mode !== 'view'" class="panel planning-panel" aria-labelledby="dream-form-title">
-      <h2 id="dream-form-title">{{ mode === 'edit' ? '编辑理想' : '新建理想' }}</h2>
-      <form class="planning-form" @submit.prevent="submitDream">
-        <label class="planning-wide">理想名称<input v-model="draft.title" maxlength="200" :readonly="saving" required /></label>
-        <label>为什么重要<textarea v-model="draft.reason" rows="3" maxlength="2000" :readonly="saving"></textarea></label>
-        <label>实现标准<textarea v-model="draft.criteria" rows="3" maxlength="2000" :readonly="saving"></textarea></label>
-        <label>目标日期<input v-model="draft.targetDate" type="date" max="9999-12-31" :readonly="saving" /></label>
-        <div class="planning-actions planning-wide">
-          <button type="submit" class="primary-button" :disabled="saving || !draft.title.trim()">保存理想</button>
-          <button type="button" class="secondary-button" :disabled="saving" @click="mode = 'view'">取消</button>
-        </div>
-        <p v-if="saveError" class="error-message planning-wide" role="alert">{{ saveError }}</p>
-      </form>
-    </section>
-
-    <section v-else-if="selected" class="panel planning-panel" aria-label="理想详情">
+    <section v-if="selected" class="panel planning-panel" aria-label="理想详情">
       <div class="planning-header">
         <h2>{{ selected.title }}</h2>
         <div class="planning-actions">
@@ -224,6 +211,17 @@ onMounted(loadDreams)
         </RouterLink>
       </div>
     </section>
+
+    <FormDialog
+      :open="mode !== 'view'" :title="mode === 'edit' ? '编辑理想' : '新建理想'" submit-label="保存理想"
+      :submit-disabled="!draft.title.trim()" :busy="saving" :error="formError"
+      @submit="submitDream" @close="mode = 'view'"
+    >
+      <label>理想名称<input v-model="draft.title" maxlength="200" :readonly="saving" required /></label>
+      <label>为什么重要<textarea v-model="draft.reason" rows="3" maxlength="2000" :readonly="saving"></textarea></label>
+      <label>实现标准<textarea v-model="draft.criteria" rows="3" maxlength="2000" :readonly="saving"></textarea></label>
+      <label>目标日期<input v-model="draft.targetDate" type="date" max="9999-12-31" :readonly="saving" /></label>
+    </FormDialog>
   </div>
 </template>
 
