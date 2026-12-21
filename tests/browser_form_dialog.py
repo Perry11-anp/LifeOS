@@ -101,6 +101,29 @@ class FormDialogBrowserTest(unittest.TestCase):
         expect(dialog).to_have_count(0)
         expect(page.get_by_role("region", name="理想详情").get_by_role("heading", name="去50个不同国家旅游")).to_be_visible()
 
+    def test_going_back_to_another_dream_closes_the_edit_form_without_saving(self):
+        page = self.open_dreams(viewport={"width": 1440, "height": 900})
+        for title in ("财富自由", "去50个不同国家旅游"):
+            response = page.request.post(f"{self.origin}/api/dreams", data={"title": title})
+            self.assertTrue(response.ok, response.text())
+        page.reload()
+        board = page.get_by_role("group", name="理想看板")
+        detail = page.get_by_role("region", name="理想详情")
+        board.get_by_role("link", name="去50个不同国家旅游").click()
+        expect(detail.get_by_role("heading", name="去50个不同国家旅游")).to_be_visible()
+        detail.get_by_role("button", name="编辑理想").click()
+        dialog = page.get_by_role("dialog", name="编辑理想")
+        dialog.get_by_label("理想名称").fill("去60个不同国家旅游")
+
+        # The Android back button moves through the same history.
+        page.go_back()
+        expect(dialog).to_have_count(0)
+        expect(detail.get_by_role("heading", name="财富自由")).to_be_visible()
+        page.reload()
+        expect(board.get_by_role("link", name="财富自由")).to_be_visible()
+        expect(board.get_by_role("link", name="去50个不同国家旅游")).to_be_visible()
+        expect(board.get_by_role("link", name="去60个不同国家旅游")).to_have_count(0)
+
     def test_phone_sheet_rises_from_the_bottom_with_its_actions_on_top(self):
         page = self.open_dreams(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         page.get_by_role("button", name="新建理想").click()

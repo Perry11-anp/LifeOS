@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AddButton from '../components/AddButton.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -121,6 +121,12 @@ async function submitDream() {
     saving.value = false
   }
 }
+
+// Back and forward (the Android back button too) can select another dream under an open form.
+// Close it, so an edit is never saved over the wrong dream.
+watch(() => route.query.dream, () => {
+  mode.value = 'view'
+})
 
 onMounted(loadDreams)
 </script>
