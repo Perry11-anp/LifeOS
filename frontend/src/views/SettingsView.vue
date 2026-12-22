@@ -35,7 +35,8 @@ const resetButton = ref<HTMLButtonElement>()
 const resetInput = ref<HTMLInputElement>()
 const resetBusy = computed(() => loading.value || saving.value || !!operation.value)
 const canReset = computed(() => !resetBusy.value && resetText.value === resetConfirmation)
-const showUpdate = import.meta.env.PROD && (cloudMode || window.location.protocol === 'https:')
+// The web pages are always the deployed version; only the Android and Windows apps have updates to install.
+const androidUpdate = androidApp && !__LIFEOS_PUBLIC__
 const windowsVersion = ref<string>()
 const summariesChanged = computed(() => summaries.value && (
   summaries.value.length !== savedSummaries.value.length
@@ -207,7 +208,7 @@ async function confirmReset() {
 }
 
 async function loadWindowsVersion() {
-  if (!import.meta.env.PROD || showUpdate || window.location.hostname !== '127.0.0.1') return
+  if (!import.meta.env.PROD || cloudMode || window.location.hostname !== '127.0.0.1') return
   try {
     const response = await fetch('/api/health', { cache: 'no-store', redirect: 'error' })
     if (!response.ok) return
@@ -225,7 +226,7 @@ onMounted(loadWindowsVersion)
 <template>
   <header class="page-header"><h1>数据与设置</h1></header>
   <div class="planning-view">
-    <AppUpdate v-if="showUpdate || windowsVersion" :refresh-block="refreshBlock" :windows-version="windowsVersion" />
+    <AppUpdate v-if="androidUpdate || windowsVersion" :refresh-block="refreshBlock" :windows-version="windowsVersion" />
 
     <section class="panel planning-panel" aria-labelledby="appearance-heading">
       <h2 id="appearance-heading">外观</h2>
