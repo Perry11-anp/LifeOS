@@ -124,6 +124,99 @@ class HomeBrowserTest(unittest.TestCase):
                 page.get_by_role("checkbox", name="将「下楼取快递」恢复为待完成").click()
                 expect(page.get_by_role("checkbox", name="为「下楼取快递」标记完成")).not_to_be_checked()
 
+    def test_new_actions_show_while_they_are_saved(self):
+        with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin, isolated_browser() as browser:
+            page = self.visit_home(browser, origin)
+            panel = page.get_by_role("region", name="今日事项")
+            composer = panel.get_by_role("form", name="新增事项")
+            draft = composer.get_by_role("textbox", name="事项名称")
+            add = composer.get_by_role("button", name="添加事项", exact=True)
+            expect(add).to_be_disabled()
+            draft.fill("   ")
+            expect(add).to_be_disabled()
+
+            writes = []
+            page.route(f"{origin}/api/actions", lambda route: (
+                writes.append(route) if route.request.method == "POST" else route.fallback()
+            ))
+            for title in ("整理会议笔记", "买菜"):
+                draft.fill(title)
+                with page.expect_request(lambda request: request.method == "POST"):
+                    draft.press("Enter")
+                # The row shows before its save answers, and the box is free for the next one.
+                row = panel.get_by_role("listitem").filter(has_text=title)
+                expect(row).to_contain_text("正在添加…")
+                expect(row.get_by_role("checkbox")).to_be_disabled()
+                expect(row.get_by_role("button")).to_have_count(0)
+                expect(draft).to_be_empty()
+                expect(draft).to_be_editable()
+            draft.press("Enter")
+            expect(panel.get_by_role("progressbar")).to_have_attribute("aria-valuetext", "已完成 0 / 2 项")
+
+            # One that fails leaves the list and comes back into the empty box; the other one is kept.
+            writes[1].fulfill(status=500, json={"error": "暂时无法保存"})
+            expect(composer.get_by_role("alert")).to_have_text("「买菜」保存失败，请重试。")
+            expect(draft).to_have_value("买菜")
+            expect(panel.get_by_role("listitem").filter(has_text="买菜")).to_have_count(0)
+            writes[0].continue_()
+            expect(panel.get_by_role("checkbox", name="为「整理会议笔记」标记完成")).to_be_enabled()
+            expect(panel.get_by_text("正在添加…")).to_have_count(0)
+            self.assertEqual(len(writes), 2)
+
+            page.unroute(f"{origin}/api/actions")
+            composer.get_by_role("button", name="添加事项", exact=True).click()
+            expect(panel.get_by_role("checkbox", name="为「买菜」标记完成")).to_be_enabled()
+            expect(composer.get_by_role("alert")).to_have_count(0)
+            page.reload()
+            expect(panel.get_by_role("checkbox")).to_have_count(2)
+
+    def test_ticked_actions_show_while_they_are_saved(self):
+        with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin, isolated_browser() as browser:
+            page, external_requests = local_page(browser, origin)
+            self.addCleanup(self.assertEqual, external_requests, [])
+            hobby = page.request.post(f"{origin}/api/hobbies", data={"name": "绘画"}).json()["id"]
+            for values in ({"title": "取快递"}, {"kind": "hobby", "hobbyId": hobby, "title": "练习调色", "date": TODAY.isoformat()}):
+                self.assertTrue(page.request.post(f"{origin}/api/actions", data=values).ok)
+            page.goto(origin)
+            panel = page.get_by_role("region", name="今日事项")
+            progress = panel.get_by_role("progressbar")
+            updates = f"{origin}/api/actions/*"
+            held = []
+            page.route(updates, lambda route: held.append(route))
+
+            # The box and the day's progress change before the save answers.
+            with page.expect_request(updates):
+                panel.get_by_role("checkbox", name="为「取快递」标记完成").click()
+            done = panel.get_by_role("checkbox", name="将「取快递」恢复为待完成")
+            expect(done).to_be_checked()
+            expect(panel.locator(".action-title.completed")).to_have_text("取快递")
+            expect(progress).to_have_attribute("aria-valuetext", "已完成 1 / 2 项")
+            with page.expect_response(updates):
+                held.pop().continue_()
+            expect(done).to_be_checked()
+
+            # A save that fails puts the box back and the row says why.
+            page.unroute(updates)
+            page.route(updates, lambda route: route.fulfill(status=500, json={"error": "暂时无法保存"}))
+            done.click()
+            expect(panel.get_by_role("listitem").filter(has_text="取快递").get_by_role("alert")).to_have_text("保存失败，请重试。")
+            expect(done).to_be_checked()
+            expect(progress).to_have_attribute("aria-valuetext", "已完成 1 / 2 项")
+            page.unroute(updates)
+
+            # A page that reads everything again after a save shows the box at once too.
+            page.get_by_role("navigation", name="主导航").get_by_role("link", name="兴趣爱好", exact=True).click()
+            page.get_by_role("link", name="绘画", exact=True).click()
+            page.route(updates, lambda route: held.append(route))
+            with page.expect_request(updates):
+                page.get_by_role("checkbox", name="为「练习调色」标记完成").click()
+            expect(page.get_by_role("checkbox", name="将「练习调色」恢复为待完成")).to_be_checked()
+            action_progress = page.get_by_role("progressbar", name="行动完成进度")
+            expect(action_progress).to_have_attribute("value", "0")
+            held.pop().continue_()
+            expect(action_progress).to_have_attribute("value", "1")
+            expect(page.get_by_role("checkbox", name="将「练习调色」恢复为待完成")).to_be_checked()
+
     def test_database_failure_keeps_add_and_correction_drafts_for_retry(self):
         with TemporaryDirectory() as directory, serving(self.server(Path(directory))) as origin:
             with closing(sqlite3.connect(Path(directory) / "lifeos.sqlite3")) as connection:
