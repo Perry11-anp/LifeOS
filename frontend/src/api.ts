@@ -141,11 +141,13 @@ async function send<T>(path: string, fallbackError: string, init?: RequestInit, 
   throw new Error(message)
 }
 
+// The home page shows a new or ticked action before its save answers, so the save goes on if the page is closed.
 function writeAction(path: string, method: 'POST' | 'PATCH', update: ActionUpdate) {
   return request<Action>(path, '保存失败，请重试。', {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(update),
+    keepalive: true,
   })
 }
 

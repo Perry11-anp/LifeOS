@@ -20,13 +20,14 @@ const draft = ref('')
 const hasSummaries = ref(false)
 const loading = ref(true)
 const loadError = ref('')
-const saving = ref(false)
 const saveError = ref('')
 const saveNotice = ref('')
 const actionComposer = useTemplateRef<HTMLElement>('action-composer')
 let lastVisibleDay = new Date().toDateString()
 let readSequence = 0
 let summariesSettled = false
+// A new action shows at once with a negative id, until its save gives the real one.
+let nextAddingId = -1
 
 const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   dateStyle: 'full',
@@ -117,26 +118,31 @@ useQuickCreate('home',
 
 async function submitAction() {
   const title = draft.value.trim()
-  if (saving.value || !day.value || !title) return
+  if (!day.value || !title) return
 
-  saving.value = true
+  const adding: Action = { id: nextAddingId--, title, date: day.value.date, completed: false }
+  day.value.actions.push(adding)
+  draft.value = ''
   saveError.value = ''
   saveNotice.value = ''
   try {
     const action = await addAction(title)
-    draft.value = ''
     saveNotice.value = `已添加「${action.title}」。`
-    if (day.value.date === action.date) {
-      day.value.actions.push(action)
-    } else {
-      day.value = { date: action.date, actions: [action] }
-      await loadDay()
-    }
+    if (action.date === adding.date) replaceAdding(adding.id, action)
+    else void loadDay() // Saved after midnight, it belongs to the new day.
   } catch (error) {
-    saveError.value = (error as Error).message
-  } finally {
-    saving.value = false
+    replaceAdding(adding.id)
+    if (!draft.value.trim()) draft.value = title
+    saveError.value = `「${title}」${(error as Error).message}`
   }
+}
+
+// Swaps the row shown while an action was being added for the saved one, or removes it. A day read again meanwhile
+// no longer has that row and needs neither: the read waited for the save.
+function replaceAdding(id: number, saved?: Action) {
+  const actions = day.value?.actions ?? []
+  const index = actions.findIndex((action) => action.id === id)
+  if (index !== -1) actions.splice(index, 1, ...(saved ? [saved] : []))
 }
 
 function replaceAction(updated: Action) {
@@ -247,11 +253,10 @@ onUnmounted(() => {
             maxlength="200"
             autocomplete="off"
             placeholder="接下来要做什么？"
-            :readonly="saving"
           />
-          <button type="submit" class="primary-button" :disabled="saving || loading || Boolean(loadError) || !draft.trim()">
+          <button type="submit" class="primary-button" :disabled="loading || Boolean(loadError) || !draft.trim()">
             <AppIcon name="plus" />
-            {{ saving ? '正在添加…' : '添加事项' }}
+            添加事项
           </button>
         </div>
         <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
@@ -284,6 +289,7 @@ onUnmounted(() => {
           can-edit-source
           return-to-plan
           :plan-date="selectedDate"
+          :adding="action.id < 0"
           @updated="replaceAction"
           @deleted="removeAction"
         />

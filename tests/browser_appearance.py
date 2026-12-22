@@ -54,32 +54,6 @@ class AppearanceBrowserTest(unittest.TestCase):
         expect(empty).to_be_visible()
         expect(page.get_by_role("alert")).to_be_hidden()
 
-    def test_add_action_via_enter_respects_disabled_states(self):
-        page = self.page
-        page.goto(self.origin)
-        draft = page.get_by_role("textbox", name="事项名称")
-        add = page.get_by_role("button", name="添加事项", exact=True)
-        expect(add).to_be_disabled()
-        draft.fill("   ")
-        expect(add).to_be_disabled()
-        draft.fill("整理会议笔记")
-        expect(add).to_be_enabled()
-
-        endpoint = f"{self.origin}/api/actions"
-        writes = []
-        page.route(endpoint, lambda route: writes.append(route))
-        with page.expect_request(endpoint):
-            draft.press("Enter")
-
-        expect(page.get_by_role("button", name="正在添加…")).to_be_disabled()
-        expect(draft).not_to_be_editable()
-        draft.press("Enter")
-        writes[0].continue_()
-        expect(page.get_by_role("checkbox", name="为「整理会议笔记」标记完成")).to_have_count(1)
-        expect(draft).to_be_empty()
-        expect(add).to_be_disabled()
-        self.assertEqual(len(writes), 1)
-
     def test_mobile_navigation_is_keyboard_accessible(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 720})

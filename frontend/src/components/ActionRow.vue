@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { currentActionLink, saveActionLink, updateAction } from '../api'
 import type { Action, PracticeResult } from '../api'
@@ -13,7 +13,7 @@ import HomeSourceLink from './HomeSourceLink.vue'
 
 const props = defineProps<{
   action: Action; hideSource?: boolean; showDate?: boolean; canEditSource?: boolean; canUnlink?: boolean
-  returnToPlan?: boolean; planDate?: string
+  returnToPlan?: boolean; planDate?: string; adding?: boolean
 }>()
 const emit = defineEmits<{ updated: [action: Action]; deleted: [id: number] }>()
 
@@ -27,13 +27,18 @@ const editButton = ref<HTMLButtonElement>()
 const moreOpen = ref(false)
 const actionsId = useId()
 const detailLink = computed(() => actionDetailLink(props.action))
+// The completion just clicked, shown until the page passes the action in again; a page that reads all its data again
+// after `updated` does that only once its read is back.
+const completing = ref<boolean>()
+const completed = computed(() => completing.value ?? props.action.completed)
+watch(() => props.action, () => { completing.value = undefined })
 const sourceLabels = {
   temporary: '临时事项', plan: '年度计划', practice: '刻意练习', project: '事业发展 · 项目',
   contact: '事业发展 · 人脉', learning: '终身学习', hobby: '兴趣爱好',
 }
 const completionLabel = computed(() => {
-  const { title, kind, completed } = props.action
-  if (!completed) return `为「${title}」标记完成`
+  const { title, kind } = props.action
+  if (!completed.value) return `为「${title}」标记完成`
   return kind === 'practice' ? `「${title}」已完成` : `将「${title}」恢复为待完成`
 })
 const deletionDetails = computed(() => {
@@ -107,10 +112,29 @@ async function savePracticeResult(result: PracticeResult) {
   await closeEdit()
 }
 
-function toggleCompletion() {
-  if (pending.value) return
-  if (props.action.kind === 'practice') startPracticeResult()
-  else void save({ completed: !props.action.completed })
+// The box changes when clicked and the save follows; if it fails, the box goes back and the row says why.
+async function toggleCompletion(event: MouseEvent) {
+  if (pending.value || props.action.kind === 'practice') {
+    event.preventDefault()
+    if (!pending.value) startPracticeResult()
+    return
+  }
+  const before = props.action
+  const after = { ...before, completed: !before.completed }
+  pending.value = true
+  errorMessage.value = ''
+  completing.value = after.completed
+  const saving = updateAction(before.id, { completed: after.completed })
+  emit('updated', after)
+  try {
+    await saving
+  } catch (error) {
+    completing.value = undefined
+    errorMessage.value = (error as Error).message
+    emit('updated', { ...props.action, completed: before.completed })
+  } finally {
+    pending.value = false
+  }
 }
 
 function startSourceEdit() {
@@ -180,23 +204,29 @@ async function unlink() {
         <input
           class="action-checkbox"
           type="checkbox"
-          :checked="action.completed"
+          :checked="completed"
           :aria-disabled="pending"
-          :disabled="action.kind === 'practice' && action.completed"
+          :disabled="adding || (action.kind === 'practice' && action.completed)"
           :aria-label="completionLabel"
-          @click.prevent="toggleCompletion"
+          @click="toggleCompletion"
         />
       </label>
       <div class="action-details">
-        <p class="action-title" :class="{ completed: action.completed }">{{ action.title }}</p>
+        <p class="action-title" :class="{ completed }">{{ action.title }}</p>
         <p class="action-source">
           {{ sourceLabels[action.kind ?? 'temporary'] }}
+          <span v-if="adding"> · 正在添加…</span>
           <span v-if="action.result"> · {{ action.result.minutes }} 分钟</span>
           <span v-if="showDate"> · <time :datetime="action.date">{{ action.date }}</time></span>
         </p>
       </div>
-      <RowMoreButton :expanded="moreOpen" label="事项操作" :controls="actionsId" @toggle="moreOpen = !moreOpen" />
-      <div :id="actionsId" class="action-buttons row-optional" :class="{ expanded: moreOpen }" role="group" aria-label="事项操作">
+      <RowMoreButton
+        v-if="!adding" :expanded="moreOpen" label="事项操作" :controls="actionsId" @toggle="moreOpen = !moreOpen"
+      />
+      <div
+        v-if="!adding" :id="actionsId" class="action-buttons row-optional" :class="{ expanded: moreOpen }" role="group"
+        aria-label="事项操作"
+      >
         <HomeSourceLink
           v-if="detailLink && !hideSource && returnToPlan"
           :id="`daily-source-action-${action.id}`"
