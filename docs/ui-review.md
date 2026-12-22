@@ -156,3 +156,16 @@
 | --- | --- | --- |
 | 桌面 1440×900 | ![修改前保存返回前的首页桌面](ui-review/instant-actions-before-1440.png) | ![修改后保存返回前的首页桌面](ui-review/instant-actions-after-1440.png) |
 | 手机 390×844 | ![修改前保存返回前的首页手机](ui-review/instant-actions-before-390.png) | ![修改后保存返回前的首页手机](ui-review/instant-actions-after-390.png) |
+
+## 网页去掉应用更新 · 2026-12-22
+
+- 云端网页的「数据与设置」不再显示「应用更新」。网页打开或刷新时就是已部署的版本，不需要另外检查。
+- Android App 仍保留「应用更新」，只检查和安装新的 APK，当前版本显示 App 自己的版本号。Windows 桌面版的安装包更新不变。
+- 构建仍生成 `version.json`，用于确认线上是哪一次构建。
+- 检查了 1440×900 和 390×844 的 Chromium 实际渲染。Android App 一行为点击「检查更新」后的画面。
+
+| 视口 | 修改前 | 修改后 |
+| --- | --- | --- |
+| 桌面网页 1440×900 | ![修改前桌面网页的数据与设置](ui-review/no-web-update-before-1440.png) | ![修改后桌面网页的数据与设置](ui-review/no-web-update-after-1440.png) |
+| 手机网页 390×844 | ![修改前手机网页的数据与设置](ui-review/no-web-update-before-390.png) | ![修改后手机网页的数据与设置](ui-review/no-web-update-after-390.png) |
+| Android App 390×844 | ![修改前 Android App 的应用更新](ui-review/no-web-update-android-before-390.png) | ![修改后 Android App 的应用更新](ui-review/no-web-update-android-after-390.png) |
