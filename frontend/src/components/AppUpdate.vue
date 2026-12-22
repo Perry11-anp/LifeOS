@@ -1,35 +1,27 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { androidApp, androidVersion, androidVersionCode } from '../transport'
+import { androidVersion, androidVersionCode } from '../transport'
 
-type Build = typeof __LIFEOS_BUILD__
 type AndroidRelease = { version: string; versionCode: number }
-type UpdateState =
-  | { kind: 'idle' | 'checking' | 'current' | 'error' | 'refreshing' | 'unpublished' }
-  | { kind: 'available'; build: Build }
-  | { kind: 'windows-available'; version: string; downloadUrl: string }
+type WindowsUpdateState =
+  | { kind: 'idle' | 'checking' | 'current' | 'error' | 'unpublished' }
+  | { kind: 'available'; version: string; downloadUrl: string }
 type AndroidUpdateState =
   | { kind: 'idle' | 'checking' | 'current' | 'error' | 'downloading' | 'permission' | 'installing' | 'installed' }
   | { kind: 'available'; release: AndroidRelease }
 
+// Updates the installed app: the Windows app given its version, the Android app otherwise. The pages themselves are
+// the deployed ones whenever they are opened.
 const props = defineProps<{ refreshBlock: string; windowsVersion?: string }>()
-const state = ref<UpdateState>({ kind: 'idle' })
+const windowsState = ref<WindowsUpdateState>({ kind: 'idle' })
 const androidState = ref<AndroidUpdateState>({ kind: 'idle' })
 const windowsDownloadOpened = ref(false)
-const currentBuild = __LIFEOS_BUILD__
-const buildId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
 const semanticVersion = /^\d+\.\d+\.\d+(?:-[\da-z.-]+)?$/i
-const checking = computed(() => state.value.kind === 'checking' || state.value.kind === 'refreshing'
-  || androidState.value.kind === 'checking')
+const checking = computed(() => windowsState.value.kind === 'checking' || androidState.value.kind === 'checking')
+const availableVersion = computed(() => windowsState.value.kind === 'available' ? windowsState.value.version
+  : androidState.value.kind === 'available' ? androidState.value.release.version : '')
 
-function isBuild(value: unknown): value is Build {
-  return typeof value === 'object' && value !== null
-    && 'id' in value && typeof value.id === 'string' && buildId.test(value.id)
-    && 'version' in value && typeof value.version === 'string' && semanticVersion.test(value.version)
-    && 'builtAt' in value && typeof value.builtAt === 'string' && Number.isFinite(Date.parse(value.builtAt))
-}
-
-function windowsUpdateState(value: unknown): UpdateState {
+function windowsUpdateState(value: unknown): WindowsUpdateState {
   if (typeof value !== 'object' || value === null || !('status' in value)) throw new Error()
   if (value.status === 'current' || value.status === 'unpublished') return { kind: value.status }
   if (value.status !== 'available' || !('version' in value) || typeof value.version !== 'string'
@@ -37,34 +29,29 @@ function windowsUpdateState(value: unknown): UpdateState {
     || !('downloadUrl' in value) || typeof value.downloadUrl !== 'string') throw new Error()
   const url = /^https:\/\/github\.com\/[a-z0-9_.-]+\/[a-z0-9_.-]+\/releases\/download\/lifeos-windows-updates\/LifeOS-Windows-x64-([\d.]+)-Setup\.exe$/i
   if (url.exec(value.downloadUrl)?.[1] !== value.version) throw new Error()
-  return { kind: 'windows-available', version: value.version, downloadUrl: value.downloadUrl }
+  return { kind: 'available', version: value.version, downloadUrl: value.downloadUrl }
 }
 
 async function checkForUpdate() {
   if (checking.value) return
-  state.value = { kind: 'checking' }
+  if (props.windowsVersion) await checkWindowsUpdate()
+  else await checkAndroidUpdate()
+}
+
+async function checkWindowsUpdate() {
+  windowsState.value = { kind: 'checking' }
   windowsDownloadOpened.value = false
-  const androidCheck = androidApp && !__LIFEOS_PUBLIC__ ? checkAndroidUpdate() : Promise.resolve()
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), 10_000)
   try {
-    const endpoint = props.windowsVersion ? '/api/windows/update' : '/version.json'
-    const response = await fetch(endpoint, { cache: 'no-store', redirect: 'error', signal: controller.signal })
+    const response = await fetch('/api/windows/update', { cache: 'no-store', redirect: 'error', signal: controller.signal })
     if (!response.ok) throw new Error()
-
-    const payload: unknown = await response.json()
-    if (props.windowsVersion) {
-      state.value = windowsUpdateState(payload)
-    } else {
-      if (!isBuild(payload)) throw new Error()
-      state.value = payload.id === currentBuild.id ? { kind: 'current' } : { kind: 'available', build: payload }
-    }
+    windowsState.value = windowsUpdateState(await response.json())
   } catch {
-    state.value = { kind: 'error' }
+    windowsState.value = { kind: 'error' }
   } finally {
     window.clearTimeout(timeout)
   }
-  await androidCheck
 }
 
 async function checkAndroidUpdate() {
@@ -113,15 +100,9 @@ function installAndroidUpdate() {
   bridge.install()
 }
 
-function applyUpdate() {
-  if (state.value.kind !== 'available' || props.refreshBlock) return
-  state.value = { kind: 'refreshing' }
-  window.location.reload()
-}
-
 function downloadWindowsUpdate() {
-  if (state.value.kind !== 'windows-available' || props.refreshBlock) return
-  window.open(state.value.downloadUrl, '_blank', 'noopener,noreferrer')
+  if (windowsState.value.kind !== 'available' || props.refreshBlock) return
+  window.open(windowsState.value.downloadUrl, '_blank', 'noopener,noreferrer')
   windowsDownloadOpened.value = true
 }
 
@@ -134,18 +115,10 @@ onUnmounted(() => window.removeEventListener('lifeos:android-update-status', onA
     <h2 id="app-update-title">应用更新</h2>
     <dl class="app-update-versions">
       <dt>当前版本</dt>
-      <dd>{{ windowsVersion || currentBuild.version }}</dd>
-      <template v-if="state.kind === 'available' || state.kind === 'windows-available'">
+      <dd>{{ windowsVersion || androidVersion || '旧版本' }}</dd>
+      <template v-if="availableVersion">
         <dt>可用版本</dt>
-        <dd>{{ state.kind === 'available' ? state.build.version : state.version }}</dd>
-      </template>
-      <template v-if="androidApp">
-        <dt>Android App</dt>
-        <dd>{{ androidVersion || '旧版本' }}</dd>
-        <template v-if="androidState.kind === 'available'">
-          <dt>可用版本</dt>
-          <dd>{{ androidState.release.version }}</dd>
-        </template>
+        <dd>{{ availableVersion }}</dd>
       </template>
     </dl>
     <div class="planning-actions">
@@ -153,31 +126,22 @@ onUnmounted(() => window.removeEventListener('lifeos:android-update-status', onA
         检查更新
       </button>
       <button
-        v-if="state.kind === 'available'" type="button" class="primary-button" :disabled="Boolean(refreshBlock)"
-        :aria-describedby="refreshBlock ? 'app-update-block' : undefined" @click="applyUpdate"
-      >更新并刷新</button>
-      <button
-        v-if="state.kind === 'windows-available'" type="button" class="primary-button"
+        v-if="windowsState.kind === 'available'" type="button" class="primary-button"
         :disabled="Boolean(refreshBlock)" :aria-describedby="refreshBlock ? 'app-update-block' : undefined"
         @click="downloadWindowsUpdate"
       >下载 Windows 更新</button>
       <button
-        v-if="androidApp && androidState.kind === 'available'" type="button" class="primary-button"
-        :disabled="Boolean(refreshBlock)" :aria-describedby="refreshBlock ? 'android-update-block' : undefined"
+        v-if="androidState.kind === 'available'" type="button" class="primary-button"
+        :disabled="Boolean(refreshBlock)" :aria-describedby="refreshBlock ? 'app-update-block' : undefined"
         @click="installAndroidUpdate"
       >下载并安装 APK</button>
     </div>
     <div role="status" class="app-update-feedback planning-meta">
-      <p v-if="state.kind === 'checking'">正在检查更新…</p>
-      <p v-else-if="state.kind === 'current'">当前已是最新版本。</p>
-      <p v-else-if="state.kind === 'available'">发现可用版本。</p>
-      <p v-else-if="state.kind === 'unpublished'">还没有发布可下载的 Windows 版本。</p>
-      <p v-else-if="state.kind === 'windows-available'">发现 Windows 新版本。</p>
-      <p v-else-if="state.kind === 'refreshing'">正在加载已发布版本…</p>
+      <p v-if="windowsState.kind === 'checking'">正在检查更新…</p>
+      <p v-else-if="windowsState.kind === 'current'">当前已是最新版本。</p>
+      <p v-else-if="windowsState.kind === 'unpublished'">还没有发布可下载的 Windows 版本。</p>
+      <p v-else-if="windowsState.kind === 'available'">发现 Windows 新版本。</p>
       <p v-if="windowsDownloadOpened">请在浏览器下载列表中打开安装包，按提示覆盖安装。私有发布需要登录有访问权的 GitHub 账号。</p>
-      <p v-if="(state.kind === 'available' || state.kind === 'windows-available') && refreshBlock" id="app-update-block">
-        {{ refreshBlock }}
-      </p>
       <p v-if="androidState.kind === 'checking'">正在检查 Android App 更新…</p>
       <p v-else-if="androidState.kind === 'current'">Android App 已是最新版本。</p>
       <p v-else-if="androidState.kind === 'available'">发现 Android App 新版本。</p>
@@ -185,9 +149,9 @@ onUnmounted(() => window.removeEventListener('lifeos:android-update-status', onA
       <p v-else-if="androidState.kind === 'permission'">请允许 LifeOS 安装应用，然后返回继续。</p>
       <p v-else-if="androidState.kind === 'installing'">正在打开 Android 系统安装确认…</p>
       <p v-else-if="androidState.kind === 'installed'">Android App 更新完成。</p>
-      <p v-if="androidState.kind === 'available' && refreshBlock" id="android-update-block">{{ refreshBlock }}</p>
+      <p v-if="availableVersion && refreshBlock" id="app-update-block">{{ refreshBlock }}</p>
     </div>
-    <p v-if="state.kind === 'error'" class="error-message app-update-error" role="alert">
+    <p v-if="windowsState.kind === 'error'" class="error-message app-update-error" role="alert">
       无法检查更新，请重试。
     </p>
     <p v-if="androidState.kind === 'error'" class="error-message app-update-error" role="alert">
