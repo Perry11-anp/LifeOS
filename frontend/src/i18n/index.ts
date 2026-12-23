@@ -1,5 +1,4 @@
-import { computed, ref } from 'vue'
-import { createI18n } from 'vue-i18n'
+import { ref } from 'vue'
 import zhCN from '@/locales/zh-CN'
 import type { Messages } from '@/locales/zh-CN'
 import { readStored, store } from '@/lib/storage'
@@ -11,23 +10,19 @@ type Paths<T> = { [K in keyof T & string]: T[K] extends string ? K : `${K}.${Pat
 export type MessageKey = Paths<Messages>
 
 const localeKey = 'lifeos:locale'
-// Chinese ships with the app and is the fallback; other languages load when they are chosen.
+// Chinese ships with the app; other languages load when they are chosen. Every language has every key: their type says so.
 const loaders = { en: () => import('@/locales/en') }
 let translateServer: ((message: string) => string | undefined) | undefined
 
-const i18n = createI18n({
-  legacy: false,
-  locale: 'zh-CN',
-  fallbackLocale: 'zh-CN',
-  messages: { 'zh-CN': zhCN } as Record<string, Messages>,
-})
-
+const messages: Partial<Record<Locale, Messages>> = { 'zh-CN': zhCN }
+export const locale = ref<Locale>('zh-CN')
 export const localePreference = ref<LocalePreference>(readPreference())
-export const locale = computed(() => i18n.global.locale.value as Locale)
 
-/** Translates a message. `n` also picks the singular or plural form in languages that have one. */
+/** Translates a message and fills in its {values}. Of "{n} day | {n} days", `n` picks the form. */
 export function t(key: MessageKey, values: Record<string, unknown> = {}): string {
-  return typeof values.n === 'number' ? i18n.global.t(key, values, values.n) : i18n.global.t(key, values)
+  const message = key.split('.').reduce<unknown>((group, name) => (group as Record<string, unknown>)[name], messages[locale.value]) as string
+  const [one, other = one] = message.split(' | ')
+  return (values.n === 1 ? one : other)!.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name] ?? ''))
 }
 
 /** The reason the server gives is Chinese. In another language it is looked up, and `fallback` stands in for a new one. */
@@ -46,16 +41,16 @@ function systemLocale(): Locale {
 
 async function apply() {
   const next = localePreference.value === 'system' ? systemLocale() : localePreference.value
-  if (next !== 'zh-CN' && !i18n.global.availableLocales.includes(next)) {
+  if (next !== 'zh-CN' && !messages[next]) {
     try {
       const language = await loaders[next]()
-      i18n.global.setLocaleMessage(next, language.default)
+      messages[next] = language.default
       translateServer = language.translateServer
     } catch {
       return // Offline before the language was ever loaded: the page stays in the language it has.
     }
   }
-  i18n.global.locale.value = next
+  locale.value = next
   document.documentElement.lang = next
 }
 
