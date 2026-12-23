@@ -1,310 +1,300 @@
-from datetime import date, timedelta
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 
 from playwright.sync_api import expect
 
-from backend.server import create_server
-from e2e_support import isolated_browser, local_page, serving
+from e2e_support import BrowserTest, PHONE
 
 
-STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
-TODAY = date(2026, 11, 22)
-DESKTOP_VIEWPORTS = ((1920, 1080), (1440, 900), (1024, 768), (768, 1024))
-PHONE_VIEWPORTS = ((390, 844), (375, 812))
-MORE_DESTINATIONS = {
-    "人生理想": "/dreams",
-    "事业发展": "/career",
-    "财富管理": "/wealth",
-    "刻意练习": "/practice",
-    "终身学习": "/learning",
-    "兴趣爱好": "/hobbies",
-    "重要时刻": "/moments",
-    "数据与设置": "/settings",
+PAGES = ["/", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments", "/settings"]
+MORE = {
+    "人生理想": "/dreams", "事业发展": "/career", "财富管理": "/wealth", "刻意练习": "/practice",
+    "终身学习": "/learning", "兴趣爱好": "/hobbies", "重要时刻": "/moments", "数据与设置": "/settings",
 }
+OPEN, RAIL = 216, 60
 
 
-class ResponsiveNavigationBrowserTest(unittest.TestCase):
+class ResponsiveNavigationBrowserTest(BrowserTest):
+    page_options = {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}
+
     def setUp(self):
-        directory = self.enterContext(TemporaryDirectory())
-        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR, today=lambda: TODAY)
-        self.origin = self.enterContext(serving(server))
-        self.browser = self.enterContext(isolated_browser())
+        super().setUp()
+        self.sidebar = self.page.locator("aside")
+        self.tabs = self.page.get_by_role("navigation", name="底部导航")
 
-    def open_page(self, width, height, **context_options):
-        page, external = local_page(
-            self.browser, self.origin, viewport={"width": width, "height": height},
-            reduced_motion="reduce", **context_options,
-        )
-        self.addCleanup(self.assertEqual, external, [])
-        page.goto(self.origin)
-        expect(page.get_by_role("heading", name="今日计划", exact=True)).to_be_visible()
-        return page
-
-    def assert_page_fits(self, page):
-        self.assertEqual(
-            page.evaluate("document.documentElement.scrollWidth"),
-            page.evaluate("document.documentElement.clientWidth"),
-        )
-
-    def assert_touch_target(self, control):
-        expect(control).to_be_visible()
-        bounds = control.bounding_box()
-        self.assertGreaterEqual(bounds["width"], 44)
-        self.assertGreaterEqual(bounds["height"], 44)
-
-    def assert_sidebar(self, page, expanded):
-        sidebar = page.locator(".sidebar")
-        toggle = page.locator('button[aria-controls="main-navigation"]')
-        navigation = page.get_by_role("navigation", name="主导航")
-        workspace = page.locator("main.workspace")
-        expected_width = 216 if expanded else 64
+    def expect_sidebar(self, expanded):
+        toggle = self.button("收起侧栏" if expanded else "展开侧栏")
         expect(toggle).to_have_attribute("aria-expanded", str(expanded).lower())
-        expect(navigation).to_be_visible()
-        expect(sidebar).to_have_css("width", f"{expected_width}px")
-        lane_width = page.evaluate("document.documentElement.clientWidth") - expected_width
-        expected_workspace_width = min(lane_width, 1360)
-        workspace_box = workspace.bounding_box()
-        self.assertAlmostEqual(workspace_box["width"], expected_workspace_width, delta=0.5)
-        self.assertAlmostEqual(workspace_box["x"], expected_width + (lane_width - expected_workspace_width) / 2, delta=0.5)
-        self.assert_page_fits(page)
+        expect(self.sidebar).to_have_css("width", f"{OPEN if expanded else RAIL}px")
+        expect(self.page.locator("main")).to_have_css("padding-left", f"{OPEN if expanded else RAIL}px")
+
+    def resize(self, width, height=900):
+        self.page.set_viewport_size({"width": width, "height": height})
 
     def test_pages_load_their_code_in_the_background(self):
-        page = self.open_page(*DESKTOP_VIEWPORTS[1])
-        views = ("DreamsView", "AnnualPlanView", "CareerView", "HealthView", "WealthView", "PracticeView",
-                 "LearningView", "HobbiesView", "MomentsView")
+        page = self.page
+        self.go("/")
+        views = ["DreamsView", "AnnualPlanView", "CareerView", "HealthView", "WealthView", "PracticeView",
+                 "LearningView", "HobbiesView", "MomentsView"]
         page.wait_for_function(
             """(views) => views.every((view) => performance.getEntriesByType('resource')
                 .some((entry) => new URL(entry.name).pathname.startsWith(`/assets/${view}-`)))""",
-            arg=list(views),
+            arg=views,
         )
         # A first visit then waits only for the page's data.
         scripts = []
         page.on("request", lambda request: scripts.append(request.url) if request.resource_type == "script" else None)
-        page.get_by_role("navigation", name="主导航").get_by_role("link", name="人生理想", exact=True).click()
-        expect(page.get_by_role("heading", name="人生理想", exact=True)).to_be_visible()
+        self.navigate("人生理想")
+        expect(page.get_by_text("还没有人生理想", exact=True)).to_be_visible()
         self.assertEqual(scripts, [])
 
-    def test_reopened_pages_show_their_earlier_data_while_reading_again(self):
-        page = self.open_page(*DESKTOP_VIEWPORTS[1])
-        navigation = page.get_by_role("navigation", name="主导航")
-        self.assertTrue(page.request.post(f"{self.origin}/api/career-projects", data={"name": "作品集网站"}).ok)
-        navigation.get_by_role("link", name="事业发展", exact=True).click()
-        expect(page.get_by_text("作品集网站").first).to_be_visible()
-        with page.expect_response("**/api/career"):
-            navigation.get_by_role("link", name="首页总览", exact=True).click()
+    def test_code_that_a_new_release_took_away_offers_to_reload(self):
+        page = self.page
+        page.route("**/assets/CareerView-*", lambda route: route.abort())
+        self.go("/")
+        expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
+        self.navigate("事业发展")
+        notice = self.toast("这部分内容没有加载成功，请刷新页面。")
+        expect(notice).to_be_visible()
+        page.unroute("**/assets/CareerView-*")
+        page.evaluate("window.before = true")
+        self.button("刷新页面", notice).click()
+        page.wait_for_function("!window.before")
+        expect(page.get_by_role("heading", name="事业发展", level=1)).to_be_visible()
 
-        # Another device adds a project. The page shows its earlier list at once and the new one once read.
-        self.assertTrue(page.request.post(f"{self.origin}/api/career-projects", data={"name": "摄影展"}).ok)
+    def test_reopened_pages_show_their_earlier_data_while_reading_again(self):
+        page = self.page
+        self.create("career-projects", name="作品集网站")
+        self.go("/career")
+        expect(self.region("作品集网站")).to_be_visible()
+        with page.expect_response("**/api/career"):
+            self.navigate("首页总览")
+        self.create("career-projects", name="摄影展")
         held = []
         page.route("**/api/career", lambda route: held.append(route))
-        navigation.get_by_role("link", name="事业发展", exact=True).click()
-        expect(page.get_by_text("作品集网站").first).to_be_visible()
+        self.navigate("事业发展")
+        expect(self.region("作品集网站")).to_be_visible()
         expect(page.get_by_text("摄影展")).to_have_count(0)
         self.assertEqual(len(held), 1)
         held[0].continue_()
-        expect(page.get_by_text("摄影展").first).to_be_visible()
+        expect(page.get_by_role("link", name="摄影展")).to_be_visible()
 
-    def test_desktop_defaults_match_viewport_and_workspace(self):
-        page = self.open_page(*DESKTOP_VIEWPORTS[0])
-        for width, height in DESKTOP_VIEWPORTS:
-            with self.subTest(width=width, height=height):
-                page.set_viewport_size({"width": width, "height": height})
-                self.assert_sidebar(page, expanded=width >= 1280)
-                navigation = page.get_by_role("navigation", name="主导航")
-                navigation.get_by_role("link", name="年度计划", exact=True).click()
-                expect(page).to_have_url(f"{self.origin}/#/annual-plan")
-                expect(page.get_by_role("heading", name="年度计划", exact=True, level=1)).to_be_visible()
-                self.assert_page_fits(page)
-                navigation.get_by_role("link", name="首页总览", exact=True).click()
-                expect(page).to_have_url(f"{self.origin}/#/")
-
-        for width, expanded in ((1279, False), (1280, True)):
+    def test_the_sidebar_folds_without_moving_an_icon_and_keeps_the_choice(self):
+        page = self.page
+        self.go("/")
+        for width, expanded in ((1920, True), (1280, True), (1279, False), (768, False)):
             with self.subTest(width=width):
-                page.set_viewport_size({"width": width, "height": 900})
-                self.assert_sidebar(page, expanded)
+                self.resize(width)
+                self.expect_sidebar(expanded)
+        self.resize(1440)
+        self.expect_sidebar(True)
+        draft = page.get_by_role("textbox", name="事项名称")
+        draft.fill("侧栏切换时保留的草稿")
 
-    def test_desktop_sidebar_preference_survives_reload_and_resize(self):
-        page = self.open_page(1440, 900)
-        self.assert_sidebar(page, expanded=True)
-        page.get_by_role("button", name="收起侧栏").click()
+        icons = """() => [...document.querySelectorAll('header button svg, aside a svg')].map((icon) => {
+            const { x, y, width } = icon.getBoundingClientRect()
+            return [x + width / 2, y]
+        }).filter(([x]) => x < 60)"""
+        before = page.evaluate(icons)
+        self.assertEqual(len(before), 12)
+        self.assertEqual({center for center, _ in before}, {RAIL / 2})
+        page.keyboard.press("Control+b")
+        self.expect_sidebar(False)
+        self.assertEqual(page.evaluate(icons), before)
+        expect(draft).to_have_value("侧栏切换时保留的草稿")
+        # In the rail a tooltip names the page.
+        self.sidebar.get_by_role("link", name="人生理想").hover()
+        expect(page.get_by_role("tooltip")).to_have_text("人生理想")
+
         page.reload()
-        self.assert_sidebar(page, expanded=False)
-
-        page.set_viewport_size({"width": 1024, "height": 768})
-        page.get_by_role("button", name="展开侧栏").click()
+        self.expect_sidebar(False)
+        self.button("展开侧栏").click()
+        self.resize(1024)
         page.reload()
-        self.assert_sidebar(page, expanded=True)
+        self.expect_sidebar(True)
 
-        page.set_viewport_size({"width": 768, "height": 1024})
-        self.assert_sidebar(page, expanded=True)
+    def test_turning_a_tablet_swaps_the_sidebar_for_tabs_and_keeps_the_focus(self):
+        self.resize(768, 1024)
+        self.go("/")
+        self.sidebar.get_by_role("link", name="首页总览").focus()
+        expect(self.tabs).to_have_count(0)
+        self.resize(767, 1024)
+        expect(self.sidebar).to_have_count(0)
+        expect(self.tabs.get_by_role("link", name="首页")).to_be_focused()
+        self.resize(768, 1024)
+        expect(self.tabs).to_have_count(0)
+        expect(self.sidebar.get_by_role("link", name="首页总览")).to_be_focused()
 
-    def test_phone_tabs_safe_area_and_home_layout(self):
-        for width, height in PHONE_VIEWPORTS:
-            with self.subTest(width=width, height=height):
-                page = self.open_page(width, height, is_mobile=True, has_touch=True)
-                self.assertEqual(page.evaluate("window.innerWidth"), width)
-                self.assertTrue(page.evaluate("matchMedia('(hover: none)').matches"))
-                self.assertIn("viewport-fit=cover", page.locator('meta[name="viewport"]').get_attribute("content"))
-                expect(page.locator(".sidebar")).to_be_hidden()
-                expect(page.locator('button[aria-controls="main-navigation"]')).to_be_hidden()
+    def test_no_page_scrolls_sideways(self):
+        """With records, on every width; long words and English labels included."""
+        day = str(self.today)
+        long = "Portfolio-https://example.com/photography/2026/night-series/final-selection-v12"
+        self.create("actions", title=long)
+        dream = self.create("dreams", title=long)
+        goal = self.create("annual-goals", title=long, year=2026, dreamId=dream, unit="首", target=5, achieved=2)
+        self.create("month-goals", annualGoalId=goal, month="2026-11", title=long)
+        project = self.create("career-projects", name=long, nextStep=long, actionDate=day)
+        self.create("career-todos", projectId=project, title=long)
+        self.create("health-schedules", name=long, startsOn=day, intervalDays=7)
+        self.create("health-records", kind="exercise", name=long, date=day, value=30)
+        self.create("wealth-items", name=long, kind="asset")
+        skill = self.create("skills", name=long)
+        self.create("actions", kind="practice", title=long, date=day, skillId=skill)
+        direction = self.create("learning-directions", name=long)
+        self.create("learning-resources", directionId=direction, name=long, kind="book", status="active")
+        self.create("hobby-entries", hobbyId=self.create("hobbies", name=long), name=long, kind="work", date=day)
+        self.create("moments", title=long, year=2026)
+        page = self.page
+        for locale in ("zh-CN", "en"):
+            self.go("/")
+            page.evaluate("(locale) => localStorage.setItem('lifeos:locale', locale)", locale)
+            page.reload()
+            for path in PAGES:
+                self.go(path)
+                expect(page.locator("main section").first).to_be_visible()
+                for width in (320, 390, 701, 768, 1024):
+                    self.resize(width)
+                    with self.subTest(locale=locale, path=path, width=width):
+                        page.wait_for_function("(width) => document.documentElement.scrollWidth <= width", arg=width, timeout=2000)
 
-                tabs = page.get_by_role("navigation", name="底部导航")
-                plus = tabs.get_by_role("button", name="新建", exact=True)
-                expect(tabs.get_by_role("link")).to_have_text(["首页", "计划", "健康", "更多"])
-                for control in tabs.get_by_role("link").all() + [plus]:
-                    self.assert_touch_target(control)
-                plus_box = plus.bounding_box()
-                self.assertAlmostEqual(plus_box["x"] + plus_box["width"] / 2, width / 2, delta=1)
-                for control in (
-                    page.get_by_label("查看日期", exact=True),
-                    page.get_by_role("button", name="板块入口", exact=True),
-                    page.get_by_role("textbox", name="事项名称", exact=True),
-                    page.get_by_role("button", name="添加事项", exact=True),
-                ):
-                    self.assert_touch_target(control)
 
-                initial_bar = tabs.bounding_box()
-                page.evaluate("document.documentElement.style.setProperty('--safe-area-bottom', '34px')")
-                expect(tabs).to_have_css("height", f"{initial_bar['height'] + 34:g}px")
-                inset_bar = tabs.bounding_box()
-                self.assertAlmostEqual(inset_bar["height"] - initial_bar["height"], 34, delta=1)
-                self.assertAlmostEqual(inset_bar["y"] + inset_bar["height"], height, delta=1)
-                for control in tabs.get_by_role("link").all() + [plus]:
-                    bounds = control.bounding_box()
-                    self.assertLessEqual(bounds["y"] + bounds["height"], height - 34)
-                last_card = page.locator(".summary-card").last
-                expect(last_card).to_be_visible()
-                cards = page.locator(".summary-card")
-                self.assertEqual(cards.first.bounding_box()["width"], last_card.bounding_box()["width"])
-                self.assertEqual(cards.first.bounding_box()["y"], cards.nth(1).bounding_box()["y"])
-                self.assertLess(cards.first.bounding_box()["y"], cards.nth(2).bounding_box()["y"])
-                page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
-                last_box = last_card.bounding_box()
-                self.assertLessEqual(last_box["y"] + last_box["height"], inset_bar["y"] + 0.5)
-                self.assert_page_fits(page)
+class PhoneNavigationBrowserTest(BrowserTest):
+    page_options = {**PHONE, "reduced_motion": "reduce"}
 
-                for label, path, heading in (("计划", "/annual-plan", "年度计划"), ("健康", "/health", "健康管理")):
-                    tab = tabs.get_by_role("link", name=label, exact=True)
-                    tab.tap()
-                    expect(page).to_have_url(f"{self.origin}/#{path}")
-                    expect(page.get_by_role("heading", name=heading, exact=True, level=1)).to_be_visible()
-                    expect(tab).to_have_attribute("aria-current", "page")
-                    self.assert_page_fits(page)
+    def setUp(self):
+        super().setUp()
+        self.tabs = self.page.get_by_role("navigation", name="底部导航")
 
-                more = tabs.get_by_role("link", name="更多", exact=True)
-                more.tap()
-                expect(page.get_by_role("heading", name="更多", exact=True, level=1)).to_be_visible()
-                expect(more).to_have_attribute("aria-current", "page")
-                destinations = page.get_by_role("navigation", name="更多功能")
-                expect(destinations.get_by_role("link")).to_have_text(list(MORE_DESTINATIONS))
-                for label, path in MORE_DESTINATIONS.items():
-                    destination = destinations.get_by_role("link", name=label, exact=True)
-                    self.assert_touch_target(destination)
-                    expect(destination).to_have_attribute("href", f"#{path}")
-                destinations.get_by_role("link", name="数据与设置", exact=True).tap()
-                expect(page).to_have_url(f"{self.origin}/#/settings")
-                expect(page.get_by_role("heading", name="数据与设置", exact=True, level=1)).to_be_visible()
-                tabs.get_by_role("link", name="首页", exact=True).tap()
-                expect(page.get_by_role("heading", name="今日计划", exact=True)).to_be_visible()
+    def test_tabs_lead_everywhere_and_stay_clear_of_the_home_indicator(self):
+        page = self.page
+        self.go("/")
+        self.assertIn("viewport-fit=cover", page.locator('meta[name="viewport"]').get_attribute("content"))
+        expect(page.locator("aside")).to_have_count(0)
+        plus = self.button("新建", self.tabs)
+        links = self.tabs.get_by_role("link")
+        expect(links).to_have_text(["首页", "计划", "健康", "更多"])
+        for control in (*links.all(), plus):
+            self.expect_reach(control)
+        box = plus.bounding_box()
+        self.assertAlmostEqual(box["x"] + box["width"] / 2, 195, delta=1)
 
-    def test_phone_boundary_restores_desktop_sidebar_choice(self):
-        page = self.open_page(768, 1024)
-        page.get_by_role("button", name="展开侧栏").click()
-        self.assert_sidebar(page, expanded=True)
-        toggle = page.get_by_role("button", name="收起侧栏")
-        toggle.focus()
-        tabs = page.get_by_role("navigation", name="底部导航")
-        expect(tabs).to_be_hidden()
+        bar = self.tabs.bounding_box()
+        page.evaluate("document.documentElement.style.setProperty('--safe-bottom', '34px')")
+        self.assertAlmostEqual(self.tabs.bounding_box()["y"], bar["y"] - 34, delta=1)
+        page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
+        last = page.locator("[data-module]").last.bounding_box()
+        self.assertLessEqual(last["y"] + last["height"], self.tabs.bounding_box()["y"])
+        page.evaluate("window.scrollTo(0, 0)")
 
-        page.set_viewport_size({"width": 767, "height": 1024})
-        expect(page.locator(".sidebar")).to_be_hidden()
-        expect(tabs).to_be_visible()
-        expect(tabs.get_by_role("link", name="首页", exact=True)).to_be_focused()
-        self.assert_page_fits(page)
+        for label, path, heading in (("计划", "/annual-plan", "年度计划"), ("健康", "/health", "健康管理"), ("更多", "/more", "更多")):
+            tab = self.tabs.get_by_role("link", name=label)
+            tab.tap()
+            expect(page).to_have_url(f"{self.origin}/#{path}")
+            expect(page.get_by_role("heading", name=heading, level=1)).to_be_visible()
+            expect(tab).to_have_attribute("aria-current", "page")
+        more = page.get_by_role("main").get_by_role("navigation", name="更多功能").get_by_role("link")
+        expect(more).to_have_text(list(MORE))
+        for link, path in zip(more.all(), MORE.values()):
+            self.assertEqual(link.get_attribute("href"), f"#{path}")
+            self.expect_reach(link)
+        page.get_by_role("link", name="数据与设置").tap()
+        expect(page.get_by_role("heading", name="数据与设置", level=1)).to_be_visible()
+        # A page under 更多 still says where it belongs.
+        expect(self.tabs.get_by_role("link", name="更多")).to_have_attribute("aria-current", "location")
 
-        page.set_viewport_size({"width": 768, "height": 1024})
-        expect(tabs).to_be_hidden()
-        self.assert_sidebar(page, expanded=True)
-        expect(toggle).to_be_focused()
+    def test_the_bar_makes_way_on_the_way_down_and_comes_back(self):
+        page = self.page
+        for index in range(14):
+            self.create("actions", title=f"事项 {index}")
+        self.go("/")
+        expect(self.row("事项 13")).to_be_visible()
+        home = self.tabs.get_by_role("link", name="首页")
+        unfold = self.tabs.locator("button[tabindex='-1']")
+        expect(unfold).to_have_attribute("aria-hidden", "true")
+        for top in (60, 120, 180):
+            page.evaluate("(top) => window.scrollTo(0, top)", top)
+            page.wait_for_timeout(40)
+        expect(unfold).to_have_attribute("aria-hidden", "false")
+        unfold.tap()
+        expect(unfold).to_have_attribute("aria-hidden", "true")
+        # Tapping the tab of the page itself goes back to its top.
+        home.tap()
+        page.wait_for_function("window.scrollY === 0")
 
-    def test_phone_plus_opens_and_saves_existing_forms(self):
-        for width, height in PHONE_VIEWPORTS:
-            with self.subTest(width=width, height=height):
-                page = self.open_page(width, height, is_mobile=True, has_touch=True)
-                tabs = page.get_by_role("navigation", name="底部导航")
-                plus = tabs.get_by_role("button", name="新建", exact=True)
-                sheet = page.get_by_role("dialog", name="新建", exact=True)
-                page.evaluate("document.documentElement.style.setProperty('--safe-area-bottom', '34px')")
+    def test_plus_opens_every_new_form_from_anywhere(self):
+        page = self.page
+        plus = self.button("新建", self.tabs)
+        sheet = self.dialog("新建")
+        self.go("/annual-plan")
+        plus.tap()
+        expect(sheet.get_by_role("link")).to_have_text(["新增事项", "新建年度目标", "添加健康记录", "记录重要时刻"])
+        for link in sheet.get_by_role("link").all():
+            self.expect_reach(link)
+        self.button("关闭", sheet).tap()
+        expect(sheet).to_have_count(0)
 
-                def select_action(label):
-                    plus.tap()
-                    expect(sheet).to_be_visible()
-                    option = sheet.get_by_text(label, exact=True)
-                    expect(option).to_be_visible()
-                    option.tap()
-                    expect(sheet).to_be_hidden()
+        def create(label):
+            plus.tap()
+            sheet.get_by_role("link", name=label).tap()
+            expect(sheet).to_have_count(0)
 
-                plus.tap()
-                expect(sheet).to_be_visible()
-                sheet_controls = sheet.get_by_role("button").all() + sheet.get_by_role("link").all()
-                self.assertEqual(len(sheet_controls), 5)
-                for control in sheet_controls:
-                    self.assert_touch_target(control)
-                    bounds = control.bounding_box()
-                    self.assertLessEqual(bounds["y"] + bounds["height"], height - 34)
-                sheet_box = sheet.bounding_box()
-                self.assertAlmostEqual(sheet_box["y"] + sheet_box["height"], height, delta=1)
-                self.assertLessEqual(sheet_box["width"], width)
-                sheet.get_by_role("button", name="关闭新建", exact=True).tap()
-                expect(sheet).to_be_hidden()
+        create("新增事项")
+        draft = page.get_by_role("textbox", name="事项名称")
+        expect(draft).to_be_focused()
+        draft.fill("手机事项")
+        self.button("添加事项").tap()
+        checkbox = page.get_by_role("checkbox", name="为「手机事项」标记完成")
+        self.expect_reach(checkbox)
+        checkbox.tap()
+        expect(page.get_by_role("checkbox", name="将「手机事项」恢复为待完成")).to_be_checked()
 
-                tabs.get_by_role("link", name="计划", exact=True).tap()
-                select_action("新增事项")
-                action = f"手机事项 {width}"
-                draft = page.get_by_role("textbox", name="事项名称", exact=True)
-                expect(page.get_by_role("form", name="新增事项")).to_be_focused()
-                draft.fill(action)
-                page.get_by_role("button", name="添加事项", exact=True).tap()
-                expect(page.get_by_role("checkbox", name=f"为「{action}」标记完成")).to_be_visible()
-                completion_target = page.locator(".action-row").filter(has_text=action).locator(".action-completion")
-                self.assert_touch_target(completion_target)
-                completion_target.tap(position={"x": 3, "y": 3})
-                expect(completion_target.get_by_role("checkbox")).to_be_checked()
+        create("新建年度目标")
+        form = self.dialog("新建年度目标")
+        form.get_by_label("年度目标名称").fill("手机目标")
+        self.submit(form, "保存年度目标")
+        expect(self.region("手机目标")).to_be_visible()
+        # On the page itself, what is being looked at stays behind the form.
+        address = page.url
+        create("新建年度目标")
+        expect(page).to_have_url(address)
+        self.button("取消", form).tap()
+        expect(form).to_have_count(0)
 
-                select_action("新建年度目标")
-                goal = f"手机目标 {width}"
-                page.get_by_label("年度目标名称", exact=True).fill(goal)
-                page.get_by_role("button", name="保存年度目标", exact=True).tap()
-                expect(page.get_by_role("heading", name=goal, exact=True)).to_be_visible()
-                page.wait_for_url(lambda url: "goal=" in url and "year=" in url)
-                goal_url = page.url
-                select_action("新建年度目标")
-                goal_composer = page.get_by_role("dialog", name="新建年度目标", exact=True)
-                expect(goal_composer.get_by_label("年度目标名称", exact=True)).to_be_focused()
-                expect(page).to_have_url(goal_url)
-                goal_composer.get_by_role("button", name="取消", exact=True).tap()
-                expect(goal_composer).to_be_hidden()
+        create("添加健康记录")
+        form = self.dialog("记录健康数据")
+        form.get_by_label("体重（公斤）").fill("68.5")
+        self.submit(form, "保存健康记录")
+        expect(page.get_by_role("list", name="健康记录")).to_contain_text("68.5")
+        create("记录重要时刻")
+        form = self.dialog("记录重要时刻")
+        form.get_by_label("时刻名称").fill("手机时刻")
+        self.submit(form, "保存时刻")
+        expect(self.row("手机时刻")).to_be_visible()
 
-                select_action("添加健康记录")
-                record_form = page.get_by_role("dialog", name="记录健康数据")
-                record_form.get_by_label("体重（公斤）", exact=True).fill("68.5")
-                record_form.get_by_role("button", name="保存健康记录", exact=True).tap()
-                expect(record_form).to_be_hidden()
-                expect(page.get_by_role("list", name="健康记录历史")).to_contain_text("68.5")
+        # From another day, a new action goes to today.
+        self.tabs.get_by_role("link", name="首页").tap()
+        self.button("前一天").tap()
+        expect(page.get_by_role("heading", name="每日计划")).to_be_visible()
+        create("新增事项")
+        expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
+        expect(draft).to_be_focused()
 
-                select_action("记录重要时刻")
-                moment = f"手机时刻 {width}"
-                page.get_by_label("时刻名称", exact=True).fill(moment)
-                page.get_by_role("button", name="保存时刻", exact=True).tap()
-                expect(page.get_by_role("heading", name=moment, exact=True)).to_be_visible()
-                self.assert_page_fits(page)
+    def test_the_sheet_keeps_and_returns_the_keyboard_focus(self):
+        page = self.page
+        self.go("/")
+        plus = self.button("新建", self.tabs)
+        self.tabs.get_by_role("link", name="计划").focus()
+        page.keyboard.press("Tab")
+        expect(plus).to_be_focused()
+        self.assertNotEqual(plus.evaluate("(button) => getComputedStyle(button).outlineStyle"), "none")
+        sheet = self.dialog("新建")
+        for close in (lambda: page.keyboard.press("Escape"), lambda: page.mouse.click(12, 200)):
+            page.keyboard.press("Enter")
+            expect(sheet).to_be_visible()
+            self.assertTrue(sheet.evaluate("(element) => element.contains(document.activeElement)"))
+            close()
+            expect(sheet).to_have_count(0)
+            expect(plus).to_be_focused()
 
-                tabs.get_by_role("link", name="首页", exact=True).tap()
-                plan_date = page.get_by_label("查看日期", exact=True)
-                plan_date.fill((TODAY - timedelta(days=1)).isoformat())
-                expect(page.get_by_role("heading", name="每日计划", exact=True)).to_be_visible()
-                select_action("新增事项")
-                expect(page.get_by_role("form", name="新增事项")).to_be_focused()
-                expect(plan_date).to_have_value(TODAY.isoformat())
+
+if __name__ == "__main__":
+    unittest.main()

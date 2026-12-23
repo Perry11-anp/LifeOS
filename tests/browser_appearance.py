@@ -1,209 +1,80 @@
-from datetime import date
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 
 from playwright.sync_api import expect
 
-from backend.server import create_server
-from e2e_support import isolated_browser, local_page, serving
+from e2e_support import BrowserTest
 
 
-STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
-TODAY = date(2026, 11, 22)
-SURFACE_STYLE = """element => {
+# How much of what is behind a surface shows through it, and whether that is blurred.
+SURFACE = """element => {
     const style = getComputedStyle(element)
     const canvas = document.createElement('canvas')
     const context = canvas.getContext('2d')
     context.fillStyle = style.backgroundColor
     context.fillRect(0, 0, 1, 1)
-    return {
-        alpha: context.getImageData(0, 0, 1, 1).data[3],
-        backdrop: style.backdropFilter || style.webkitBackdropFilter || 'none',
-    }
+    return { alpha: context.getImageData(0, 0, 1, 1).data[3], blurred: style.backdropFilter.includes('blur(') }
 }"""
 
 
-class AppearanceBrowserTest(unittest.TestCase):
-    def setUp(self):
-        directory = self.enterContext(TemporaryDirectory())
-        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR, today=lambda: TODAY)
-        self.origin = self.enterContext(serving(server))
-        browser = self.enterContext(isolated_browser())
-        self.page, external = local_page(browser, self.origin)
-        self.addCleanup(self.assertEqual, external, [])
+class AppearanceBrowserTest(BrowserTest):
+    page_options = {"viewport": {"width": 1440, "height": 900}, "reduced_motion": "reduce"}
 
-    def test_home_read_shows_loading_error_and_empty_after_retry(self):
+    def test_reading_waits_quietly_then_shows_a_skeleton_an_error_and_a_retry(self):
         page = self.page
         endpoint = f"{self.origin}/api/actions"
         reads = []
         page.route(endpoint, lambda route: reads.append(route))
         with page.expect_request(endpoint):
             page.goto(self.origin, wait_until="domcontentloaded")
-
-        loading = page.get_by_role("status").filter(has_text="正在读取计划")
-        empty = page.get_by_text("今天还没有事项。", exact=True)
-        expect(loading).to_be_visible()
-        expect(empty).to_be_hidden()
+        loading = self.region("事项").get_by_text("正在加载…")
+        empty = page.get_by_text("今天还没有事项", exact=True)
+        expect(loading).to_be_attached()
+        expect(empty).to_have_count(0)
         reads[0].fulfill(status=500, json={"error": "读取失败"})
-        expect(page.get_by_role("alert")).to_have_text("计划加载失败，请重试。")
-        expect(loading).to_be_hidden()
-
+        expect(self.region("事项").get_by_role("alert")).to_contain_text("加载失败，请重试。")
+        expect(loading).to_have_count(0)
         page.unroute(endpoint)
-        page.get_by_role("button", name="重新加载", exact=True).click()
+        self.button("重试").click()
         expect(empty).to_be_visible()
-        expect(page.get_by_role("alert")).to_be_hidden()
 
-    def test_mobile_navigation_is_keyboard_accessible(self):
+    def test_glass_stays_on_the_frame_and_off_the_records(self):
         page = self.page
-        page.set_viewport_size({"width": 390, "height": 720})
-        page.goto(self.origin)
-        nav = page.get_by_role("navigation", name="底部导航")
-        plus = nav.get_by_role("button", name="新建", exact=True)
-        sheet = page.get_by_role("dialog", name="新建", exact=True)
-        nav.get_by_role("link", name="计划", exact=True).focus()
-        page.keyboard.press("Tab")
-        expect(plus).to_be_focused()
-        self.assertTrue(plus.evaluate("""element => {
-            const style = getComputedStyle(element)
-            return element.matches(':focus-visible') && style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0
-        }"""))
-        page.keyboard.press("Enter")
-        expect(sheet).to_be_visible()
-        self.assertTrue(sheet.evaluate("element => element.contains(document.activeElement)"))
-        page.keyboard.press("Escape")
-        expect(sheet).to_be_hidden()
-        expect(plus).to_be_focused()
-
-        plus.click()
-        expect(sheet).to_be_visible()
-        page.mouse.click(12, sheet.bounding_box()["y"] / 2)
-        expect(sheet).to_be_hidden()
-        expect(plus).to_be_focused()
-
-        more = nav.get_by_role("link", name="更多", exact=True)
-        more.focus()
-        page.keyboard.press("Enter")
-        expect(more).to_have_attribute("aria-current", "page")
-        links = page.get_by_role("navigation", name="更多功能")
-        links.get_by_role("link", name="人生理想", exact=True).press("Enter")
-        expect(page.get_by_role("heading", name="人生理想", exact=True, level=1)).to_be_visible()
-
-    def test_desktop_sidebar_expands_workspace_and_preserves_draft(self):
-        page = self.page
-        page.set_viewport_size({"width": 1440, "height": 900})
-        page.goto(self.origin)
-        toggle = page.locator('button[aria-controls="main-navigation"]')
-        nav = page.get_by_role("navigation", name="主导航")
-        sidebar = page.locator(".sidebar")
-        workspace = page.locator("main.workspace")
-        draft = page.get_by_role("textbox", name="事项名称")
-        draft.fill("侧栏切换时保留的草稿")
-
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-        expect(toggle).to_have_text("收起侧栏")
-        expect(nav).to_be_visible()
-        self.assertAlmostEqual(sidebar.bounding_box()["width"], 216, delta=0.5)
-        expanded_nav = workspace.bounding_box()
-        self.assertAlmostEqual(expanded_nav["x"], 216, delta=0.5)
-        toggle.click()
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-        expect(toggle).to_have_text("展开侧栏")
-        expect(nav).to_be_visible()
-        page.wait_for_timeout(300)
-        collapsed_sidebar = sidebar.bounding_box()
-        self.assertAlmostEqual(collapsed_sidebar["width"], 64, delta=0.5)
-        collapsed_nav = workspace.bounding_box()
-        self.assertLess(collapsed_nav["x"], expanded_nav["x"])
-        self.assertGreater(collapsed_nav["width"], expanded_nav["width"])
-        self.assertGreaterEqual(collapsed_nav["x"], 64)
-        self.assertLess(collapsed_nav["x"], 64 + 16)
-        self.assertLessEqual(
-            collapsed_nav["width"],
-            page.evaluate("document.documentElement.clientWidth") - 64,
-        )
-        icon_center = page.locator(".navigation-link .app-icon").first.evaluate(
-            "element => { const box = element.getBoundingClientRect(); return box.x + box.width / 2 }"
-        )
-        self.assertAlmostEqual(icon_center, 32, delta=0.5)
-        expect(draft).to_have_value("侧栏切换时保留的草稿")
-
-        page.set_viewport_size({"width": 390, "height": 720})
-        expect(toggle).to_be_hidden()
-        expect(nav).to_be_hidden()
-        expect(page.get_by_role("navigation", name="底部导航")).to_be_visible()
-        page.set_viewport_size({"width": 1440, "height": 900})
-        expect(nav).to_be_visible()
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-        toggle.click()
-        expect(nav).to_be_visible()
-        page.wait_for_timeout(300)
-        self.assertEqual(workspace.bounding_box(), expanded_nav)
-        expect(draft).to_have_value("侧栏切换时保留的草稿")
-
-    def test_decorative_glass_keeps_daily_work_surfaces_opaque(self):
-        page = self.page
-        page.goto(self.origin)
-        page.get_by_role("textbox", name="事项名称").fill("检查删除浮层")
-        page.get_by_role("button", name="添加事项").click()
-        page.get_by_role("button", name="删除事项").click()
-        expect(page.get_by_role("alertdialog")).to_be_visible()
-        decorative = (".sidebar", ".summary-card", ".record-delete-dialog")
-        work = (".panel.day-panel",)
-        can_blur = page.evaluate("""() => (
-            CSS.supports('backdrop-filter', 'blur(1px)') || CSS.supports('-webkit-backdrop-filter', 'blur(1px)')
-        )""")
-
+        self.create("actions", title="检查浮层")
+        self.go("/")
+        self.button("新建", page.get_by_role("banner")).click()
+        glass = {
+            "header": page.locator("header").first,
+            "sidebar": page.locator("aside"),
+            "menu": page.locator("[role=menu]"),
+        }
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme)
-            with self.subTest(scheme=scheme):
-                expect(page.locator(":root")).to_have_css("color-scheme", scheme)
-                for selector in decorative:
-                    style = page.locator(selector).first.evaluate(SURFACE_STYLE)
-                    if can_blur:
-                        self.assertIn("blur(", style["backdrop"], selector)
-                        self.assertGreater(style["alpha"], 0, selector)
-                        self.assertLess(style["alpha"], 255, selector)
-                    else:
-                        self.assertEqual(style, {"alpha": 255, "backdrop": "none"}, selector)
-                for selector in work:
-                    style = page.locator(selector).evaluate(SURFACE_STYLE)
-                    self.assertEqual(style, {"alpha": 255, "backdrop": "none"}, selector)
+            expect(page.locator("html")).to_have_css("color-scheme", scheme)
+            for name, surface in glass.items():
+                with self.subTest(scheme=scheme, surface=name):
+                    style = surface.evaluate(SURFACE)
+                    self.assertTrue(style["blurred"])
+                    self.assertLess(style["alpha"], 255)
+            with self.subTest(scheme=scheme, surface="panel"):
+                panel = page.locator("main section", has_text="检查浮层").first
+                self.assertEqual(panel.evaluate(SURFACE), {"alpha": 255, "blurred": False})
 
-        # Leave the base styles in place and remove only the feature-gated enhancement.
+        # In a browser that cannot blur, the same surfaces are opaque.
         page.evaluate("""() => {
-            function removeBackdropQueries(group) {
+            const strip = (group) => {
                 for (let index = group.cssRules.length - 1; index >= 0; index--) {
                     const rule = group.cssRules[index]
-                    if (rule instanceof CSSSupportsRule && rule.conditionText.includes('backdrop-filter')) {
-                        group.deleteRule(index)
-                    } else if (rule instanceof CSSGroupingRule) {
-                        removeBackdropQueries(rule)
-                    }
+                    if (rule instanceof CSSSupportsRule && rule.conditionText.includes('backdrop-filter')) group.deleteRule(index)
+                    else if (rule.cssRules) strip(rule)
                 }
             }
-            for (const sheet of document.styleSheets) removeBackdropQueries(sheet)
+            for (const sheet of document.styleSheets) strip(sheet)
         }""")
-        for selector in decorative:
-            style = page.locator(selector).first.evaluate(SURFACE_STYLE)
-            self.assertEqual(style, {"alpha": 255, "backdrop": "none"}, selector)
+        for name, surface in glass.items():
+            with self.subTest(surface=name, blur=False):
+                expect(surface).to_have_css("backdrop-filter", "none")
+                self.assertEqual(surface.evaluate(SURFACE)["alpha"], 255)
 
-    def test_work_surfaces_fit_narrow_viewports(self):
-        page = self.page
-        routes = (
-            ("/", "事项"),
-            ("/annual-plan", "2026 年目标"),
-            ("/wealth", "全年盘点表"),
-            ("/settings", "备份与恢复"),
-        )
-        for width in (320, 701):
-            page.set_viewport_size({"width": width, "height": 720})
-            for route, heading in routes:
-                with self.subTest(width=width, route=route):
-                    page.goto(f"{self.origin}/#{route}")
-                    expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
-                    layout = page.evaluate("""() => ({
-                        document: document.documentElement.scrollWidth,
-                        viewport: document.documentElement.clientWidth,
-                    })""")
-                    self.assertLessEqual(layout["document"], layout["viewport"])
+
+if __name__ == "__main__":
+    unittest.main()

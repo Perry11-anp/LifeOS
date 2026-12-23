@@ -1,173 +1,142 @@
-from datetime import date
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 
 from playwright.sync_api import expect
 
-from backend.server import create_server
-from e2e_support import isolated_browser, local_page, serving
+from e2e_support import PHONE, BrowserTest
 
 
-STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
-TODAY = date(2026, 11, 22)
+PAGES = [
+    "/", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments",
+    "/settings", "/more",
+]
+DESKTOP = {"viewport": {"width": 1440, "height": 900}}
+
+# The distances an element sets that are not a multiple of 6px. `auto` margins and text only for screen readers do not count.
+OFF_GRID = """() => {
+    const properties = ['padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'margin-top', 'margin-right',
+        'margin-bottom', 'margin-left', 'row-gap', 'column-gap']
+    const found = new Set()
+    for (const element of document.querySelectorAll('body *')) {
+        if (element.closest('svg, .sr-only') || !element.getClientRects().length) continue
+        const set = element.computedStyleMap()
+        for (const property of properties) {
+            if (String(set.get(property)) === 'auto') continue
+            const value = parseFloat(getComputedStyle(element).getPropertyValue(property))
+            if (value && Math.abs(value / 6 - Math.round(value / 6)) > 0.01) found.add(`${property} ${value}: ${element.className}`)
+        }
+    }
+    return [...found]
+}"""
+
+# Rounded boxes that sit in the corner of another one, with the same distance to both edges: the radii have to differ by
+# that distance. Pills and circles are concentric with anything.
+UNEVEN_CORNERS = """() => {
+    const radius = (element) => parseFloat(getComputedStyle(element).borderTopLeftRadius)
+    const rounded = [...document.querySelectorAll('body *')].filter((element) => {
+        const { width, height } = element.getBoundingClientRect()
+        return width && height && !element.closest('svg, .sr-only') && radius(element) && radius(element) * 2 < Math.min(width, height)
+    })
+    const found = [], pairs = []
+    for (const inner of rounded) {
+        const outer = rounded.filter((element) => element !== inner && element.contains(inner)).at(-1)
+        if (!outer) continue
+        const [a, b] = [outer.getBoundingClientRect(), inner.getBoundingClientRect()]
+        const [x, y] = [b.left - a.left, b.top - a.top]
+        if (Math.abs(x - y) > 1.5 || x > radius(outer)) continue
+        pairs.push(outer.className)
+        if (Math.abs(radius(outer) - x - radius(inner)) > 1.5) found.push([outer.className, radius(outer), x, inner.className, radius(inner)])
+    }
+    return { found, pairs: pairs.length }
+}"""
 
 
-class DesignSystemBrowserTest(unittest.TestCase):
-    def setUp(self):
-        directory = self.enterContext(TemporaryDirectory())
-        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR, today=lambda: TODAY)
-        self.origin = self.enterContext(serving(server))
-        browser = self.enterContext(isolated_browser())
-        self.page, external = local_page(browser, self.origin)
-        self.addCleanup(self.assertEqual, external, [])
-        self.page.set_viewport_size({"width": 1440, "height": 900})
+class DesignSystemBrowserTest(BrowserTest):
+    page_options = DESKTOP
 
-    def test_tokens_font_and_navigation_geometry(self):
-        page = self.page
-        page.goto(self.origin)
-        expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
+    def fill(self):
+        day = "2026-11-22"
+        self.create("actions", title="整理照片")
+        dream = self.create("dreams", title="持续创作", reason="记录生活")
+        goal = self.create("annual-goals", title="完成五首曲子", year=2026, dreamId=dream, unit="首", target=5, achieved=2, criteria="能完整演奏")
+        month = self.create("month-goals", annualGoalId=goal, month="2026-11", title="练熟第三首")
+        self.create("actions", title="练习副歌", kind="plan", date=day, monthGoalId=month)
+        project = self.create("career-projects", name="作品集", nextStep="挑选作品", actionDate=day)
+        self.create("career-todos", projectId=project, title="压缩图片")
+        self.create("career-contacts", name="田老师", nextDate=day)
+        self.create("health-schedules", name="跑步", startsOn=day, intervalDays=7)
+        self.create("health-records", kind="weight", date="2026-11-20", value=7100)
+        self.create("health-records", kind="weight", date=day, value=7000)
+        self.create("wealth-items", name="储蓄", kind="asset")
+        self.create("actions", title="慢速音阶", kind="practice", date=day, skillId=self.create("skills", name="钢琴"))
+        direction = self.create("learning-directions", name="统计学")
+        self.create("learning-resources", directionId=direction, name="统计学习导论", kind="book", status="active")
+        hobby = self.create("hobbies", name="绘画")
+        self.create("hobby-entries", hobbyId=hobby, name="窗边", kind="work", date=day, notes="第一张水彩")
+        self.create("moments", title="第一次办展", year=2026, significance="有人为一张照片停下来")
 
-        metrics = page.evaluate("""() => {
-            const box = (element) => {
-                const rect = element.getBoundingClientRect()
-                return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, center: rect.x + rect.width / 2 }
-            }
-            const sidebar = document.querySelector('.sidebar')
-            const toggle = document.querySelector('.navigation-toggle')
-            const links = [...document.querySelectorAll('.navigation-link')]
-            const icons = links.map((link) => box(link.querySelector('.app-icon')))
-            const labels = links.map((link) => box(link.querySelector('.navigation-label')))
-            const root = getComputedStyle(document.documentElement)
-            return {
-                fontFamily: getComputedStyle(document.body).fontFamily,
-                fontLoaded: document.fonts.check('14px Geist'),
-                ink: root.getPropertyValue('--ink').trim(),
-                muted: root.getPropertyValue('--muted').trim(),
-                canvas: root.getPropertyValue('--canvas').trim(),
-                bodyImage: getComputedStyle(document.body).backgroundImage,
-                sidebar: box(sidebar),
-                toggleIconCenter: box(toggle.querySelector('.app-icon')).center,
-                navHeights: links.map((link) => box(link).height),
-                iconSizes: icons.map((icon) => [icon.width, icon.height]),
-                iconCenters: icons.map((icon) => icon.center),
-                labelStarts: labels.map((label) => label.x),
-                activeBackground: getComputedStyle(document.querySelector('.navigation-link.router-link-exact-active')).backgroundColor,
-            }
-        }""")
-        self.assertEqual(metrics["ink"], "#181818")
-        self.assertEqual(metrics["muted"], "#6a6a6a")
-        self.assertTrue(metrics["fontFamily"].startswith("Geist"))
-        self.assertTrue(metrics["fontLoaded"])
-        self.assertEqual(metrics["bodyImage"], "none")
-        self.assertAlmostEqual(metrics["sidebar"]["width"], 216, delta=0.5)
-        self.assertTrue(all(abs(height - 40) < 0.5 for height in metrics["navHeights"]))
-        self.assertTrue(all(size == [24, 24] for size in metrics["iconSizes"]))
-        self.assertTrue(all(abs(center - 32) < 0.5 for center in metrics["iconCenters"]))
-        self.assertTrue(all(abs(start - metrics["labelStarts"][0]) < 0.5 for start in metrics["labelStarts"]))
-        self.assertAlmostEqual(metrics["toggleIconCenter"], metrics["iconCenters"][0], delta=0.5)
-        self.assertNotEqual(metrics["activeBackground"], "rgba(0, 0, 0, 0)")
+    def visit(self, page, path):
+        page.goto(f"{self.origin}/#{path}")
+        expect(page.get_by_role("main").get_by_role("heading").first).to_be_visible()
+        expect(page.locator(".animate-pulse")).to_have_count(0)
 
-        page.get_by_role("button", name="收起侧栏").click()
-        page.wait_for_timeout(300)
-        collapsed = page.evaluate("""() => {
-            const box = (element) => element.getBoundingClientRect()
-            const links = [...document.querySelectorAll('.navigation-link')]
-            return {
-                sidebarWidth: box(document.querySelector('.sidebar')).width,
-                linkWidths: links.map((link) => box(link).width),
-                iconCenters: links.map((link) => {
-                    const rect = link.querySelector('.app-icon').getBoundingClientRect()
-                    return rect.x + rect.width / 2
-                }),
-                labelWidths: links.map((link) => box(link.querySelector('.navigation-label')).width),
-            }
-        }""")
-        self.assertAlmostEqual(collapsed["sidebarWidth"], 64, delta=0.5)
-        self.assertTrue(all(39 <= width <= 40 for width in collapsed["linkWidths"]))
-        self.assertTrue(all(abs(center - 32) < 0.5 for center in collapsed["iconCenters"]))
-        self.assertTrue(all(width <= 1 for width in collapsed["labelWidths"]))
+    def test_every_distance_is_a_multiple_of_6px(self):
+        self.fill()
+        for size, options in (("desktop", DESKTOP), ("phone", PHONE)):
+            page = self.open_page(reduced_motion="reduce", **options)
+            for path in PAGES:
+                with self.subTest(size=size, path=path):
+                    self.visit(page, path)
+                    self.assertEqual(page.evaluate(OFF_GRID), [])
 
-    def test_module_add_buttons_and_link_actions(self):
-        page = self.page
-        response = page.request.post(f"{self.origin}/api/dreams", data={"title": "可持续的创作生活"})
-        self.assertTrue(response.ok, response.text())
-        page.goto(f"{self.origin}/#/dreams")
-        add = page.get_by_role("button", name="新建理想")
-        expect(add).to_be_visible()
-        self.assertEqual(add.get_attribute("aria-label"), "新建理想")
-        expect(add.locator(".app-icon")).to_have_count(1)
-        add.hover()
-        self.assertEqual(add.evaluate("element => getComputedStyle(element, '::after').display"), "block")
-        self.assertTrue(add.evaluate("element => element.getBoundingClientRect().width <= 40"))
+    def test_nested_corners_share_their_centre(self):
+        self.fill()
+        for size, options in (("desktop", DESKTOP), ("phone", PHONE)):
+            page = self.open_page(reduced_motion="reduce", **options)
+            compared = 0
+            for path in PAGES:
+                with self.subTest(size=size, path=path):
+                    self.visit(page, path)
+                    corners = page.evaluate(UNEVEN_CORNERS)
+                    self.assertEqual(corners["found"], [])
+                    compared += corners["pairs"]
+            with self.subTest(size=size, path="menu"):
+                self.visit(page, "/annual-plan")
+                page.get_by_role("combobox").first.click()
+                expect(page.get_by_role("option").first).to_be_visible()
+                corners = page.evaluate(UNEVEN_CORNERS)
+                self.assertEqual(corners["found"], [])
+                compared += corners["pairs"]
+            self.assertGreater(compared, 0, size)
 
-        link = page.get_by_role("link", name="为此理想新建年度目标")
-        self.assertEqual(link.evaluate("element => getComputedStyle(element).textDecorationLine"), "none")
-        expect(link.locator(".app-icon")).to_have_count(2)
-        before = link.evaluate("element => getComputedStyle(element).backgroundColor")
-        link.hover()
-        page.wait_for_timeout(200)
-        after = link.evaluate("element => getComputedStyle(element).backgroundColor")
-        self.assertNotEqual(before, after)
+    def test_radii_grow_by_the_padding_around_them(self):
+        measure = """() => {
+            const style = getComputedStyle(document.documentElement)
+            const probe = document.body.appendChild(document.createElement('i'))
+            const size = (name) => (probe.style.paddingTop = `var(${name})`, parseFloat(getComputedStyle(probe).paddingTop))
+            const names = ['unit', 'radius-control', 'radius-popover', 'popover-padding', 'radius-card', 'card-padding', 'radius-panel', 'panel-padding', 'radius-row', 'row-bleed']
+            const sizes = Object.fromEntries(names.map((name) => [name, size(`--${name}`)]))
+            probe.remove()
+            return sizes
+        }"""
+        for size, options in (("desktop", DESKTOP), ("phone", PHONE)):
+            with self.subTest(size=size):
+                sizes = self.open_page("/", **options).evaluate(measure)
+                self.assertEqual(sizes["unit"], 6)
+                for box in ("popover", "card", "panel"):
+                    self.assertEqual(sizes[f"radius-{box}"], sizes["radius-control"] + sizes[f"{box}-padding"], box)
+                # The highlight of a row stops 12px from the edge of its panel.
+                self.assertEqual(sizes["panel-padding"] - sizes["row-bleed"], 12)
+                self.assertEqual(sizes["radius-row"], sizes["radius-panel"] - 12)
 
-    def test_home_board_grid_is_even_and_stays_within_viewport(self):
-        page = self.page
-        for resource, fields in (
-            ("annual-goals", {"title": "摄影练习", "year": TODAY.year}),
-            ("career-contacts", {"name": "田老师", "nextDate": "2026-11-30"}),
-            ("health-records", {"kind": "weight", "date": str(TODAY), "value": 7030}),
-        ):
-            response = page.request.post(f"{self.origin}/api/{resource}", data=fields)
-            self.assertTrue(response.ok, response.text())
-        page.goto(self.origin)
-        expect(page.get_by_role("region", name="今日事项")).to_be_visible()
-        # The board cards load separately from the day panel; measure once they are there.
-        expect(page.locator('[data-module="career"]')).to_be_visible()
-        layout = page.evaluate("""() => {
-            const box = (selector) => document.querySelector(selector).getBoundingClientRect()
-            const annual = box('[data-module="annual-plan"]')
-            const career = box('[data-module="career"]')
-            const day = box('.day-panel')
-            const summaries = box('.home-summaries')
-            return {
-                annual: { y: annual.y, width: annual.width },
-                career: { y: career.y, width: career.width },
-                day: { left: day.left, right: day.right },
-                summaries: { left: summaries.left, right: summaries.right },
-                scroll: document.documentElement.scrollWidth,
-                viewport: document.documentElement.clientWidth,
-            }
-        }""")
-        self.assertEqual(layout["annual"]["y"], layout["career"]["y"])
-        self.assertAlmostEqual(layout["annual"]["width"], layout["career"]["width"], delta=0.5)
-        self.assertEqual(layout["day"], layout["summaries"])
-        self.assertEqual(layout["scroll"], layout["viewport"])
-
-        for width, height in ((1920, 1080), (1280, 800), (1024, 768), (768, 900), (390, 844), (320, 720)):
-            with self.subTest(width=width):
-                page.set_viewport_size({"width": width, "height": height})
-                page.wait_for_timeout(250)
-                self.assertEqual(
-                    page.evaluate("document.documentElement.scrollWidth"),
-                    page.evaluate("document.documentElement.clientWidth"),
-                )
-
-    def test_shared_spacing_and_radius_scale(self):
-        page = self.page
-        page.goto(self.origin)
-        metrics = page.evaluate("""() => {
-            const values = {}
-            const style = getComputedStyle(document.querySelector('.day-panel'))
-            values.panelRadius = parseFloat(style.borderTopLeftRadius)
-            values.panelPadding = parseFloat(getComputedStyle(document.querySelector('.day-panel')).paddingTop)
-            values.headerGap = parseFloat(getComputedStyle(document.querySelector('.brand')).gap)
-            values.navGap = parseFloat(getComputedStyle(document.querySelector('.sidebar nav')).gap)
-            values.buttonHeight = parseFloat(getComputedStyle(document.querySelector('.primary-button')).height)
-            return values
-        }""")
-        for name, value in metrics.items():
-            with self.subTest(metric=name):
-                self.assertEqual(value % 4, 0, name)
+    def test_corners_are_continuous_and_pills_stay_round(self):
+        self.go("/")
+        shape = "element => getComputedStyle(element).getPropertyValue('corner-top-left-shape')"
+        panel = self.region("事项")
+        expect(panel).to_be_visible()
+        if not self.page.evaluate("CSS.supports('corner-shape', 'superellipse(1.25)')"):
+            self.skipTest("This browser only draws round corners.")
+        self.assertEqual(panel.evaluate(shape), "superellipse(1.25)")
+        self.assertIn(self.page.locator("header .rounded-full").first.evaluate(shape), ("round", "superellipse(1)"))
 
 
 if __name__ == "__main__":
