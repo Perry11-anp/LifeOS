@@ -21,7 +21,7 @@ import { Row, RowActions, RowList } from '@/components/ui/row'
 import { Select } from '@/components/ui/select'
 import { confirmDelete } from '@/composables/delete'
 import { isCompact } from '@/composables/media'
-import { useRecords } from '@/composables/records'
+import { useChoice, useRecords } from '@/composables/records'
 import { focusInitialDashboardRecord } from '@/home-source'
 import { t } from '@/i18n'
 import { formatNumber, formatYear, monthName } from '@/i18n/format'
@@ -53,6 +53,7 @@ const chosen = computed(() => {
 // Beside the list there is always a goal to look at; alone on a narrow screen the list comes first.
 const card = computed(() => chosen.value ?? (isCompact.value ? undefined : cards.value[0]))
 const goal = computed(() => card.value?.goal)
+const goalDone = useChoice(() => goal.value, 'completed', (id, completed) => change(() => saveAnnualGoal({ completed }, id)))
 // Without a choice the month being lived is open, or the next one that has a goal.
 const openMonth = computed(() => {
   const months = card.value?.months ?? []
@@ -166,7 +167,7 @@ async function removeMonth(item: MonthGoal, anchor: HTMLElement) {
               <p class="flex justify-between gap-2 text-caption"><span class="font-medium">{{ t('plan.outcome') }}</span><span class="text-muted-foreground tabular-nums">{{ outcome(goal) }}</span></p>
               <Progress :label="t('plan.outcome')" :value="goal.achieved ?? 0" :max="goal.target" :text="outcome(goal)" />
             </div>
-            <Checkbox v-else :model-value="goal.completed" :label="t('plan.markDone')" :disabled="saving" @update:model-value="change(() => saveAnnualGoal({ completed: $event }, goal!.id))" />
+            <Checkbox v-else v-model="goalDone" :label="t('plan.markDone')" />
             <TaskProgress :label="t('plan.linkedProgress')" :completed="card.progress.completed" :total="card.progress.total" />
             <Facts :items="[{ label: t('plan.criteria'), value: goal.criteria }, { label: t('plan.stage'), value: goal.progress }]" />
             <div v-if="goal.dreamId"><TextLink icon="sparkles" :to="{ name: 'dreams', query: { dream: goal.dreamId } }">{{ data.dreams.find(({ id }) => id === goal?.dreamId)?.title ?? t('plan.openDream') }}</TextLink></div>

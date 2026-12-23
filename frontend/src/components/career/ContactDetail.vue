@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { moveCommunication, saveCommunication, saveContact } from '@/career'
 import type { CareerData, Communication, Contact, ContactAction } from '@/career'
 import ActionLinker from '@/components/ActionLinker.vue'
@@ -29,6 +29,7 @@ import { recordShortcuts, scheduleShortcuts } from '@/shortcuts'
 const props = defineProps<{ contact: Contact; data: CareerData; refresh: () => Promise<void> }>()
 const emit = defineEmits<{ edit: []; remove: [anchor: HTMLElement] }>()
 const route = useRoute()
+const router = useRouter()
 const { saving, formError, save, change } = useSaving(props.refresh)
 
 // ---------- Follow-ups ----------
@@ -72,6 +73,7 @@ function submit() {
       contactId, date, notes, nextDate: nextDate || undefined, actionId: done ? followUp?.id : undefined,
     }, id)
     form.value = undefined
+    if (contactId !== props.contact.id) await router.replace({ name: 'career', query: { contact: contactId } })
   })
 }
 

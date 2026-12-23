@@ -20,7 +20,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select } from '@/components/ui/select'
 import { confirmDelete } from '@/composables/delete'
 import { isCompact } from '@/composables/media'
-import { useRecords } from '@/composables/records'
+import { useChoice, useRecords } from '@/composables/records'
 import { focusInitialDashboardRecord } from '@/home-source'
 import { t } from '@/i18n'
 import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, setResourceStatus } from '@/library'
@@ -33,6 +33,7 @@ focusInitialDashboardRecord(() => resourcePanel.value?.$el.querySelector('h2') ?
 const { data, loadError, formError, saving, load, save, change } = useRecords(readLearning)
 
 const resource = computed(() => data.value?.resources.find((item) => String(item.id) === route.query.resource))
+const resourceStatus = useChoice(() => resource.value, 'status', (id, status) => change(() => setResourceStatus(id, status)))
 const chosen = computed(() => data.value?.directions.find((item) =>
   resource.value ? item.id === resource.value.directionId : String(item.id) === route.query.direction))
 // Beside the list there is always a subject to look at; alone on a narrow screen the list comes first.
@@ -149,12 +150,7 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
                 ]"
               />
             </template>
-            <div>
-              <SegmentedControl
-                :label="t('learning.stateLabel')" :options="stateOptions" :model-value="resource.status"
-                @update:model-value="change(() => setResourceStatus(resource!.id, $event))"
-              />
-            </div>
+            <div><SegmentedControl v-model="resourceStatus" :label="t('learning.stateLabel')" :options="stateOptions" /></div>
             <Facts :items="[{ label: t('learning.notes'), value: resource.notes }, { label: t('learning.application'), value: resource.application }]" />
           </Panel>
           <LibraryActions
