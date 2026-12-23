@@ -13,7 +13,7 @@ export interface PickerItem {
   note?: string
 }
 
-const props = defineProps<{ open: boolean; title: string; items?: readonly PickerItem[]; empty: string; busy?: boolean; error?: string }>()
+const props = defineProps<{ open: boolean; title: string; items?: readonly PickerItem[]; empty: string; error?: string }>()
 const emit = defineEmits<{ pick: [id: number]; close: []; retry: [] }>()
 const search = ref('')
 watch(() => props.open, () => { search.value = '' })
@@ -25,16 +25,15 @@ const found = computed(() => {
 
 <!-- Picks one record that already exists, to link it or to move it here. One tap decides. -->
 <template>
-  <Dialog :open="open" :title="title" @close="busy || emit('close')">
+  <Dialog :open="open" :title="title" @close="emit('close')">
     <AsyncContent :ready="Boolean(items)" :error="error" @retry="emit('retry')">
       <EmptyState v-if="!items?.length" icon="search" :title="empty" />
       <div v-else class="grid gap-2">
         <Input v-if="items.length > 6" v-model="search" type="search" :aria-label="t('common.search')" :placeholder="t('common.search')" />
-        <p v-if="error" class="text-destructive" role="alert">{{ error }}</p>
-        <ul class="-mx-1" :aria-busy="busy">
+        <ul class="-mx-1">
           <li v-for="item in found" :key="item.id">
             <button
-              type="button" :disabled="busy" class="focus-ring flex min-h-(--control) w-full items-center gap-2 rounded-control px-1 py-1 text-left transition-colors hover:bg-accent active:bg-accent-pressed disabled:opacity-50"
+              type="button" class="focus-ring flex min-h-(--control) w-full items-center gap-2 rounded-control px-1 py-1 text-left transition-colors hover:bg-accent active:bg-accent-pressed"
               @click="emit('pick', item.id)"
             >
               <span class="grid min-w-0 flex-1"><span class="font-medium wrap-anywhere">{{ item.label }}</span><span v-if="item.note" class="text-caption text-muted-foreground">{{ item.note }}</span></span>

@@ -181,7 +181,7 @@ def read_resource(database_path: Path, today: date, path: str, query: str) -> di
             return action
         requested = query_choice(query, "date")
         selected = today.isoformat() if requested is None else calendar_date(requested)
-        result = {"date": selected, "actions": list_actions(database_path, selected)}
+        result = {"today": today.isoformat(), "date": selected, "actions": list_actions(database_path, selected)}
         review = month_end_review(database_path, today) if selected == today.isoformat() else None
         if review is not None:
             result["wealthReview"] = review

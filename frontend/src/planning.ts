@@ -1,6 +1,8 @@
 import type { RouteLocationRaw } from 'vue-router'
 import { request } from './api'
 import type { Action, PracticeResult } from './api'
+import { createAs, isNew } from './new-records'
+import type { Resource } from './new-records'
 
 export type { PracticeResult } from './api'
 
@@ -76,7 +78,7 @@ export function annualPlanCards(data: PlanningData): AnnualPlanCard[] {
   const monthsByGoal = new Map<number, MonthPlanCard[]>()
   for (const month of data.monthGoals) {
     const actions = actionsByMonth.get(month.id) ?? []
-    actions.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+    actions.sort((a, b) => a.date.localeCompare(b.date))
     const months = monthsByGoal.get(month.annualGoalId) ?? []
     months.push({ month, actions, progress: { completed: actions.filter((action) => action.completed).length, total: actions.length } })
     monthsByGoal.set(month.annualGoalId, months)
@@ -84,7 +86,7 @@ export function annualPlanCards(data: PlanningData): AnnualPlanCard[] {
 
   return data.annualGoals.map((goal) => {
     const months = monthsByGoal.get(goal.id) ?? []
-    months.sort((a, b) => a.month.month.localeCompare(b.month.month) || a.month.id - b.month.id)
+    months.sort((a, b) => a.month.month.localeCompare(b.month.month))
     const progress = months.reduce((count, { progress }) => ({
       completed: count.completed + progress.completed,
       total: count.total + progress.total,
@@ -117,12 +119,15 @@ export interface PlannedActionInput {
 
 export type PlannedActionUpdate = Partial<Omit<PlannedActionInput, 'kind'>> & { completed?: boolean }
 
-export function saveRecord<T>(path: string, draft: object, id?: number) {
-  return request<T>(id === undefined ? path : `${path}/${id}`, 'failed.save', {
-    method: id === undefined ? 'POST' : 'PATCH',
+/** Changes a record, or creates it when the id is a new one. */
+export function saveRecord<T extends { id: number }>(resource: Resource, draft: object, id: number): Promise<T> {
+  const create = isNew(id)
+  const saving = request<T>(create ? `/api/${resource}` : `/api/${resource}/${id}`, 'failed.save', {
+    method: create ? 'POST' : 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(draft),
   }, true)
+  return create ? createAs(resource, id, saving) : saving
 }
 
 export function readPlanning(year?: number) {
@@ -134,32 +139,28 @@ export function readPractice() {
   return request<PracticeData>('/api/practice', 'failed.load')
 }
 
-export function saveDream(draft: Omit<Dream, 'id'>, id?: number) {
-  return saveRecord<Dream>('/api/dreams', draft, id)
+export function saveDream(draft: Omit<Dream, 'id'>, id: number) {
+  return saveRecord<Dream>('dreams', draft, id)
 }
 
-export function saveAnnualGoal(draft: Partial<Omit<AnnualGoal, 'id'>>, id?: number) {
-  return saveRecord<AnnualGoal>('/api/annual-goals', draft, id)
+export function saveAnnualGoal(draft: Partial<Omit<AnnualGoal, 'id'>>, id: number) {
+  return saveRecord<AnnualGoal>('annual-goals', draft, id)
 }
 
 export function linkAnnualGoal(id: number, dreamId: number | null) {
-  return saveRecord<AnnualGoal>('/api/annual-goals', { dreamId }, id)
+  return saveRecord<AnnualGoal>('annual-goals', { dreamId }, id)
 }
 
-export function saveMonthGoal(draft: Omit<MonthGoal, 'id'>, id?: number) {
-  return saveRecord<MonthGoal>('/api/month-goals', draft, id)
+export function saveMonthGoal(draft: Omit<MonthGoal, 'id'>, id: number) {
+  return saveRecord<MonthGoal>('month-goals', draft, id)
 }
 
-export function saveSkill(draft: Omit<Skill, 'id'>, id?: number) {
-  return saveRecord<Skill>('/api/skills', draft, id)
+export function saveSkill(draft: Omit<Skill, 'id'>, id: number) {
+  return saveRecord<Skill>('skills', draft, id)
 }
 
-export function createPlannedAction(draft: PlannedActionInput) {
-  return saveRecord<Action>('/api/actions', draft)
-}
-
-export function patchPlannedAction(id: number, draft: PlannedActionUpdate) {
-  return saveRecord<Action>('/api/actions', draft, id)
+export function savePlannedAction(draft: PlannedActionInput | PlannedActionUpdate, id: number) {
+  return saveRecord<Action>('actions', draft, id)
 }
 
 export function monthGoalLink(monthGoalId: number, annualYear?: number | null, actionId?: number) {

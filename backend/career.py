@@ -272,4 +272,8 @@ def save_communication(path: Path, payload: dict, record_id: int | None) -> dict
             connection.execute("UPDATE career_communications SET contact_id = ?, occurred_on = ?, notes = ? WHERE id = ?", (
                 values["contactId"], values["date"], values["notes"], record_id,
             ))
-        return dict(connection.execute(f"{COMMUNICATION_SELECT} WHERE id = ?", (record_id,)).fetchone())
+        saved = dict(connection.execute(f"{COMMUNICATION_SELECT} WHERE id = ?", (record_id,)).fetchone())
+        if "nextDate" in fields:
+            # The page shows the follow-up before it is saved and learns here which to-do it is.
+            saved["followUpId"] = connection.execute(f"{CONTACT_SELECT} WHERE c.id = ?", (saved["contactId"],)).fetchone()["actionId"]
+        return saved

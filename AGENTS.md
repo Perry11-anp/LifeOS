@@ -40,5 +40,5 @@ Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `
 - 事项展示与编辑复用 [ActionRow.vue](frontend/src/components/ActionRow.vue)、[ActionEditor.vue](frontend/src/components/ActionEditor.vue) 和 [ActionLinker.vue](frontend/src/components/ActionLinker.vue)，只改日期用 [DatePopover.vue](frontend/src/components/DatePopover.vue)，选取已有记录用 [RecordPicker.vue](frontend/src/components/RecordPicker.vue)。
 - 从每日计划打开详情用 [HomeSourceLink.vue](frontend/src/components/HomeSourceLink.vue)，返回按钮是 [BackToPlan.vue](frontend/src/components/shell/BackToPlan.vue)，返回时恢复日期、滚动位置和焦点。
 - 列表加详情的页面用 [MasterDetail.vue](frontend/src/components/MasterDetail.vue)，窄屏分成前后两屏。
-- 页面读取和保存数据用 [records.ts](frontend/src/composables/records.ts)：保存期间防止重复提交，失败时给出原因。删除用 [delete.ts](frontend/src/composables/delete.ts) 的 `confirmDelete`，会连带影响其他记录时改用大对话框。
+- 页面读取和保存数据用 [records.ts](frontend/src/composables/records.ts)：`useRecords` 的 `apply` 和 `change` 先显示改动再保存，失败时退回；`useForm` 管理弹窗里的表单。新记录在服务器答复前使用 [new-records.ts](frontend/src/new-records.ts) 的临时编号，列表的 `key` 用 `recordKey`，比较编号用 `sameRecord`，这样换成正式编号时打开的内容不会关闭。删除用 [delete.ts](frontend/src/composables/delete.ts) 的 `confirmDelete`，会连带影响其他记录时改用大对话框。
 - 任务计数用 `TaskProgress`，保留可读的进度文字。新建和编辑整条记录、填写练习或运动结果用 `FormDialog`：桌面端居中，手机端从底部滑出，有未保存的内容时关闭前先确认。

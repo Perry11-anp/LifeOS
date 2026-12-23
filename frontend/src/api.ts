@@ -2,6 +2,7 @@ import type { HealthActivity } from './health'
 import { serverMessage, t } from './i18n'
 import { formatMonth, knowToday } from './i18n/format'
 import type { MessageKey } from './i18n'
+import { afterCreating, createAs, withRealIds } from './new-records'
 import { lifeosFetch } from './transport'
 
 export interface PracticeResult {
@@ -31,6 +32,7 @@ export interface Action {
 }
 
 export interface DailyActions {
+  today: string
   date: string
   actions: Action[]
   wealthReview?: { month: string; completed: boolean }
@@ -66,6 +68,15 @@ export function currentActionLink(action: Action): ActionLink | undefined {
   }
 }
 
+/** The action as it is once it belongs to something else. */
+export function relinked(action: Action, link: ActionLink): Action {
+  const source = (kind: ActionSourceKind) => link.kind === kind ? link.sourceId : undefined
+  return {
+    ...action, kind: link.kind, monthGoalId: source('plan') ?? null, annualYear: null,
+    projectId: source('project'), contactId: source('contact'), resourceId: source('learning'), hobbyId: source('hobby'),
+  }
+}
+
 export function saveActionLink(id: number, link: ActionLink, expected?: ActionLink) {
   return request<Action>(`/api/action-links/${id}`, 'failed.save', {
     method: 'PATCH',
@@ -76,8 +87,8 @@ export function saveActionLink(id: number, link: ActionLink, expected?: ActionLi
 
 type ActionUpdate = Partial<Pick<Action, 'title' | 'completed' | 'date' | 'result'>>
 
-/** A read whose `last` is the response this tab received earlier from the same address, if any. */
-export type Read<T> = Promise<T> & { last?: T }
+/** A read whose `last` is the response this tab received earlier from the same address, if any. `keep` puts another in its place. */
+export type Read<T> = Promise<T> & { last?: T; keep?: (shown: T) => void }
 
 // The latest response from each address read in this tab: a page opened again shows it while it reads again.
 const lastResponses = new Map<string, unknown>()
@@ -97,31 +108,71 @@ export function request<T>(
 ): Read<T> {
   if (init?.method && init.method !== 'GET') {
     startedWrites++
-    const write = send<T>(path, failure, init, showServerError)
+    const write = sendWrite<T>(path, failure, init, showServerError)
     pendingWrites.add(write)
     void write.finally(() => pendingWrites.delete(write)).catch(() => undefined)
     return write
   }
-  const read: Read<T> = readLatest<T>(path, failure, init, showServerError)
-  read.last = lastResponses.get(path) as T | undefined
-  return read
+  return Object.assign(readLatest<T>(path, failure, init, showServerError), {
+    last: lastResponses.get(path) as T | undefined, keep: (shown: T) => { lastResponses.set(path, shown) },
+  })
+}
+
+// Pages show a change before its save is back. The save goes on when the page is closed; browsers allow that up to 64 KB,
+// so an image has to be waited for. Changes of one record are sent one after another, so the last one made wins.
+const latestWrites = new Map<string, Promise<unknown>>()
+const keptAlive = 5_000
+
+// Until a write that waits for another one is sent, the browser asks before the page closes.
+let unsent = 0
+window.addEventListener('beforeunload', (event) => { if (unsent) event.preventDefault() })
+
+async function waitFor(before: Promise<unknown>) {
+  unsent++
+  try {
+    await before
+  } finally {
+    unsent--
+  }
+}
+
+async function sendWrite<T>(path: string, failure: MessageKey, init: RequestInit, showServerError: boolean): Promise<T> {
+  const { body } = init
+  const text = typeof body === 'string' ? body : ''
+  const creating = afterCreating(path + text)
+  if (creating) {
+    await waitFor(creating)
+    path = withRealIds(path)
+    init = { ...init, body: withRealIds(text) }
+  }
+  const keepalive = !body || (text !== '' && text.length < keptAlive)
+  const write = () => send<T>(path, failure, { ...init, keepalive }, showServerError)
+  if (init.method === 'POST') return write()
+
+  const before = latestWrites.get(path)
+  const latest = before ? waitFor(before.catch(() => undefined)).then(write) : write()
+  latestWrites.set(path, latest)
+  try {
+    return await latest
+  } finally {
+    if (latestWrites.get(path) === latest) latestWrites.delete(path)
+  }
 }
 
 // A read that overlapped a save may have been answered before it, so it waits for the saves and reads again.
 // Otherwise a page showing earlier data could lose an edit made while it was reading.
 async function readLatest<T>(path: string, failure: MessageKey, init?: RequestInit, showServerError = false) {
   for (let attempt = 1; ; attempt++) {
-    const quiet = pendingWrites.size === 0
+    while (pendingWrites.size) await Promise.allSettled(pendingWrites)
     const writes = startedWrites
     const data = await send<T>(path, failure, init, showServerError)
-    if ((quiet && writes === startedWrites) || attempt === 3) {
+    if (writes === startedWrites || attempt === 3) {
       // An unchanged response keeps the earlier object, so a page already showing it neither renders nor scrolls again.
       const last = lastResponses.get(path)
       const latest = last !== undefined && JSON.stringify(last) === JSON.stringify(data) ? last as T : data
       lastResponses.set(path, latest)
       return latest
     }
-    await Promise.allSettled(pendingWrites)
   }
 }
 
@@ -144,13 +195,11 @@ async function send<T>(path: string, failure: MessageKey, init?: RequestInit, sh
   throw new Error(message)
 }
 
-// The home page shows a new or ticked action before its save answers, so the save goes on if the page is closed.
 function writeAction(path: string, method: 'POST' | 'PATCH', update: ActionUpdate) {
   return request<Action>(path, 'failed.save', {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(update),
-    keepalive: true,
   })
 }
 
@@ -159,8 +208,8 @@ export function readTodayActions(date?: string) {
   return request<DailyActions>(`/api/actions${query}`, 'failed.load')
 }
 
-export function addAction(title: string) {
-  return writeAction('/api/actions', 'POST', { title })
+export function addAction(id: number, title: string) {
+  return createAs('actions', id, writeAction('/api/actions', 'POST', { title }))
 }
 
 export function updateAction(id: number, update: ActionUpdate) {

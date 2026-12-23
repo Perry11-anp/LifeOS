@@ -125,39 +125,44 @@ class HomeBrowserTest(BrowserTest):
         expect(self.row("")).to_have_count(0)
 
         writes = []
+        holding = True
         page.route(f"{self.origin}/api/actions", lambda route: (
-            writes.append(route) if route.request.method == "POST" else route.fallback()
+            writes.append(route) if holding and route.request.method == "POST" else route.fallback()
         ))
         for title in ("整理会议笔记", "买菜"):
             draft.fill(title)
             with page.expect_request(lambda request: request.method == "POST"):
                 draft.press("Enter")
             # The row shows before its save answers, and the box is free for the next one.
-            row = self.row(title)
-            expect(row).to_contain_text("正在添加…")
-            expect(row.get_by_role("checkbox")).to_be_disabled()
-            expect(row.get_by_role("button")).to_have_count(0)
+            expect(self.row(title)).to_be_visible()
             expect(draft).to_be_empty()
             expect(draft).to_be_editable()
+        # It can be ticked right away; that is saved once the server knows it.
         bar = page.get_by_role("progressbar", name="事项完成进度")
         self.expect_progress(bar, 0, 2)
+        ticked = page.get_by_role("checkbox", name="将「整理会议笔记」恢复为待完成")
+        page.get_by_role("checkbox", name="为「整理会议笔记」标记完成").click()
+        expect(ticked).to_be_checked()
+        self.expect_progress(bar, 1, 2)
 
         # One that fails leaves the list and comes back into the empty box; the other one is kept.
         writes[1].fulfill(status=500, json={"error": "暂时无法保存"})
         expect(self.region("事项").get_by_role("alert")).to_have_text("「买菜」保存失败，请重试。")
         expect(draft).to_have_value("买菜")
         expect(self.row("买菜")).to_have_count(0)
-        writes[0].continue_()
-        expect(page.get_by_role("checkbox", name="为「整理会议笔记」标记完成")).to_be_enabled()
-        expect(page.get_by_text("正在添加…")).to_have_count(0)
+        with page.expect_response(lambda response: response.request.method == "PATCH") as saved:
+            writes[0].continue_()
+        self.assertTrue(saved.value.ok)
+        expect(ticked).to_be_checked()
         self.assertEqual(len(writes), 2)
 
-        page.unroute(f"{self.origin}/api/actions")
+        holding = False
         add.click()
         expect(page.get_by_role("checkbox", name="为「买菜」标记完成")).to_be_enabled()
         expect(self.region("事项").get_by_role("alert")).to_have_count(0)
         page.reload()
         expect(page.get_by_role("checkbox")).to_have_count(2)
+        expect(ticked).to_be_checked()
 
     def test_ticked_actions_show_while_they_are_saved(self):
         page = self.page
@@ -180,11 +185,11 @@ class HomeBrowserTest(BrowserTest):
             held.pop().continue_()
         expect(done).to_be_checked()
 
-        # A save that fails puts the box back and the row says why.
+        # A save that fails puts the box back and says why.
         page.unroute(updates)
         page.route(updates, lambda route: route.fulfill(status=500, json={"error": "暂时无法保存"}))
         done.click()
-        expect(self.row("取快递").get_by_role("alert")).to_have_text("保存失败，请重试。")
+        expect(self.toast("保存失败，请重试。")).to_be_visible()
         expect(done).to_be_checked()
         self.expect_progress(bar, 1, 2)
         page.unroute(updates)
@@ -226,7 +231,7 @@ class HomeBrowserTest(BrowserTest):
 
             fail("UPDATE")
             checkbox.click()
-            expect(self.row("重试取快递").get_by_role("alert")).to_contain_text("保存失败")
+            expect(self.toast("保存失败")).to_be_visible()
             expect(checkbox).not_to_be_checked()
             self.assertEqual(connection.execute("SELECT completed FROM actions").fetchone()[0], 0)
 

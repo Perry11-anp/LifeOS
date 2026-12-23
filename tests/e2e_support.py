@@ -92,7 +92,7 @@ class App:
         return (within or self.page).get_by_role("button", name=name, exact=True)
 
     def submit(self, form, name):
-        """Presses the button that saves a form, and waits until it is saved."""
+        """Presses the button that saves a form, and waits until it has closed. It is saved behind the page."""
         self.button(name, form).click()
         expect(form).to_have_count(0)
 

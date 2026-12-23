@@ -42,7 +42,6 @@ export default {
     nonePlanned: 'No steps planned yet.',
     unlink: 'Unlink',
     unlinked: 'Unlinked “{title}”',
-    adding: 'Adding…',
     complete: 'Mark “{title}” as done',
     completed: '“{title}” is done',
     reopen: 'Mark “{title}” as not done',

@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Panel } from '@/components/ui/panel'
 import { Row, RowActions, RowList } from '@/components/ui/row'
 import { toast } from '@/components/ui/toast'
-import { useRecords } from '@/composables/records'
+import { put, useRecords } from '@/composables/records'
 import { t } from '@/i18n'
 import { formatYear } from '@/i18n/format'
 import { readMoments, setMomentGoal } from '@/library'
@@ -16,7 +16,7 @@ import type { AnnualGoal } from '@/planning'
 
 const props = defineProps<{ goal: Pick<AnnualGoal, 'id' | 'completed'> }>()
 const router = useRouter()
-const { data, formError, saving, load, save, change } = useRecords(readMoments)
+const { data, change } = useRecords(readMoments)
 const picking = ref(false)
 const linked = computed(() => data.value?.moments.filter((moment) => moment.goalId === props.goal.id) ?? [])
 const candidates = computed(() => data.value?.moments.filter((moment) => moment.goalId !== props.goal.id).map((moment) => {
@@ -24,18 +24,18 @@ const candidates = computed(() => data.value?.moments.filter((moment) => moment.
   return { id: moment.id, label: moment.title, note: [formatYear(moment.year), owner && t('plan.ownedBy', { title: owner.title })].filter(Boolean).join(' · ') }
 }))
 
-function link(id: number) {
-  void save(async () => {
-    await setMomentGoal(id, props.goal.id)
-    picking.value = false
-  })
+function link(id: number, goalId: number | null) {
+  return change(() => setMomentGoal(id, goalId), ({ moments }) => put(moments, { id, goalId }))
 }
 
-async function unlink(moment: Moment) {
-  const { goal } = props
-  if (await change(() => setMomentGoal(moment.id, null))) toast(t('action.unlinked', { title: moment.title }), {
-    action: { label: t('common.undo'), run: () => void setMomentGoal(moment.id, goal.id).then(load, (cause: Error) => toast(cause.message, { error: true })) },
-  })
+function pick(id: number) {
+  picking.value = false
+  void link(id, props.goal.id)
+}
+
+function unlink({ id, title, goalId }: Moment) {
+  toast(t('action.unlinked', { title }), { action: { label: t('common.undo'), run: () => void link(id, goalId) } })
+  void link(id, null)
 }
 </script>
 
@@ -53,10 +53,10 @@ async function unlink(moment: Moment) {
     <RowList v-if="linked.length">
       <Row v-for="moment in linked" :key="moment.id" :title="moment.title" :to="{ name: 'moments', query: { year: moment.year, moment: moment.id } }">
         <template #meta><span>{{ formatYear(moment.year) }}</span></template>
-        <template #actions><RowActions :name="moment.title" :disabled="saving" :items="[{ label: t('action.unlink'), icon: 'unlink', run: () => void unlink(moment) }]" /></template>
+        <template #actions><RowActions :name="moment.title" :items="[{ label: t('action.unlink'), icon: 'unlink', run: () => unlink(moment) }]" /></template>
       </Row>
     </RowList>
     <EmptyState v-else size="sm" :title="t('plan.noMoments')" />
-    <RecordPicker :open="picking" :title="t('plan.linkMoment')" :items="candidates" :empty="t('plan.noMomentToLink')" :busy="saving" :error="formError" @pick="link" @close="picking = false" />
+    <RecordPicker :open="picking" :title="t('plan.linkMoment')" :items="candidates" :empty="t('plan.noMomentToLink')" @pick="pick" @close="picking = false" />
   </Panel>
 </template>

@@ -1,6 +1,7 @@
 import { computed } from 'vue'
 import { request } from './api'
 import { locale, t } from './i18n'
+import { saveRecord } from './planning'
 
 export const wealthKinds = ['asset', 'liability'] as const
 
@@ -78,9 +79,9 @@ export function readWealthSummary() {
   return request<WealthSummary>('/api/wealth-summary', 'failed.load')
 }
 
-function saveWealth<T>(path: string, body: object, method: 'PATCH' | 'POST' = 'PATCH') {
+function saveWealth<T>(path: string, body: object) {
   return request<T>(`/api/${path}`, 'failed.save', {
-    method,
+    method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }, true)
@@ -102,10 +103,6 @@ export function deleteWealthReview(month: string, stage: 'draft' | 'confirmed') 
   }, true)
 }
 
-export function createWealthItem(name: string, kind: WealthItem['kind']) {
-  return saveWealth<WealthItem>('wealth-items', { name, kind }, 'POST')
-}
-
-export function renameWealthItem(id: number, name: string) {
-  return saveWealth<WealthItem>(`wealth-items/${id}`, { name })
+export function saveWealthItem(item: Pick<WealthItem, 'name'> & Partial<WealthItem>, id: number) {
+  return saveRecord<WealthItem>('wealth-items', item, id)
 }

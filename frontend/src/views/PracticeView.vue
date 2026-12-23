@@ -5,6 +5,8 @@ import type { Action } from '@/api'
 import ActionRow from '@/components/ActionRow.vue'
 import AddMenu from '@/components/AddMenu.vue'
 import MasterDetail from '@/components/MasterDetail.vue'
+import { practiceDraft, practiceFrom } from '@/components/practice-form'
+import type { PracticeDraft } from '@/components/practice-form'
 import PracticeEditor from '@/components/PracticeEditor.vue'
 import { AsyncContent } from '@/components/ui/async-content'
 import { Button, TextLink } from '@/components/ui/button'
@@ -19,58 +21,65 @@ import { TaskProgress } from '@/components/ui/progress'
 import { Row, RowActions, RowList } from '@/components/ui/row'
 import { confirmDelete } from '@/composables/delete'
 import { isCompact } from '@/composables/media'
-import { useRecords } from '@/composables/records'
+import { drop, put, useForm, useRecords, watchRecords } from '@/composables/records'
 import { t } from '@/i18n'
 import { formatMinutes } from '@/i18n/format'
-import { monthGoalLink, readPractice, saveSkill } from '@/planning'
+import { newId, recordKey, sameRecord } from '@/new-records'
+import { monthGoalLink, readPractice, savePlannedAction, saveSkill } from '@/planning'
 import type { Skill } from '@/planning'
 
 const route = useRoute()
 const router = useRouter()
-const { data, loadError, formError, saving, load, save } = useRecords(readPractice)
+const records = useRecords(readPractice)
+const { data, loadError, load, apply } = records
 
 function queryId(name: string) {
   const value = Number(route.query[name])
-  return Number.isSafeInteger(value) && value > 0 ? value : undefined
+  return Number.isSafeInteger(value) && value !== 0 ? value : undefined
 }
-const linkedAction = computed(() => data.value?.actions.find((action) => action.id === queryId('action')))
+const linkedAction = computed(() => data.value?.actions.find((action) => sameRecord(action.id, queryId('action'))))
 // A month goal of the annual plan sent the user here to plan a practice for it.
 const linkedMonth = computed(() => queryId('month'))
 
-const chosen = computed(() => data.value?.skills.find(({ id }) => id === (linkedAction.value?.skillId ?? queryId('skill'))))
+const chosen = computed(() => data.value?.skills.find(({ id }) => sameRecord(id, linkedAction.value?.skillId ?? queryId('skill'))))
 // Beside the list there is always a skill to look at; alone on a narrow screen the list comes first.
 const skill = computed(() => chosen.value ?? (isCompact.value ? undefined : data.value?.skills[0]))
 
 function practices(skillId?: number) {
   const actions = data.value?.actions.filter((action) => action.skillId === skillId) ?? []
   const recorded = actions.filter((action) => action.result)
-    .sort((first, second) => second.result!.practicedOn.localeCompare(first.result!.practicedOn) || second.id - first.id)
+    .sort((first, second) => second.result!.practicedOn.localeCompare(first.result!.practicedOn) || Math.abs(second.id) - Math.abs(first.id))
   const planned = actions.filter((action) => !action.result)
-    .sort((first, second) => first.date.localeCompare(second.date) || first.id - second.id)
+    .sort((first, second) => first.date.localeCompare(second.date) || Math.abs(first.id) - Math.abs(second.id))
   return { total: actions.length, planned, recorded, minutes: recorded.reduce((sum, { result }) => sum + result!.minutes, 0) }
 }
 const current = computed(() => practices(skill.value?.id))
 const last = computed(() => current.value.recorded.find(({ result }) => result?.feedback || result?.nextStep)?.result)
 
-const skillForm = ref<{ id?: number; name: string }>()
-const editor = ref<{ mode: 'schedule' | 'record' | 'edit'; action?: Action; monthGoalId?: number }>()
-watch([() => route.query.skill, () => route.query.action], () => {
-  skillForm.value = undefined
-  editor.value = undefined
+const skillForm = useForm<{ id?: number; name: string }>()
+const editor = useForm<PracticeDraft>()
+watchRecords(['skill', 'action'], () => {
+  skillForm.close()
+  editor.close()
 })
 
 function openSkill(item?: Skill) {
-  skillForm.value = { id: item?.id, name: item?.name ?? '' }
-  formError.value = ''
+  skillForm.open({ id: item?.id, name: item?.name ?? '' })
 }
 
-function submitSkill() {
-  const { id, name } = skillForm.value!
-  void save(async () => {
-    const saved = await saveSkill({ name: name.trim() }, id)
-    skillForm.value = undefined
-    await router.replace({ name: 'practice', query: { ...route.query, skill: saved.id, action: undefined } })
-  })
+function openEditor(mode: PracticeDraft['mode'], { action, monthGoalId }: { action?: Action; monthGoalId?: number } = {}) {
+  const { today, skills } = data.value!
+  editor.open(practiceDraft(mode, { today, action, monthGoalId, skillId: (skill.value ?? skills[0]!).id, year: queryId('year') }))
+}
+
+async function submitSkill() {
+  const { id: existing, name } = skillForm.draft!
+  const id = existing ?? newId()
+  const values = { name: name.trim() }
+  void skillForm.send(() => apply(() => saveSkill(values, id), ({ skills }) => put(skills, { id, ...values })))
+  await router.replace({ name: 'practice', query: { ...route.query, skill: id, action: undefined } })
+  await nextTick() // Another skill in the address closes the forms.
+  if (!existing) openLinked()
 }
 
 async function removeSkill(item: Skill, anchor: HTMLElement) {
@@ -80,26 +89,33 @@ async function removeSkill(item: Skill, anchor: HTMLElement) {
     details: total ? [t('practice.count', { n: total })] : undefined,
   })) return
   if (chosen.value?.id === item.id) await router.replace({ name: 'practice' })
-  await load()
+  await load(({ skills }) => drop(skills, item.id))
 }
 
-async function practiceSaved(action: Action) {
-  editor.value = undefined
-  await load()
-  await router.replace({ name: 'practice', query: { ...route.query, skill: action.skillId, action: action.id } })
+function submitPractice() {
+  const existing = editor.draft!.action
+  const values = practiceFrom(editor.draft!)
+  const id = existing?.id ?? newId()
+  const { kind, ...changes } = values
+  void editor.send(() => apply(() => savePlannedAction(existing ? changes : { kind, ...changes }, id), ({ actions }) => put(actions, {
+    id, ...values, completed: existing?.completed ?? Boolean(values.result), scheduled: existing ? existing.scheduled : !values.result,
+  })))
+  void router.replace({ name: 'practice', query: { ...route.query, skill: values.skillId, action: id } })
 }
 
 // Links that come to plan or record something open the form; without a skill they first ask for one.
-watch([() => data.value, linkedMonth, () => route.query.record], ([loaded, month, record]) => {
-  const mode = record === 'new' ? 'record' : month && !linkedAction.value ? 'schedule' : undefined
-  if (!loaded || !mode || editor.value || skillForm.value) return
-  if (!loaded.skills.length) {
+function openLinked() {
+  const { record } = route.query
+  const mode = record === 'new' ? 'record' : linkedMonth.value && !linkedAction.value ? 'schedule' : undefined
+  if (!data.value || !mode || editor.draft || skillForm.draft) return
+  if (!data.value.skills.length) {
     openSkill()
     return
   }
-  editor.value = { mode, monthGoalId: month }
+  openEditor(mode, { monthGoalId: linkedMonth.value })
   if (record) void router.replace({ name: 'practice', query: { ...route.query, record: undefined } })
-}, { immediate: true })
+}
+watch([() => Boolean(data.value), linkedMonth, () => route.query.record], openLinked, { immediate: true })
 
 watch(() => linkedAction.value?.id, async (id) => {
   if (!id) return
@@ -112,7 +128,7 @@ watch(() => linkedAction.value?.id, async (id) => {
   <PageHeader :title="t('nav.practice')">
     <Button v-if="linkedMonth" variant="ghost" icon="arrowLeft" :to="monthGoalLink(linkedMonth, queryId('year'))">{{ t('practice.backToMonth') }}</Button>
   </PageHeader>
-  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load()">
     <template v-if="data">
       <Panel v-if="!data.skills.length">
         <EmptyState icon="dumbbell" :title="t('practice.none')" :description="t('practice.noneHint')">
@@ -125,7 +141,7 @@ watch(() => linkedAction.value?.id, async (id) => {
             <template #actions><AddMenu :label="t('practice.newSkill')" :items="[{ label: t('practice.newSkill'), run: () => openSkill() }]" /></template>
             <RowList>
               <Row
-                v-for="item in data.skills" :key="item.id" :title="item.name" :to="{ name: 'practice', query: { skill: item.id } }" :current="item.id === skill?.id && !isCompact"
+                v-for="item in data.skills" :key="recordKey('skills', item.id)" :title="item.name" :to="{ name: 'practice', query: { skill: item.id } }" :current="item.id === skill?.id && !isCompact"
               >
                 <template #meta>
                   <span>{{ t('practice.count', { n: practices(item.id).recorded.length }) }}</span>
@@ -139,7 +155,7 @@ watch(() => linkedAction.value?.id, async (id) => {
           <Panel :title="skill.name" :note="current.recorded.length ? t('practice.totalTime', { time: formatMinutes(current.minutes) }) : undefined">
             <template #actions>
               <RowActions
-                visible :name="skill.name" :disabled="saving" :items="[
+                visible :name="skill.name" :items="[
                   { label: t('practice.renameSkill'), icon: 'edit', run: () => openSkill(skill) },
                   { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void removeSkill(skill!, anchor) },
                 ]"
@@ -148,8 +164,8 @@ watch(() => linkedAction.value?.id, async (id) => {
             <TaskProgress :label="t('practice.progress')" :completed="current.recorded.length" :total="current.total" />
             <Facts :items="[{ label: t('practice.lastFeedback'), value: last?.feedback }, { label: t('practice.nextStep'), value: last?.nextStep }]" />
             <div class="grid grid-cols-2 gap-2 md:flex">
-              <Button variant="primary" icon="plus" @click="editor = { mode: 'record' }">{{ t('practice.record') }}</Button>
-              <Button icon="calendar" @click="editor = { mode: 'schedule', monthGoalId: linkedMonth }">{{ t('practice.plan') }}</Button>
+              <Button variant="primary" icon="plus" @click="openEditor('record')">{{ t('practice.record') }}</Button>
+              <Button icon="calendar" @click="openEditor('schedule', { monthGoalId: linkedMonth })">{{ t('practice.plan') }}</Button>
             </div>
           </Panel>
           <Panel
@@ -160,8 +176,8 @@ watch(() => linkedAction.value?.id, async (id) => {
           >
             <RowList v-if="group.actions.length">
               <ActionRow
-                v-for="action in group.actions" :id="`practice-action-${action.id}`" :key="action.id" :action="action" hide-source show-date :record="group.key === 'recorded'"
-                :current="action.id === linkedAction?.id" @edit="editor = { mode: 'edit', action }" @updated="load" @deleted="load"
+                v-for="action in group.actions" :id="`practice-action-${action.id}`" :key="recordKey('actions', action.id)" :records="records" :action="action" hide-source show-date :record="group.key === 'recorded'"
+                :current="action.id === linkedAction?.id" @edit="openEditor('edit', { action })"
               >
                 <Facts
                   :items="[
@@ -178,14 +194,13 @@ watch(() => linkedAction.value?.id, async (id) => {
       </MasterDetail>
 
       <PracticeEditor
-        v-if="editor" :key="editor.action?.id ?? editor.mode" v-bind="editor" :skills="data.skills" :skill-id="(skill ?? data.skills[0]!).id" :today="data.today" :year="queryId('year')"
-        @saved="practiceSaved" @close="editor = undefined"
+        v-if="editor.draft" v-model="editor.draft" :skills="data.skills" :error="editor.error" @submit="submitPractice" @close="editor.close()"
       />
       <FormDialog
-        :open="Boolean(skillForm)" :title="t(skillForm?.id ? 'practice.renameSkill' : 'practice.newSkill')" :submit-label="t('practice.saveSkill')"
-        :busy="saving" :error="formError" @submit="submitSkill" @close="skillForm = undefined"
+        :open="Boolean(skillForm.draft)" :title="t(skillForm.draft?.id ? 'practice.renameSkill' : 'practice.newSkill')" :submit-label="t('practice.saveSkill')"
+        :error="skillForm.error" @submit="submitSkill" @close="skillForm.close()"
       >
-        <Field v-if="skillForm" :label="t('practice.skillName')"><Input v-model="skillForm.name" maxlength="200" required autofocus /></Field>
+        <Field v-if="skillForm.draft" :label="t('practice.skillName')"><Input v-model="skillForm.draft.name" maxlength="200" required autofocus /></Field>
       </FormDialog>
     </template>
   </AsyncContent>

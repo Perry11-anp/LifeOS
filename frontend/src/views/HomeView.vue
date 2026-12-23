@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue'
 import { addAction, readTodayActions } from '@/api'
-import type { Action, DailyActions } from '@/api'
+import type { Action } from '@/api'
 import ActionRow from '@/components/ActionRow.vue'
 import HealthActivityRow from '@/components/HealthActivityRow.vue'
 import HomeSourceLink from '@/components/HomeSourceLink.vue'
@@ -17,52 +17,51 @@ import { Panel } from '@/components/ui/panel'
 import { PeriodNav } from '@/components/ui/period-nav'
 import { Progress } from '@/components/ui/progress'
 import { Row } from '@/components/ui/row'
+import { toast } from '@/components/ui/toast'
+import { put, useRecords } from '@/composables/records'
+import { putActivity } from '@/health'
 import type { HealthActivity } from '@/health'
 import { clearDailyPlanOrigin, readDailyPlanOrigin, restoreDailyPlanOrigin } from '@/home-source'
 import { t } from '@/i18n'
-import { addDays, formatFullDate, knowToday, monthName } from '@/i18n/format'
+import { addDays, formatFullDate, monthName } from '@/i18n/format'
+import { newId, recordKey } from '@/new-records'
 import { useQuickCreate } from '@/quick-create'
 import { wealthMonthLink } from '@/wealth'
 
 const returnOrigin = readDailyPlanOrigin()
 let restoreOrigin = Boolean(returnOrigin)
-const day = ref<DailyActions>()
 const selectedDate = ref(returnOrigin?.date)
+const records = useRecords(() => readTodayActions(selectedDate.value), { immediate: false })
+const { data: day, loadError, load, apply } = records
 const draft = ref('')
-const loading = ref(true)
-const loadError = ref('')
 const saveError = ref('')
 const saveNotice = ref('')
 const composer = useTemplateRef('composer')
 const composerField = useTemplateRef('composer-field')
-// The day the server calls today; it is what the daily plan opens with.
-const today = ref('')
 let lastVisibleDay = new Date().toDateString()
-let readSequence = 0
 let summariesSettled = false
-// A new action shows at once with a negative id, until its save gives the real one.
-let nextAddingId = -1
+let left = false
 
+const shownDate = computed(() => selectedDate.value ?? day.value?.today ?? '')
+const loading = computed(() => !loadError.value && day.value?.date !== shownDate.value)
+// An action that was moved to another day leaves this one.
+const actions = computed(() => day.value?.actions.filter(({ date }) => date === day.value!.date) ?? [])
 const completedCount = computed(
-  () => (day.value?.actions.filter((action) => action.completed).length ?? 0)
+  () => actions.value.filter((action) => action.completed).length
     + Number(day.value?.wealthReview?.completed ?? false)
     + (day.value?.healthActivities?.filter((activity) => activity.minutes !== null).length ?? 0),
 )
-const totalCount = computed(() => (day.value?.actions.length ?? 0) + Number(Boolean(day.value?.wealthReview))
-  + (day.value?.healthActivities?.length ?? 0))
-
-const shownDate = computed(() => selectedDate.value ?? day.value?.date ?? '')
+const totalCount = computed(() => actions.value.length + Number(Boolean(day.value?.wealthReview)) + (day.value?.healthActivities?.length ?? 0))
 
 function activityTarget(activity: HealthActivity) {
   return `daily-activity-${activity.scheduleId}-${activity.originalDate}`
 }
 
 async function restoreOriginWhenReady() {
-  if (!returnOrigin || !restoreOrigin || loading.value || loadError.value || (!selectedDate.value && !summariesSettled)) return
+  if (!returnOrigin || !restoreOrigin || !day.value || loading.value || loadError.value || (!selectedDate.value && !summariesSettled)) return
   restoreOrigin = false
-  const read = readSequence
   await nextTick()
-  if (read === readSequence) restoreDailyPlanOrigin(returnOrigin)
+  restoreDailyPlanOrigin(returnOrigin)
 }
 
 function summariesLoaded() {
@@ -71,37 +70,16 @@ function summariesLoaded() {
 }
 
 async function loadDay() {
-  const read = ++readSequence
-  const reading = readTodayActions(selectedDate.value)
-  // Reopening the home page shows the day as it was at once; the latest replaces it when it arrives.
-  const showLast = !day.value && reading.last !== undefined
-  if (showLast) {
-    day.value = reading.last
-    if (!selectedDate.value) today.value = reading.last!.date
-  }
-  loading.value = !showLast
-  loadError.value = ''
-  if (showLast) void restoreOriginWhenReady()
-
-  try {
-    const latest = await reading
-    if (read === readSequence) {
-      day.value = latest
-      if (!selectedDate.value) knowToday(today.value = latest.date)
-    }
-  } catch (error) {
-    if (read === readSequence) loadError.value = (error as Error).message
-  } finally {
-    if (read === readSequence) loading.value = false
-  }
-
-  if (read === readSequence) void restoreOriginWhenReady()
+  const loaded = load()
+  void restoreOriginWhenReady() // The day as it was before is there at once.
+  await loaded
+  void restoreOriginWhenReady()
 }
 
 function showDate(date?: string | null) {
   restoreOrigin = false
   clearDailyPlanOrigin()
-  selectedDate.value = !date || date === today.value ? undefined : date
+  selectedDate.value = !date || date === day.value?.today ? undefined : date
   return loadDay()
 }
 
@@ -119,59 +97,25 @@ async function submitAction() {
   const title = draft.value.trim()
   if (!day.value || !title) return
 
-  const adding: Action = { id: nextAddingId--, title, date: day.value.date, completed: false }
-  day.value.actions.push(adding)
+  const added: Action = { id: newId(), title, date: day.value.date, completed: false }
   draft.value = ''
   saveError.value = ''
   saveNotice.value = ''
   try {
-    const action = await addAction(title)
-    saveNotice.value = t('home.added', { title: action.title })
-    if (action.date === adding.date) replaceAdding(adding.id, action)
-    else void loadDay() // Saved after midnight, it belongs to the new day.
+    await apply(async () => {
+      await addAction(added.id, title)
+      saveNotice.value = t('home.added', { title })
+    }, (all) => put(all.actions, added))
   } catch (error) {
-    replaceAdding(adding.id)
+    const message = t('home.addFailed', { title, reason: (error as Error).message })
+    if (left) return toast(message, { error: true })
     if (!draft.value.trim()) draft.value = title
-    saveError.value = t('home.addFailed', { title, reason: (error as Error).message })
+    saveError.value = message
   }
 }
 
-// The saved action stays in the row that stood for it, so that nothing leaves and comes in.
-const rowKeys = new Map<number, number>()
-
-// Swaps the row shown while an action was being added for the saved one, or removes it. A day read again meanwhile
-// no longer has that row and needs neither: the read waited for the save.
-function replaceAdding(id: number, saved?: Action) {
-  const actions = day.value?.actions ?? []
-  const index = actions.findIndex((action) => action.id === id)
-  if (saved) rowKeys.set(saved.id, id)
-  if (index !== -1) actions.splice(index, 1, ...(saved ? [saved] : []))
-}
-
-function replaceAction(updated: Action) {
-  if (!day.value) return
-  const index = day.value.actions.findIndex((action) => action.id === updated.id)
-  // Back on this day: its new date was undone.
-  if (index === -1) {
-    if (updated.date === day.value.date) day.value.actions.push(updated)
-  } else if (updated.date === day.value.date) day.value.actions[index] = updated
-  else day.value.actions.splice(index, 1)
-}
-
-function removeAction(id: number) {
-  if (day.value) day.value.actions = day.value.actions.filter((action) => action.id !== id)
-}
-
-function replaceHealthActivity(updated: HealthActivity) {
-  const activities = day.value?.healthActivities
-  if (!activities || !day.value) return
-  const index = activities.findIndex((activity) =>
-    activity.scheduleId === updated.scheduleId && activity.originalDate === updated.originalDate,
-  )
-  if (index === -1) {
-    if (!updated.cancelled && updated.date === day.value.date) activities.push(updated)
-  } else if (!updated.cancelled && updated.date === day.value.date) activities[index] = updated
-  else activities.splice(index, 1)
+function changeActivity(work: () => Promise<unknown>, after: HealthActivity) {
+  return apply(work, ({ date, healthActivities }) => putActivity(healthActivities ?? [], after, date))
 }
 
 function refreshAfterDayChange() {
@@ -189,6 +133,7 @@ onMounted(() => {
   document.addEventListener('visibilitychange', refreshAfterDayChange)
 })
 onUnmounted(() => {
+  left = true
   window.clearInterval(dateCheck)
   document.removeEventListener('visibilitychange', refreshAfterDayChange)
 })
@@ -248,12 +193,12 @@ onUnmounted(() => {
               </template>
             </Row>
             <ActionRow
-              v-for="action in day.actions" :id="`daily-action-${action.id}`" :key="rowKeys.get(action.id) ?? action.id" :action="action" tabindex="-1"
-              can-edit-source return-to-plan :plan-date="selectedDate" :adding="action.id < 0" @updated="replaceAction" @deleted="removeAction"
+              v-for="action in actions" :id="`daily-action-${action.id}`" :key="recordKey('actions', action.id)" :records="records" :action="action" tabindex="-1"
+              can-edit-source return-to-plan :plan-date="selectedDate"
             />
             <HealthActivityRow
-              v-for="activity in day.healthActivities" :id="activityTarget(activity)" :key="`${activity.scheduleId}-${activity.originalDate}`" :activity="activity" tabindex="-1"
-              show-link return-to-plan :plan-date="selectedDate" @updated="replaceHealthActivity"
+              v-for="activity in day.healthActivities" :id="activityTarget(activity)" :key="`${activity.scheduleId}-${activity.originalDate}`" :activity="activity" :change="changeActivity" tabindex="-1"
+              show-link return-to-plan :plan-date="selectedDate"
             />
           </TransitionGroup>
           <EmptyState v-else icon="check" :title="t(selectedDate ? 'home.emptyDay' : 'home.emptyToday')" :description="selectedDate ? undefined : t('home.emptyTodayHint')" />

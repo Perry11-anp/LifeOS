@@ -95,7 +95,7 @@ class CareerTests(unittest.TestCase):
         self.write("career-communications", {"notes": "对方已读完"}, record["id"])
         later, = self.read("actions", "date=2026-12-06")["actions"]
         self.assertFalse(later["completed"])
-        self.assertEqual(later["contactId"], contact["id"])
+        self.assertEqual((later["id"], later["contactId"]), (record["followUpId"], contact["id"]))
         self.assertEqual(
             [(record["id"], record["contactId"], record["completed"]) for record in self.read("career")["actions"]],
             [(action["id"], contact["id"], True), (later["id"], contact["id"], False)],
