@@ -50,9 +50,9 @@ function track(event: PointerEvent) {
       <span v-if="active !== undefined" class="text-muted-foreground tabular-nums"><b class="font-semibold text-foreground">{{ formatValue(shown.value) }}</b> · {{ formatDate(shown.date) }}</span>
     </figcaption>
     <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-micro text-muted-foreground tabular-nums">
-      <div class="flex h-15 flex-col" :class="range.length > 1 ? 'justify-between' : 'justify-center'"><span v-for="value in range" :key="value">{{ value }}</span></div>
+      <div class="flex h-14 flex-col leading-2" :class="range.length > 1 ? 'justify-between' : 'justify-center'"><span v-for="value in range" :key="value">{{ value }}</span></div>
       <div
-        class="relative my-1.5 mr-1 h-12 cursor-crosshair touch-pan-y before:absolute before:-inset-1.5" role="img" :aria-label="summary"
+        class="relative my-1 mr-1 h-12 cursor-crosshair touch-pan-y before:absolute before:-inset-1" role="img" :aria-label="summary"
         @pointermove="track" @pointerdown="track" @pointerleave="active = undefined"
       >
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden="true">

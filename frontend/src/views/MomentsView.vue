@@ -112,7 +112,7 @@ async function remove(record: Moment, anchor: HTMLElement) {
               <Row
                 v-for="record in data.moments.filter((item) => item.year === year)" :id="`moment-${record.id}`" :key="record.id" :title="record.title" tabindex="-1"
                 :current="record.id === linkedMoment?.id"
-                class="before:absolute before:top-2.5 before:left-[calc(var(--row-bleed)-24px+1px)] before:size-2 before:rounded-full before:border-2 before:border-card before:bg-primary-ink before:content-['']"
+                class="before:absolute before:top-3 before:left-[calc(var(--row-bleed)-24px+1px)] before:size-2 before:rounded-full before:border-2 before:border-card before:bg-primary-ink before:content-['']"
               >
                 <template #meta><time v-if="record.date" :datetime="record.date">{{ formatDate(record.date) }}</time><span v-else>{{ t('moments.onlyYear') }}</span></template>
                 <template #actions>

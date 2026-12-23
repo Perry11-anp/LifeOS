@@ -12,7 +12,7 @@ const { toasts } = useToastManager()
     class="group pointer-events-auto col-start-1 row-start-1 flex min-h-8 max-w-full items-center gap-2 rounded-full bg-inverse py-1 pr-1 pl-3 text-body text-inverse-foreground shadow-popover data-[state=closed]:animate-toast-out data-[state=open]:animate-toast-in data-[swipe=move]:translate-y-(--reka-toast-swipe-move-y)"
   >
     <Icon :name="toast.status === 'error' ? 'alert' : 'done'" />
-    <ToastTitle class="min-w-0 py-0.5 wrap-anywhere" />
+    <ToastTitle class="min-w-0 wrap-anywhere" />
     <ToastAction v-if="toast.actionProps" :alt-text="toast.actionProps.altText" class="hit-area flex h-6 shrink-0 items-center gap-1 rounded-full bg-inverse-foreground/15 pr-1 pl-2 font-medium transition-colors hover:bg-inverse-foreground/25" @click="toast.actionProps.onClick?.($event)">
       {{ toast.actionProps.label }}
       <!-- The time left, held while the pointer or the focus is on the toast. -->

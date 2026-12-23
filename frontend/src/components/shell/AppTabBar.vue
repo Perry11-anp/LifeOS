@@ -70,7 +70,7 @@ function toTop(name: string) {
         <RouterLink v-slot="{ href, navigate }" :to="{ name: tab.name }" custom>
           <a
             :href="href" :aria-current="tab.name === route.name ? 'page' : tab.name === active ? 'location' : undefined"
-            class="focus-ring relative grid place-content-center justify-items-center rounded-full text-[11px] leading-3 font-medium text-muted-foreground transition-[scale,color] active:scale-94 aria-[current]:text-primary-ink"
+            class="focus-ring relative grid place-content-center justify-items-center rounded-full text-micro font-medium text-muted-foreground transition-[scale,color] active:scale-94 aria-[current]:text-primary-ink"
             @click="toTop(tab.name); navigate($event)"
           ><Icon :name="tab.icon" :size="24" :filled="tab.name === active" />{{ t(`tab.${tab.name}`) }}</a>
         </RouterLink>

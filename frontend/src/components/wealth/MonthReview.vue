@@ -101,10 +101,10 @@ async function removeItem({ id, name }: WealthItem, anchor: HTMLElement) {
     <form v-else class="grid gap-3" novalidate @submit.prevent="submit('confirm')">
       <Button v-if="record.canCarry" class="justify-self-start" size="sm" icon="repeat" :disabled="edited || saving" @click="submit('carry')">{{ t('wealth.carry') }}</Button>
       <fieldset v-for="section in sections" :key="section.kind" :disabled="saving">
-        <legend class="mb-0.5 text-caption text-muted-foreground">{{ t(`wealth.kind.${section.kind}`) }}</legend>
-        <ul>
+        <legend class="mb-1 text-caption text-muted-foreground">{{ t(`wealth.kind.${section.kind}`) }}</legend>
+        <ul class="grid gap-1">
           <!-- The name and its amount side by side, like on a paper form. -->
-          <li v-for="item in section.items" :key="item.id" class="group/row grid grid-cols-[minmax(0,1fr)_minmax(0,150px)_auto] items-center gap-x-2 py-0.5">
+          <li v-for="item in section.items" :key="item.id" class="group/row grid grid-cols-[minmax(0,1fr)_minmax(0,150px)_auto] items-center gap-x-2">
             <label :for="`balance-${item.id}`" class="font-medium wrap-anywhere">{{ item.name }}</label>
             <AmountInput :id="`balance-${item.id}`" :model-value="draft[item.id] ?? moneyInput(saved[item.id])" :disabled="saving" @update:model-value="draft[item.id] = $event" />
             <RowActions

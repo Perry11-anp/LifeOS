@@ -240,7 +240,7 @@ onMounted(loadSummaries)
       <template v-if="loading"><Skeleton v-for="tile in 6" :key="tile" class="min-h-28 rounded-card" /></template>
       <RouterLink
         v-for="card in cards" v-else :key="card.name" :to="card.to" :data-module="card.name"
-        class="group focus-ring flex min-h-28 min-w-0 flex-col justify-between gap-2 rounded-card bg-card p-(--card-padding) glass transition-[box-shadow,translate,scale] duration-(--duration) hover:-translate-y-0.5 hover:shadow-card active:scale-98 max-md:p-2.5"
+        class="group focus-ring flex min-h-28 min-w-0 flex-col justify-between gap-2 rounded-card bg-card p-(--card-padding) glass transition-[box-shadow,translate,scale] duration-(--duration) hover:-translate-y-0.5 hover:shadow-card active:scale-98"
       >
         <div class="flex min-w-0 items-center gap-1 text-caption">
           <Icon :name="pageIcon[card.name]" class="text-primary-ink" />
@@ -248,25 +248,25 @@ onMounted(loadSummaries)
           <span v-if="card.action" class="truncate text-muted-foreground max-md:hidden">{{ card.action }}</span>
           <Icon name="chevronRight" class="text-faint-foreground transition-[translate] group-hover:translate-x-0.5" />
         </div>
-        <div v-if="card.empty" class="grid gap-0.5">
+        <div v-if="card.empty" class="grid gap-1">
           <p class="font-medium text-muted-foreground">{{ card.headline }}</p>
-          <p class="flex items-start gap-0.5 text-caption text-primary-ink"><Icon name="plus" />{{ card.description }}</p>
+          <p class="flex items-start gap-1 text-caption text-primary-ink"><Icon name="plus" />{{ card.description }}</p>
         </div>
         <div v-else class="flex items-end justify-between gap-2">
-          <div class="grid min-w-0 gap-0.5">
+          <div class="grid min-w-0">
             <p v-if="card.caption" class="text-caption text-muted-foreground">{{ card.caption }}</p>
             <p v-if="card.metric" class="text-heading font-semibold tabular-nums wrap-anywhere">
-              {{ card.metric.value }}<span v-if="card.metric.label" class="ml-0.5 text-caption font-normal tracking-normal text-muted-foreground">{{ card.metric.label }}</span>
+              {{ card.metric.value }}<span v-if="card.metric.label" class="ml-1 text-caption font-normal tracking-normal text-muted-foreground">{{ card.metric.label }}</span>
             </p>
             <p v-else-if="card.name === 'annual-plan' && card.progress" class="text-heading font-semibold tabular-nums">
-              {{ card.progress.completed }}<span class="ml-0.5 text-caption font-normal tracking-normal text-muted-foreground">/ {{ card.progress.total }} {{ t('summary.plan.completed') }}</span>
+              {{ card.progress.completed }}<span class="ml-1 text-caption font-normal tracking-normal text-muted-foreground">/ {{ card.progress.total }} {{ t('summary.plan.completed') }}</span>
             </p>
             <p v-else-if="card.headline" class="line-clamp-2 font-semibold">{{ card.headline }}</p>
             <p v-if="card.description" class="line-clamp-2 text-caption text-muted-foreground">{{ card.description }}</p>
           </div>
           <time
             v-if="card.followUp" :datetime="card.followUp.date"
-            class="grid shrink-0 justify-items-center rounded-control bg-accent px-1.5 py-0.5 text-micro max-md:hidden" :class="{ 'bg-destructive-soft text-destructive': card.followUp.overdue }"
+            class="grid shrink-0 justify-items-center rounded-control bg-accent p-1 text-micro max-md:hidden" :class="{ 'bg-destructive-soft text-destructive': card.followUp.overdue }"
           >{{ shortMonthName(card.followUp.date) }}<strong class="text-lead leading-3 tabular-nums">{{ Number(card.followUp.date.slice(8)) }}</strong></time>
         </div>
         <Progress v-if="card.progress" :label="card.progress.label" :value="card.progress.completed" :max="card.progress.total" />

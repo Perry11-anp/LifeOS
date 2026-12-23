@@ -191,7 +191,7 @@
 /* A list of rows lines up by its text, not by the highlight around it. At the end of a panel the last highlight
    stops as far from the bottom edge as from the sides. Under a group's own heading it keeps clear of that heading. */
 @utility row-list {
-  margin-top: calc(-1 * var(--unit));
+  margin-top: calc(-2 * var(--unit));
 
   h3 + & {
     margin-top: 0;

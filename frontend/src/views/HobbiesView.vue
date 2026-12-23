@@ -167,7 +167,7 @@ function entryActions(entry: HobbyEntry): MenuItem[] {
             <p v-if="hobby.description" class="whitespace-pre-wrap text-muted-foreground">{{ hobby.description }}</p>
             <div v-if="entries.length" class="grid gap-x-4 gap-y-3 md:grid-cols-2">
               <section v-for="kind in kinds" :key="kind" :aria-label="t(`hobbies.kind.${kind}`)" :class="{ 'max-md:hidden': !entries.some((entry) => entry.kind === kind) }">
-                <h3 class="mb-0.5 text-caption text-muted-foreground">{{ t(`hobbies.kind.${kind}`) }}</h3>
+                <h3 class="text-caption text-muted-foreground">{{ t(`hobbies.kind.${kind}`) }}</h3>
                 <RowList>
                   <Row v-for="entry in entries.filter((item) => item.kind === kind)" :key="entry.id" :title="entry.name">
                     <template #meta>
