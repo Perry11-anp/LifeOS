@@ -97,6 +97,7 @@
   --animate-spin: spin 900ms linear infinite;
   --animate-pulse: pulse 1600ms ease-in-out infinite;
   --animate-fade-in: fade-in var(--duration) var(--ease-out);
+  --animate-wait: fade-in var(--duration) var(--ease-out) 300ms backwards;
   --animate-fade-out: fade-out var(--duration-out) var(--ease-in) forwards;
   --animate-pop-in: pop-in var(--duration-pop) var(--ease-spring), fade-in var(--duration-fast) var(--ease-out);
   --animate-pop-out: pop-out var(--duration-out) var(--ease-in) forwards;
