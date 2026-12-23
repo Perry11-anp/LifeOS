@@ -14,14 +14,14 @@
 
 | 要找的功能 | 前端 | 后端 |
 | --- | --- | --- |
-| 启动、主导航和布局 | [App.vue](frontend/src/App.vue)、[router.ts](frontend/src/router.ts) | [launcher.py](launcher.py)、[server.py](backend/server.py) |
+| 启动、主导航和布局 | [App.vue](frontend/src/App.vue)、[router.ts](frontend/src/router.ts)、[components/shell](frontend/src/components/shell) | [launcher.py](launcher.py)、[server.py](backend/server.py) |
 | 首页事项、板块入口、来源返回 | [HomeView.vue](frontend/src/views/HomeView.vue)、[HomeSummaries.vue](frontend/src/components/HomeSummaries.vue)、[home-source.ts](frontend/src/home-source.ts)、[api.ts](frontend/src/api.ts) | [plan_api.py](backend/plan_api.py)、[database.py](backend/database.py)、[action_links.py](backend/action_links.py) |
 | 人生理想、年度与月目标、刻意练习 | [DreamsView.vue](frontend/src/views/DreamsView.vue)、[AnnualPlanView.vue](frontend/src/views/AnnualPlanView.vue)、[PracticeView.vue](frontend/src/views/PracticeView.vue)、[planning.ts](frontend/src/planning.ts) | [plan_api.py](backend/plan_api.py)、[planning.py](backend/planning.py) |
 | 事业发展 | [CareerView.vue](frontend/src/views/CareerView.vue)、[career.ts](frontend/src/career.ts) | [career.py](backend/career.py) |
 | 健康管理 | [HealthView.vue](frontend/src/views/HealthView.vue)、[health.ts](frontend/src/health.ts) | [health.py](backend/health.py) |
 | 财富管理 | [WealthView.vue](frontend/src/views/WealthView.vue)、[wealth.ts](frontend/src/wealth.ts) | [wealth.py](backend/wealth.py) |
 | 终身学习、兴趣爱好、重要时刻 | [LearningView.vue](frontend/src/views/LearningView.vue)、[HobbiesView.vue](frontend/src/views/HobbiesView.vue)、[MomentsView.vue](frontend/src/views/MomentsView.vue)、[library.ts](frontend/src/library.ts) | [library.py](backend/library.py) |
-| 数据迁移、备份、重置和首页偏好 | [SettingsView.vue](frontend/src/views/SettingsView.vue)、[settings.ts](frontend/src/settings.ts) | [database.py](backend/database.py)、[backup.py](backend/backup.py)、[settings.py](backend/settings.py) |
+| 数据迁移、备份、重置、首页偏好、外观与语言 | [SettingsView.vue](frontend/src/views/SettingsView.vue)、[settings.ts](frontend/src/settings.ts)、[theme.ts](frontend/src/theme.ts)、[i18n](frontend/src/i18n) | [database.py](backend/database.py)、[backup.py](backend/backup.py)、[settings.py](backend/settings.py) |
 
 Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `tests/browser_*.py`。浏览器隔离与本地服务辅助代码在 [e2e_support.py](tests/e2e_support.py)，成品验收在 [windows_release.py](tests/windows_release.py)。项目动效技能入口见 [Motion Prompt](.agents/skills/motion-prompt/SKILL.md)。
 
@@ -34,6 +34,11 @@ Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `
 
 ## 界面与共享组件
 
-- 在 [styles.css](frontend/src/styles.css) 复用全局颜色、间距、按钮及焦点样式，在 [planning.css](frontend/src/planning.css) 复用规划表单和记录布局。遵循 [DESIGN.md](DESIGN.md) 的多端导航规则，网页端和桌面端使用可折叠侧栏，手机端使用底部导航及新建面板，各端保留键盘操作。顶栏、侧栏、首页概览与板块卡片以及删除对话框和表单弹窗使用毛玻璃，模糊不可用时保留不透明底色。日常录入区使用不透明底色。
-- 事项展示与编辑复用 [ActionRow.vue](frontend/src/components/ActionRow.vue)、[ActionLinkPicker.vue](frontend/src/components/ActionLinkPicker.vue) 和 [ActionSourceEditor.vue](frontend/src/components/ActionSourceEditor.vue)。从每日计划打开详情时复用 [HomeSourceLink.vue](frontend/src/components/HomeSourceLink.vue) 与 [HomeSourceReturn.vue](frontend/src/components/HomeSourceReturn.vue)，返回时恢复日期、滚动位置和焦点。
-- 任务计数使用 [TaskProgress.vue](frontend/src/components/TaskProgress.vue) 的条形或环形样式，并保留可读的进度文本。删除记录复用 [DeleteRecordButton.vue](frontend/src/components/DeleteRecordButton.vue) 的居中确认对话框，默认聚焦取消，提交期间防止重复操作，失败时显示错误。新建和编辑整条记录、填写练习或运动结果复用 [FormDialog.vue](frontend/src/components/FormDialog.vue)：桌面端居中，手机端从底部滑出；有未保存的内容时，关闭前先确认。
+- 界面规则见 [DESIGN.md](DESIGN.md)。颜色、尺寸、圆角、阴影和动效只在 [tokens.css](frontend/src/styles/tokens.css) 取值，由 [theme.css](frontend/src/styles/theme.css) 交给 Tailwind；间距单位是 6px。
+- 界面由 [components/ui](frontend/src/components/ui) 的组件组成（shadcn-vue 写法，底层是 Reka UI）。先在这里找现成组件，缺少的样式加进组件，不在页面里另写。图标在 [icons.ts](frontend/src/components/ui/icon/icons.ts) 登记后用 `Icon` 显示。
+- 界面文字写在 [locales](frontend/src/locales)，中英文同时增加，日期和数字用 [format.ts](frontend/src/i18n/format.ts)。新增后端错误消息时，在 [server.ts](frontend/src/locales/en/server.ts) 补上英文。
+- 事项展示与编辑复用 [ActionRow.vue](frontend/src/components/ActionRow.vue)、[ActionEditor.vue](frontend/src/components/ActionEditor.vue) 和 [ActionLinker.vue](frontend/src/components/ActionLinker.vue)，只改日期用 [DatePopover.vue](frontend/src/components/DatePopover.vue)，选取已有记录用 [RecordPicker.vue](frontend/src/components/RecordPicker.vue)。
+- 从每日计划打开详情用 [HomeSourceLink.vue](frontend/src/components/HomeSourceLink.vue)，返回按钮是 [BackToPlan.vue](frontend/src/components/shell/BackToPlan.vue)，返回时恢复日期、滚动位置和焦点。
+- 列表加详情的页面用 [MasterDetail.vue](frontend/src/components/MasterDetail.vue)，窄屏分成前后两屏。
+- 页面读取和保存数据用 [records.ts](frontend/src/composables/records.ts)：保存期间防止重复提交，失败时给出原因。删除用 [delete.ts](frontend/src/composables/delete.ts) 的 `confirmDelete`，会连带影响其他记录时改用大对话框。
+- 任务计数用 `TaskProgress`，保留可读的进度文字。新建和编辑整条记录、填写练习或运动结果用 `FormDialog`：桌面端居中，手机端从底部滑出，有未保存的内容时关闭前先确认。
