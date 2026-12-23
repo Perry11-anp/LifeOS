@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { createProjectTodo, projectStages, saveProject, setProjectTodoCompleted, updateProjectTodo } from '@/career'
 import type { CareerData, Project, ProjectAction, ProjectTodo } from '@/career'
 import ActionForm from '@/components/ActionForm.vue'
@@ -23,16 +24,18 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select } from '@/components/ui/select'
 import { toast } from '@/components/ui/toast'
 import { confirmDelete } from '@/composables/delete'
-import { useSaving } from '@/composables/records'
+import { useChoice, useSaving } from '@/composables/records'
 import { t } from '@/i18n'
 import { formatDate } from '@/i18n/format'
 import { scheduleShortcuts } from '@/shortcuts'
 
 const props = defineProps<{ project: Project; data: CareerData; refresh: () => Promise<void> }>()
 const emit = defineEmits<{ edit: []; remove: [anchor: HTMLElement] }>()
+const router = useRouter()
 const { saving, formError, save, change } = useSaving(props.refresh)
 
 const stageOptions = computed(() => projectStages.map((value) => ({ value, label: t(`career.stage.${value}`) })))
+const stage = useChoice(() => props.project, 'status', (id, status) => change(() => saveProject({ status }, id)))
 const todos = computed(() => props.data.todos.filter(({ projectId }) => projectId === props.project.id))
 // Open steps first, then what is done with the latest on top.
 const actions = computed(() => {
@@ -64,8 +67,8 @@ const movable = computed(() => props.data.todos.filter(({ projectId }) => projec
 // A tick shows at once and is saved behind it; several can be on their way.
 const ticks = ref<Record<number, boolean>>({})
 
-async function toggle(todo: ProjectTodo) {
-  if (todo.id in ticks.value) return
+async function toggle(todo: ProjectTodo, event: MouseEvent) {
+  if (todo.id in ticks.value) return event.preventDefault()
   ticks.value[todo.id] = !todo.completed
   try {
     await setProjectTodoCompleted(todo.id, !todo.completed)
@@ -91,6 +94,7 @@ function submitTodo() {
   void save(async () => {
     await updateProjectTodo(id, { title: title.trim(), projectId })
     editing.value = undefined
+    if (projectId !== props.project.id) await router.replace({ name: 'career', query: { project: projectId } })
   })
 }
 
@@ -116,7 +120,7 @@ async function removeTodo({ id, title }: ProjectTodo, anchor: HTMLElement) {
         ]"
       />
     </template>
-    <div><SegmentedControl :model-value="project.status" :label="t('career.stageLabel')" :options="stageOptions" @update:model-value="change(() => saveProject({ status: $event }, project.id))" /></div>
+    <div><SegmentedControl v-model="stage" :label="t('career.stageLabel')" :options="stageOptions" /></div>
     <TaskProgress :label="t('career.projectProgress')" :completed="completed" :total="todos.length + actions.length" />
     <Facts :items="[{ label: t('career.delivery'), value: project.delivery }, { label: t('career.deadline'), value: project.deadline && formatDate(project.deadline) }]" />
   </Panel>
@@ -149,7 +153,7 @@ async function removeTodo({ id, title }: ProjectTodo, anchor: HTMLElement) {
       <Row v-for="todo in todos" :key="todo.id" :title="todo.title" :done="ticks[todo.id] ?? todo.completed">
         <template #leading>
           <Checkbox
-            :model-value="ticks[todo.id] ?? todo.completed" :aria-label="t(todo.completed ? 'action.reopen' : 'action.complete', { title: todo.title })" @click.prevent="toggle(todo)"
+            :model-value="ticks[todo.id] ?? todo.completed" :aria-label="t(todo.completed ? 'action.reopen' : 'action.complete', { title: todo.title })" @click="toggle(todo, $event)"
           />
         </template>
         <template #actions>

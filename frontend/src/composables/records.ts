@@ -1,4 +1,4 @@
-import { onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import type { Read } from '@/api'
 import { toast } from '@/components/ui/toast'
 
@@ -34,6 +34,21 @@ export function useSaving(after?: () => Promise<unknown>) {
   }
 
   return { formError, saving, save, change }
+}
+
+/** One field of the record being looked at, changed in the page: it shows at once, is saved behind it, and goes back when that fails. */
+export function useChoice<R extends { id: number }, K extends keyof R>(record: () => R | undefined, field: K, save: (id: number, value: R[K]) => Promise<unknown>) {
+  const chosen = shallowRef<{ id: number; value: R[K] }>()
+  return computed<R[K]>({
+    // Its control only stands on the page together with the record.
+    get: () => chosen.value && chosen.value.id === record()?.id ? chosen.value.value : record()?.[field] as R[K],
+    set: async (value) => {
+      const { id } = record()!
+      chosen.value = { id, value }
+      await save(id, value)
+      chosen.value = undefined
+    },
+  })
 }
 
 /**
