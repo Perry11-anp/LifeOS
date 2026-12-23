@@ -68,10 +68,22 @@ export function formatMinutes(minutes: number) {
   return rest ? t('unit.hoursMinutes', { hours, minutes: rest }) : t('unit.hours', { n: hours })
 }
 
-/** Today on this device. */
-export function today() {
+function deviceDay() {
   const now = new Date()
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+}
+
+let known: { server: string; device: string } | undefined
+
+/** The server sorts records into days, so its day counts. In another time zone it differs from the day of this device. */
+export function knowToday(server: string) {
+  known = { server, device: deviceDay() }
+}
+
+/** The server's day as last heard; after midnight, until it is heard again, the day of this device. */
+export function today() {
+  const device = deviceDay()
+  return known?.device === device ? known.server : device
 }
 
 export function addDays(date: string, days: number) {

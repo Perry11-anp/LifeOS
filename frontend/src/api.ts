@@ -1,5 +1,6 @@
 import type { HealthActivity } from './health'
 import { serverMessage, t } from './i18n'
+import { formatMonth, knowToday } from './i18n/format'
 import type { MessageKey } from './i18n'
 import { lifeosFetch } from './transport'
 
@@ -46,8 +47,11 @@ interface ActionLinkOptions {
   sources: Record<ActionSourceKind, Array<{ id: number; label: string; actionId?: number | null }>>
 }
 
-export function actionLinkOptions() {
-  return request<ActionLinkOptions>('/api/action-links', 'failed.load')
+export async function actionLinkOptions() {
+  const options = await request<ActionLinkOptions>('/api/action-links', 'failed.load')
+  // The server puts the month before the name of a month goal, as 2026-11.
+  for (const option of options.sources.plan) option.label = option.label.replace(/^\d{4}-\d{2}/, (month) => formatMonth(month))
+  return options
 }
 
 export function currentActionLink(action: Action): ActionLink | undefined {
@@ -125,7 +129,11 @@ async function send<T>(path: string, failure: MessageKey, init?: RequestInit, sh
   let message = t(failure)
   try {
     const response = await lifeosFetch(path, init)
-    if (response.ok) return (await response.json()) as T
+    if (response.ok) {
+      const data = await response.json() as T & { today?: string }
+      if (data?.today) knowToday(data.today)
+      return data
+    }
     if (showServerError) {
       const body = await response.json() as { error?: unknown }
       if (typeof body.error === 'string' && body.error) message = serverMessage(body.error, message)
