@@ -206,6 +206,27 @@
   }
 }
 
+/* Parts in a line with a dot between them. Every part brings the dot before it; the ones at the start of a line hang over
+   the edge, where they are cut off. Nothing reads the dots out. */
+@utility dotted {
+  clip-path: inset(-6px -6px -6px -4px);
+
+  > * {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-left: calc(-2 * var(--unit));
+
+    > *::before {
+      content: '·';
+      content: '·' / '';
+      display: inline-block;
+      width: calc(2 * var(--unit));
+      text-align: center;
+    }
+  }
+}
+
 @utility paused {
   animation-play-state: paused;
 }

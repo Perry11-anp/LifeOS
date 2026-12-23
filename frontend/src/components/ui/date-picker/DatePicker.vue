@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { HTMLAttributes } from 'vue'
 import { t } from '@/i18n'
 import { formatDate } from '@/i18n/format'
@@ -11,7 +11,7 @@ import { Icon } from '../icon'
 import { controlClass, plainControlClass } from '../input'
 import { Popover } from '../popover'
 
-defineProps<{
+const props = defineProps<{
   min?: string
   max?: string
   shortcuts?: readonly { label: string; value: string }[]
@@ -28,6 +28,7 @@ defineProps<{
 const model = defineModel<string | null>()
 const field = useField()
 const open = ref(false)
+const text = computed(() => model.value ? formatDate(model.value) : props.placeholder ?? t('date.choose'))
 watch(model, () => field?.recheck())
 
 function clear() {
@@ -41,10 +42,11 @@ function clear() {
     <Popover v-model:open="open" :label="label ?? t('date.choose')" align="start" @open-auto-focus.prevent>
       <template #trigger>
         <button
-          :id="field?.id" type="button" :disabled="disabled" :aria-label="label" :aria-describedby="field?.describedBy.value" :aria-invalid="field?.invalid.value || undefined"
+          :id="field?.id" type="button" :disabled="disabled" :aria-label="label && `${label} ${text}`" :aria-labelledby="field && `${field.id}-label ${field.id}-value`"
+          :aria-describedby="field?.describedBy.value" :aria-invalid="field?.invalid.value || undefined"
           :class="cn('flex items-center gap-1 text-left', plain ? [plainControlClass, 'h-6 px-2'] : [controlClass, 'h-(--control) justify-between pr-1 pl-2'])"
         >
-          <span class="truncate" :class="{ 'text-faint-foreground': !model }">{{ model ? formatDate(model) : placeholder ?? t('date.choose') }}</span>
+          <span :id="field && `${field.id}-value`" class="truncate" :class="{ 'text-faint-foreground': !model }">{{ text }}</span>
           <Icon name="calendar" class="text-faint-foreground" />
         </button>
       </template>

@@ -44,7 +44,7 @@ function recheck() {
 
 <template>
   <div class="grid min-w-0 content-start gap-1" @invalid.capture="explain" @input="recheck" @change="recheck">
-    <component :is="group ? 'span' : 'label'" :for="group ? undefined : id" :class="hideLabel ? 'sr-only' : 'text-caption font-medium text-muted-foreground'">
+    <component :is="group ? 'span' : 'label'" :id="`${id}-label`" :for="group ? undefined : id" :class="hideLabel ? 'sr-only' : 'text-caption font-medium text-muted-foreground'">
       {{ label }}<span v-if="optional" class="font-normal text-faint-foreground"> · {{ t('field.optional') }}</span>
     </component>
     <slot />
