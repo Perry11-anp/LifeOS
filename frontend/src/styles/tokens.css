@@ -34,7 +34,6 @@
   --sidebar-rail: calc(10 * var(--unit));
   --tab-bar-height: calc(10 * var(--unit));
   --content-width: 1120px;
-  --content-width-wide: 1360px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
@@ -75,7 +74,6 @@
   --primary-ink: var(--primary);
   --primary-foreground: #fff;
   --primary-soft: color-mix(in srgb, var(--primary-ink) 10%, transparent);
-  --primary-line: color-mix(in srgb, var(--primary-ink) 26%, transparent);
   --primary-glow: color-mix(in srgb, var(--primary) 30%, transparent);
   --primary-shadow: color-mix(in srgb, color-mix(in srgb, var(--primary), black 50%) 24%, transparent);
 
@@ -168,7 +166,6 @@
   --inverse: rgb(58 58 64 / 96%);
 
   --primary-soft: color-mix(in srgb, var(--primary-ink) 16%, transparent);
-  --primary-line: color-mix(in srgb, var(--primary-ink) 34%, transparent);
   --primary-glow: color-mix(in srgb, var(--primary) 45%, transparent);
 
   --positive: #5cc497;

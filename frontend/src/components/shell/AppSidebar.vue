@@ -15,8 +15,8 @@ const current = computed(() => navigation.findIndex(({ name }) => name === route
      The rows keep their full width inside a clipped box, so labels are covered instead of squeezed. -->
 <template>
   <aside
-    class="frost-chrome fixed top-[calc(var(--header-height)+var(--safe-top))] bottom-0 left-0 z-20 flex flex-col overflow-hidden border-r border-border transition-[width] duration-(--duration-slow) ease-glide"
-    :class="open ? 'w-(--sidebar-width)' : 'w-(--sidebar-rail)'"
+    class="frost-chrome fixed top-[calc(var(--header-height)+var(--safe-top))] bottom-0 left-0 z-20 flex flex-col overflow-hidden border-r border-border pl-(--safe-left) transition-[width] duration-(--duration-slow) ease-glide"
+    :class="open ? 'w-[calc(var(--sidebar-width)+var(--safe-left))]' : 'w-[calc(var(--sidebar-rail)+var(--safe-left))]'"
   >
     <nav id="main-navigation" :aria-label="t('shell.mainNavigation')" class="relative grid min-h-0 flex-1 content-start gap-1 overflow-x-hidden overflow-y-auto p-2 scrollbar-none">
       <!-- One glass thumb glides to the current page. -->

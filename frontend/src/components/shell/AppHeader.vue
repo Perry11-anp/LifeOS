@@ -18,7 +18,7 @@ const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘B' : 'Ctrl B'
 <!-- The sidebar button stands where the sidebar's icons stand, so it never moves either. While a dialog holds the page
      still, Reka takes the scrollbar away and says how wide it was; the other end keeps that much room. -->
 <template>
-  <header class="frost-chrome fixed inset-x-0 top-0 z-30 flex h-[calc(var(--header-height)+var(--safe-top))] items-center gap-2 border-b border-border pt-(--safe-top) pr-[calc(12px+var(--scrollbar-width,0px))] pl-2 max-md:px-(--page-gutter)">
+  <header class="frost-chrome fixed inset-x-0 top-0 z-30 flex h-[calc(var(--header-height)+var(--safe-top))] items-center gap-2 border-b border-border pt-(--safe-top) pr-[calc(12px+var(--safe-right)+var(--scrollbar-width,0px))] pl-[calc(12px+var(--safe-left))] max-md:px-(--page-gutter)">
     <IconButton
       v-if="!isPhone" icon="sidebar" :label="t(sidebarOpen ? 'shell.collapseSidebar' : 'shell.expandSidebar')" :shortcut="shortcut"
       aria-controls="main-navigation" :aria-expanded="sidebarOpen" @click="emit('toggleSidebar')"
