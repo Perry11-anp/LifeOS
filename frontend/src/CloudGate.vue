@@ -115,7 +115,7 @@ onUnmounted(() => {
   <App v-if="state === 'signed-in'">
     <template v-if="!deviceAccess" #account="{ compact }">
       <IconButton v-if="compact" icon="logOut" :label="t('shell.logOut')" :loading="pending" @click="logout" />
-      <Button v-else variant="ghost" size="sm" icon="logOut" class="w-full justify-start pl-1.5 max-md:justify-center" :loading="pending" @click="logout">{{ t('shell.logOut') }}</Button>
+      <Button v-else variant="ghost" size="sm" icon="logOut" class="w-full justify-start pl-2 max-md:justify-center" :loading="pending" @click="logout">{{ t('shell.logOut') }}</Button>
       <p v-if="error" class="mt-1 text-caption text-destructive" role="alert">{{ t(error) }}</p>
     </template>
     <template v-if="deviceAccess" #device-authorization>

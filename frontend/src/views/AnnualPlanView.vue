@@ -146,7 +146,7 @@ async function removeMonth(item: MonthGoal, anchor: HTMLElement) {
             <RowList>
               <Row v-for="{ goal: item } in cards" :key="item.id" :title="item.title" :to="goalLink(item)" :current="item.id === goal?.id && !isCompact" :done="item.completed">
                 <template #meta><span v-if="item.priority">{{ item.priority }}</span><span>{{ outcome(item) }}</span></template>
-                <Progress v-if="item.target !== null" class="my-0.5" :label="t('plan.outcome')" :value="item.achieved ?? 0" :max="item.target" :text="outcome(item)" />
+                <Progress v-if="item.target !== null" :label="t('plan.outcome')" :value="item.achieved ?? 0" :max="item.target" :text="outcome(item)" />
               </Row>
             </RowList>
           </Panel>
@@ -177,7 +177,7 @@ async function removeMonth(item: MonthGoal, anchor: HTMLElement) {
             <RowList v-if="card.months.length" ref="month-list">
               <template v-for="item in card.months" :key="item.month.id">
                 <Row :title="item.month.title" :to="goalLink(goal, item.month.id)" :expanded="item === openMonth">
-                  <template #leading><Icon name="chevronRight" class="my-0.5 text-faint-foreground transition-[rotate] duration-(--duration)" :class="{ 'rotate-90': item === openMonth }" /></template>
+                  <template #leading><Icon name="chevronRight" class="text-faint-foreground transition-[rotate] duration-(--duration)" :class="{ 'rotate-90': item === openMonth }" /></template>
                   <template #meta>
                     <time :datetime="item.month.month">{{ monthName(item.month.month) }}</time>
                     <span v-if="item.progress.total" class="tabular-nums">{{ t('plan.actionCount', item.progress) }}</span>
@@ -191,8 +191,8 @@ async function removeMonth(item: MonthGoal, anchor: HTMLElement) {
                     />
                   </template>
                 </Row>
-                <!-- In line with the title, past the 16px chevron and its 12px gap. -->
-                <li v-if="item === openMonth" class="animate-fade-in pt-1 pb-3 pl-[28px] [--row-bleed:12px]">
+                <!-- In line with the title, past the 18px chevron and its 12px gap. -->
+                <li v-if="item === openMonth" class="animate-fade-in pt-1 pb-3 pl-5 [--row-bleed:12px]">
                   <MonthPlan :card="item" :year="data.year" :today="data.today" :current-action="currentAction" @updated="load" />
                 </li>
               </template>

@@ -12,7 +12,7 @@ defineProps<{ title: string; description?: string; icon?: IconName; size?: 'sm' 
   </div>
   <div v-else class="grid justify-items-center gap-2 px-3 py-6 text-center" :class="{ 'py-12': size === 'lg' }">
     <span v-if="icon" class="grid size-9 place-items-center rounded-full bg-accent text-muted-foreground"><Icon :name="icon" :size="24" /></span>
-    <div class="grid max-w-60 gap-0.5">
+    <div class="grid max-w-60 gap-1">
       <p class="font-semibold">{{ title }}</p>
       <p v-if="description" class="text-muted-foreground">{{ description }}</p>
     </div>

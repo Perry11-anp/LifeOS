@@ -7,9 +7,9 @@ const emit = defineEmits<{ previous: []; next: [] }>()
 
 <!-- One step back or forward in time, and the period itself (the slot) to jump to any other. -->
 <template>
-  <div class="glass inline-flex h-(--control) items-center rounded-full px-0.5" role="group" :aria-label="label">
-    <IconButton icon="chevronLeft" :label="previousLabel" :disabled="previousDisabled" @click="emit('previous')" />
+  <div class="glass inline-flex h-(--control) items-center rounded-full p-1" role="group" :aria-label="label">
+    <IconButton class="aspect-square h-full w-auto" icon="chevronLeft" :label="previousLabel" :disabled="previousDisabled" @click="emit('previous')" />
     <slot />
-    <IconButton icon="chevronRight" :label="nextLabel" :disabled="nextDisabled" @click="emit('next')" />
+    <IconButton class="aspect-square h-full w-auto" icon="chevronRight" :label="nextLabel" :disabled="nextDisabled" @click="emit('next')" />
   </div>
 </template>

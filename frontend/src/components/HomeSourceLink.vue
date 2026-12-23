@@ -29,7 +29,7 @@ function open(event: MouseEvent, destination: string, navigate: (event: MouseEve
   <span><RouterLink v-slot="{ href, navigate, route }" :to="target" custom>
     <a
       :id="id" :href="href" :aria-label="t('action.openSource', { source: label })"
-      class="hit-area focus-ring group/link inline-flex items-center gap-0.5 rounded-full transition-colors hover:text-primary-ink"
+      class="hit-area focus-ring group/link inline-flex items-center rounded-full transition-colors hover:text-primary-ink"
       @click="open($event, route.fullPath, navigate)"
     >{{ label }}<Icon name="chevronRight" :size="12" class="transition-[translate] group-hover/link:translate-x-0.5" /></a>
   </RouterLink></span>

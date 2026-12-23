@@ -165,7 +165,7 @@ async function removeTodo({ id, title }: ProjectTodo, anchor: HTMLElement) {
     <form class="relative" :aria-label="t('career.addTodo')" @submit.prevent="addTodo">
       <Icon name="plus" class="pointer-events-none absolute inset-y-0 left-2 my-auto text-faint-foreground" />
       <Input v-model="draft" class="rounded-full pr-13 pl-6" maxlength="200" enterkeyhint="done" :aria-label="t('career.todoName')" :placeholder="t('career.addTodo')" />
-      <Button v-if="draft.trim()" type="submit" variant="primary" size="sm" class="absolute inset-y-0.5 right-0.5 h-auto animate-fade-in" :loading="saving">{{ t('common.add') }}</Button>
+      <Button v-if="draft.trim()" type="submit" variant="primary" size="sm" class="absolute inset-y-1 right-1 h-auto animate-fade-in" :loading="saving">{{ t('common.add') }}</Button>
     </form>
     <RecordPicker :open="moving" :title="t('career.moveTodo')" :items="movable" :empty="t('career.nothingToMove')" :busy="saving" :error="formError" @pick="moveHere" @close="moving = false" />
     <FormDialog :open="Boolean(editing)" :title="t('career.editTodo')" :submit-label="t('career.saveTodo')" :busy="saving" :error="formError" @submit="submitTodo" @close="editing = undefined">

@@ -123,7 +123,7 @@ watch(() => route.query, (query) => {
             <template #actions><AddMenu :label="t('career.newProject')" :items="[{ label: t('career.newProject'), run: () => openProject() }]" /></template>
             <EmptyState v-if="!data.projects.length" size="sm" :title="t('career.noProjects')"><Button size="sm" icon="plus" @click="openProject()">{{ t('career.newProject') }}</Button></EmptyState>
             <section v-for="group in groups" :key="group.stage" :aria-label="t(`career.stage.${group.stage}`)">
-              <h3 class="mb-0.5 text-caption text-muted-foreground">{{ t(`career.stage.${group.stage}`) }}</h3>
+              <h3 class="text-caption text-muted-foreground">{{ t(`career.stage.${group.stage}`) }}</h3>
               <RowList>
                 <Row
                   v-for="item in group.projects" :key="item.id" :title="item.name" :to="{ name: 'career', query: { project: item.id } }" :current="item.id === project?.id && !isCompact"
