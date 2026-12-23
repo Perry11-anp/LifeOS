@@ -4,7 +4,7 @@ import { t } from '@/i18n'
 import { provideField } from './context'
 import { focusFirstInvalid } from './focus'
 
-const props = defineProps<{ label: string; hint?: string; optional?: boolean; hideLabel?: boolean }>()
+const props = defineProps<{ label: string; hint?: string; optional?: boolean; hideLabel?: boolean; /** Several controls under one label, such as a SegmentedControl, which name themselves. */ group?: boolean }>()
 
 const id = useId()
 const error = ref('')
@@ -44,9 +44,9 @@ function recheck() {
 
 <template>
   <div class="grid min-w-0 content-start gap-1" @invalid.capture="explain" @input="recheck" @change="recheck">
-    <label :for="id" :class="hideLabel ? 'sr-only' : 'text-caption font-medium text-muted-foreground'">
+    <component :is="group ? 'span' : 'label'" :for="group ? undefined : id" :class="hideLabel ? 'sr-only' : 'text-caption font-medium text-muted-foreground'">
       {{ label }}<span v-if="optional" class="font-normal text-faint-foreground"> · {{ t('field.optional') }}</span>
-    </label>
+    </component>
     <slot />
     <p v-if="error" :id="`${id}-error`" class="text-caption text-destructive" role="alert">{{ error }}</p>
     <p v-else-if="hint" :id="`${id}-hint`" class="text-caption text-faint-foreground">{{ hint }}</p>

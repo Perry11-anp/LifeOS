@@ -9,7 +9,7 @@ import { useOverlay } from '@/composables/overlay'
 import { cn } from '@/lib/utils'
 import { useField } from '../field'
 import { Icon } from '../icon'
-import { controlClass } from '../input'
+import { controlClass, plainControlClass } from '../input'
 import type { SelectOption } from './types'
 
 const props = defineProps<{
@@ -19,6 +19,8 @@ const props = defineProps<{
   label?: string
   required?: boolean
   disabled?: boolean
+  /** Without a box of its own, for use inside a PeriodNav. */
+  plain?: boolean
   class?: HTMLAttributes['class']
 }>()
 const model = defineModel<T>()
@@ -51,7 +53,7 @@ function choose(index: unknown) {
     <span class="relative block" :class="$props.class">
       <SelectTrigger
         :id="field?.id" :aria-label="label" :aria-describedby="field?.describedBy.value" :aria-invalid="field?.invalid.value || undefined"
-        :class="cn(controlClass, 'flex h-(--control) items-center justify-between gap-1 pr-1 pl-2 text-left')"
+        :class="cn('flex items-center gap-1 text-left', plain ? [plainControlClass, 'h-6 px-2'] : [controlClass, 'h-(--control) justify-between pr-1 pl-2'])"
       >
         <span class="truncate" :class="{ 'text-faint-foreground': !current }">{{ current?.label ?? placeholder ?? t('common.choose') }}</span>
         <Icon name="chevronDown" class="text-faint-foreground" />

@@ -16,7 +16,8 @@ const formats = {
   day: dateFormat({ month: 'short', day: 'numeric' }),
   dayWithYear: dateFormat({ year: 'numeric', month: 'short', day: 'numeric' }),
   full: dateFormat({ dateStyle: 'full' }),
-  month: dateFormat({ month: 'long' }),
+  // "十二月" is the long form in Chinese; people read 12月.
+  month: computed(() => new Intl.DateTimeFormat(locale.value, { timeZone: 'UTC', month: locale.value === 'zh-CN' ? 'short' : 'long' })),
   monthWithYear: dateFormat({ year: 'numeric', month: 'long' }),
   shortMonth: dateFormat({ month: 'short' }),
 }
@@ -35,6 +36,11 @@ export function formatFullDate(date: string) {
 /** "2026年12月" or "December 2026". */
 export function formatMonth(month: string) {
   return formats.monthWithYear.value.format(utc(month))
+}
+
+/** "2026年" or "2026". */
+export function formatYear(year: number) {
+  return t('unit.year', { year })
 }
 
 /** "12月" or "December". */

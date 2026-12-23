@@ -7,3 +7,9 @@ export const controlClass = [
   'aria-invalid:border-destructive aria-invalid:outline-destructive-soft',
   'disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-foreground',
 ].join(' ')
+
+/* The value inside a capsule of its own, such as the date between ‹ and ›. */
+export const plainControlClass = [
+  'focus-ring rounded-full bg-transparent text-body font-medium text-foreground transition-colors',
+  'hover:not-disabled:bg-accent data-[state=open]:bg-accent disabled:cursor-not-allowed disabled:text-disabled-foreground',
+].join(' ')

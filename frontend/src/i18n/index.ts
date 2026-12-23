@@ -13,6 +13,7 @@ export type MessageKey = Paths<Messages>
 const localeKey = 'lifeos:locale'
 // Chinese ships with the app and is the fallback; other languages load when they are chosen.
 const loaders = { en: () => import('@/locales/en') }
+let translateServer: ((message: string) => string | undefined) | undefined
 
 const i18n = createI18n({
   legacy: false,
@@ -29,6 +30,11 @@ export function t(key: MessageKey, values: Record<string, unknown> = {}): string
   return typeof values.n === 'number' ? i18n.global.t(key, values, values.n) : i18n.global.t(key, values)
 }
 
+/** The reason the server gives is Chinese. In another language it is looked up, and `fallback` stands in for a new one. */
+export function serverMessage(message: string, fallback: string) {
+  return locale.value === 'zh-CN' ? message : translateServer?.(message) ?? fallback
+}
+
 function readPreference(): LocalePreference {
   const value = readStored(localeKey)
   return value === 'zh-CN' || value === 'en' ? value : 'system'
@@ -42,7 +48,9 @@ async function apply() {
   const next = localePreference.value === 'system' ? systemLocale() : localePreference.value
   if (next !== 'zh-CN' && !i18n.global.availableLocales.includes(next)) {
     try {
-      i18n.global.setLocaleMessage(next, (await loaders[next]()).default)
+      const language = await loaders[next]()
+      i18n.global.setLocaleMessage(next, language.default)
+      translateServer = language.translateServer
     } catch {
       return // Offline before the language was ever loaded: the page stays in the language it has.
     }

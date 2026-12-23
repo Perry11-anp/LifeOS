@@ -12,6 +12,8 @@
   --card-padding: calc(3 * var(--unit));
   --popover-padding: var(--unit);
   --page-gutter: calc(6 * var(--unit));
+  /* A row's highlight reaches past its text, up to 12px from the edge of the panel. */
+  --row-bleed: calc(var(--panel-padding) - 2 * var(--unit));
 
   /* ---------- Radius: built outwards, so nested corners stay concentric ----------
      outer radius = inner radius + the padding between them. Pills and circles use --radius-full. */
@@ -19,6 +21,7 @@
   --radius-popover: calc(var(--radius-control) + var(--popover-padding));
   --radius-card: calc(var(--radius-control) + var(--card-padding));
   --radius-panel: calc(var(--radius-control) + var(--panel-padding));
+  --radius-row: calc(var(--radius-panel) - 2 * var(--unit));
   --radius-full: 9999px;
 
   /* ---------- Sizes ---------- */

@@ -7,7 +7,7 @@ const merge = extendTailwindMerge({
   extend: {
     theme: {
       text: ['micro', 'caption', 'body', 'field', 'lead', 'heading', 'display', 'figure'],
-      radius: ['control', 'popover', 'card', 'panel'],
+      radius: ['control', 'popover', 'card', 'panel', 'row'],
       shadow: ['control', 'panel', 'card', 'popover', 'dialog'],
     },
   },

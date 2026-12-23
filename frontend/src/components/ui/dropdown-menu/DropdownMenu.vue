@@ -29,8 +29,9 @@ function runChosen(event: Event) {
   const button = document.getElementById((event.target as HTMLElement).querySelector('[role="menu"]')?.getAttribute('aria-labelledby') ?? '')
   // The page behind a menu is inert until the menu has left.
   setTimeout(() => {
-    button?.focus()
-    item.run?.()
+    if (!button) return
+    button.focus()
+    item.run?.(button)
   })
 }
 </script>
