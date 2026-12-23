@@ -9,7 +9,8 @@ const id = useId()
 <template>
   <component :is="as" class="grid min-w-0 content-start gap-3 rounded-panel border border-(--panel-edge) bg-card p-(--panel-padding) shadow-panel" :aria-labelledby="title ? id : undefined">
     <header v-if="title || $slots.actions" class="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1">
-      <h2 v-if="title" :id="id" class="min-w-0 text-heading" tabindex="-1">{{ title }}<span v-if="note" class="ml-1 text-caption font-normal tracking-normal text-muted-foreground tabular-nums">{{ note }}</span></h2>
+      <h2 v-if="title" :id="id" class="min-w-0 flex-[1_1_144px] text-heading wrap-anywhere" tabindex="-1">{{ title }}<span v-if="note" class="ml-1 text-caption font-normal tracking-normal text-muted-foreground tabular-nums">{{ note }}</span></h2>
+      <!-- A long title wraps beside the actions; they only move below it when they would leave it less than 144px. -->
       <div v-if="$slots.actions" class="ml-auto flex flex-wrap items-center gap-1"><slot name="actions" /></div>
     </header>
     <slot />

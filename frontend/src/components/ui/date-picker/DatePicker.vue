@@ -8,7 +8,7 @@ import { Button } from '../button'
 import { Calendar } from '../calendar'
 import { useField } from '../field'
 import { Icon } from '../icon'
-import { controlClass } from '../input'
+import { controlClass, plainControlClass } from '../input'
 import { Popover } from '../popover'
 
 defineProps<{
@@ -21,18 +21,14 @@ defineProps<{
   /** An optional date can be cleared again. */
   required?: boolean
   disabled?: boolean
+  /** Without a box of its own, for use inside a PeriodNav. */
+  plain?: boolean
   class?: HTMLAttributes['class']
 }>()
 const model = defineModel<string | null>()
 const field = useField()
 const open = ref(false)
 watch(model, () => field?.recheck())
-
-// The arrow keys work at once, and no keyboard slides over the calendar on a phone.
-function focusDay(event: Event) {
-  event.preventDefault()
-  ;(event.target as HTMLElement).querySelector<HTMLElement>('[data-reka-calendar-cell-trigger][tabindex="0"]')?.focus()
-}
 
 function clear() {
   model.value = ''
@@ -42,11 +38,11 @@ function clear() {
 
 <template>
   <span class="relative block" :class="$props.class">
-    <Popover v-model:open="open" :label="label ?? t('date.choose')" align="start" @open-auto-focus="focusDay">
+    <Popover v-model:open="open" :label="label ?? t('date.choose')" align="start" @open-auto-focus.prevent>
       <template #trigger>
         <button
           :id="field?.id" type="button" :disabled="disabled" :aria-label="label" :aria-describedby="field?.describedBy.value" :aria-invalid="field?.invalid.value || undefined"
-          :class="cn(controlClass, 'flex h-(--control) items-center justify-between gap-1 pr-1 pl-2 text-left')"
+          :class="cn('flex items-center gap-1 text-left', plain ? [plainControlClass, 'h-6 px-2'] : [controlClass, 'h-(--control) justify-between pr-1 pl-2'])"
         >
           <span class="truncate" :class="{ 'text-faint-foreground': !model }">{{ model ? formatDate(model) : placeholder ?? t('date.choose') }}</span>
           <Icon name="calendar" class="text-faint-foreground" />

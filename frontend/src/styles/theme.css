@@ -5,6 +5,7 @@
   --spacing: 6px;
   --breakpoint-*: initial;
   --breakpoint-md: 768px;
+  --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
   --container-*: initial;
   --container-xs: 300px;
@@ -77,6 +78,7 @@
   --radius-popover: var(--radius-popover);
   --radius-card: var(--radius-card);
   --radius-panel: var(--radius-panel);
+  --radius-row: var(--radius-row);
   --radius-full: var(--radius-full);
 
   --shadow-*: initial;
@@ -183,6 +185,24 @@
     background-color: var(--card-glass);
     -webkit-backdrop-filter: var(--frost);
     backdrop-filter: var(--frost);
+  }
+}
+
+/* A list of rows lines up by its text, not by the highlight around it. At the end of a panel the last highlight
+   stops as far from the bottom edge as from the sides. Under a group's own heading it keeps clear of that heading. */
+@utility row-list {
+  margin-top: calc(-1 * var(--unit));
+
+  h3 + & {
+    margin-top: 0;
+  }
+
+  &:last-child {
+    margin-bottom: calc(-1 * var(--row-bleed));
+  }
+
+  section:not(:last-child) > & {
+    margin-bottom: 0;
   }
 }
 

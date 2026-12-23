@@ -13,7 +13,6 @@
     background: var(--background);
     font-family: var(--font-family);
     scroll-padding-top: calc(var(--header-height) + var(--safe-top) + 4 * var(--unit));
-    scrollbar-gutter: stable;
     -webkit-font-smoothing: antialiased;
     -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;

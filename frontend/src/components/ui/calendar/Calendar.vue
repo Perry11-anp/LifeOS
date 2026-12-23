@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { parseDate } from '@internationalized/date'
 import type { DateValue } from '@internationalized/date'
 import {
@@ -44,10 +44,14 @@ const typedDate = computed(() => {
   }
 })
 watch(typedDate, (value) => { if (value) month.value = parseDate(value) })
+
+// The arrow keys work at once, and no keyboard slides over the calendar on a phone.
+const root = useTemplateRef('root')
+onMounted(() => root.value?.querySelector<HTMLElement>('[data-reka-calendar-cell-trigger][tabindex="0"]')?.focus({ preventScroll: true }))
 </script>
 
 <template>
-  <div class="grid w-[min(306px,calc(100vw-36px))] gap-1 pointer-coarse:w-[min(348px,calc(100vw-36px))]">
+  <div ref="root" class="grid w-[min(306px,calc(100vw-36px))] gap-1 pointer-coarse:w-[min(348px,calc(100vw-36px))]">
     <form class="flex gap-1" @submit.prevent.stop="typedDate && pick(typedDate)">
       <Input v-model="typed" class="flex-1" :aria-label="t('date.type')" :placeholder="t('date.typePlaceholder')" inputmode="numeric" />
       <Button v-if="typedDate" type="submit" variant="primary">{{ t('common.confirm') }}</Button>

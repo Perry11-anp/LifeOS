@@ -4,9 +4,9 @@ import type { IconName } from '../icon'
 export interface MenuItem {
   label: string
   icon?: IconName
-  /** Opens a page; everything else calls `run`. */
+  /** Opens a page; everything else calls `run`, with the button it was chosen from, for a popover to open next to. */
   to?: RouteLocationRaw
-  run?: () => void
+  run?: (button: HTMLElement) => void
   disabled?: boolean
   destructive?: boolean
 }

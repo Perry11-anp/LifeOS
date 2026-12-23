@@ -12,6 +12,8 @@ const props = defineProps<{
   title: string
   submitLabel: string
   submitDisabled?: boolean
+  /** What it does cannot be undone. */
+  destructive?: boolean
   busy?: boolean
   error?: string
 }>()
@@ -64,7 +66,7 @@ function submit() {
         <header v-if="isPhone" class="grid grid-cols-[1fr_auto_1fr] items-center gap-1 p-2">
           <Button variant="ghost" class="justify-self-start px-2" :disabled="busy" @click="requestClose">{{ t('common.cancel') }}</Button>
           <DrawerTitle class="min-w-0 text-center text-lead font-semibold">{{ title }}</DrawerTitle>
-          <Button type="submit" variant="primary" class="justify-self-end" :loading="busy" :disabled="submitDisabled" :aria-label="submitLabel">{{ t('common.save') }}</Button>
+          <Button type="submit" :variant="destructive ? 'destructive' : 'primary'" class="justify-self-end" :loading="busy" :disabled="submitDisabled" :aria-label="submitLabel">{{ destructive ? submitLabel : t('common.save') }}</Button>
         </header>
         <header v-else class="flex items-center gap-2 p-(--panel-padding) pb-2">
           <DialogTitle class="min-w-0 flex-1 text-heading font-semibold">{{ title }}</DialogTitle>
@@ -77,7 +79,7 @@ function submit() {
         <footer v-if="!isPhone" class="flex items-center justify-end gap-2 border-t border-border px-(--panel-padding) py-3">
           <p v-if="error" class="mr-auto min-w-0 text-destructive" role="alert">{{ error }}</p>
           <Button :disabled="busy" @click="requestClose">{{ t('common.cancel') }}</Button>
-          <Button type="submit" variant="primary" :loading="busy" :disabled="submitDisabled">{{ submitLabel }}</Button>
+          <Button type="submit" :variant="destructive ? 'destructive' : 'primary'" :loading="busy" :disabled="submitDisabled">{{ submitLabel }}</Button>
         </footer>
       </form>
     </template>
