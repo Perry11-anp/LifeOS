@@ -12,12 +12,21 @@
     "node": "^20.19.0 || >=22.12.0"
   },
   "dependencies": {
+    "@internationalized/date": "3.12.4",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "kubai-icons-vue": "0.32.1",
     "reicon": "1.2.5",
+    "reka-ui": "2.12.0",
+    "tailwind-merge": "3.7.3",
     "vue": "3.5.46",
+    "vue-i18n": "11.5.3",
     "vue-router": "4.6.5"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@vitejs/plugin-vue": "6.0.11",
+    "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vue-tsc": "3.3.14"

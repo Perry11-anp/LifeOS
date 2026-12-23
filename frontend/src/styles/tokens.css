@@ -1,0 +1,240 @@
+/* Design tokens: the only place where a colour, size, radius, shadow or duration gets its value.
+   theme.css hands them to Tailwind; components and pages use the utilities (or var(--…)) and never a raw value.
+   Names follow shadcn/ui, so a component added with the shadcn-vue CLI picks up this look. */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- Spacing: every distance is a multiple of 6px ----------
+     Tailwind's scale has the same unit: p-1 is 6px, gap-2 is 12px, h-7 is 42px. */
+  --unit: 6px;
+  --panel-padding: calc(4 * var(--unit));
+  --card-padding: calc(3 * var(--unit));
+  --popover-padding: var(--unit);
+  --page-gutter: calc(6 * var(--unit));
+
+  /* ---------- Radius: built outwards, so nested corners stay concentric ----------
+     outer radius = inner radius + the padding between them. Pills and circles use --radius-full. */
+  --radius-control: calc(2 * var(--unit));
+  --radius-popover: calc(var(--radius-control) + var(--popover-padding));
+  --radius-card: calc(var(--radius-control) + var(--card-padding));
+  --radius-panel: calc(var(--radius-control) + var(--panel-padding));
+  --radius-full: 9999px;
+
+  /* ---------- Sizes ---------- */
+  --control-sm: calc(6 * var(--unit));
+  --control: calc(7 * var(--unit));
+  --control-lg: calc(8 * var(--unit));
+  --touch-target: calc(8 * var(--unit));
+  --header-height: calc(10 * var(--unit));
+  --sidebar-width: calc(36 * var(--unit));
+  --sidebar-rail: calc(10 * var(--unit));
+  --tab-bar-height: calc(10 * var(--unit));
+  --content-width: 1120px;
+  --content-width-wide: 1360px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* ---------- Type ---------- */
+  --font-family: "Geist", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --text-display-size: clamp(28px, 3.2vw, 36px);
+  --text-figure-size: clamp(30px, 4vw, 42px);
+  --text-field-size: 14px;
+
+  /* ---------- Neutral colours ---------- */
+  --background: #f2f2f4;
+  --foreground: #181818;
+  --muted-foreground: #6a6a6a;
+  --faint-foreground: #6c6c72;
+  --card: #fff;
+  --muted: #f6f6f8;
+  --popover: #fcfcfd;
+  --field: #fff;
+  --accent: rgb(24 24 28 / 5%);
+  --accent-selected: rgb(24 24 28 / 7%);
+  --accent-pressed: rgb(24 24 28 / 9%);
+  --border: rgb(24 24 28 / 9%);
+  --border-strong: rgb(24 24 28 / 16%);
+  --control-border: rgb(24 24 28 / 24%);
+  --panel-edge: rgb(24 24 28 / 6%);
+  --track: rgb(24 24 28 / 8%);
+  --disabled: rgb(24 24 28 / 6%);
+  --disabled-foreground: #a1a1a6;
+  --ring: #181818;
+  --inverse: rgb(28 28 32 / 92%);
+  --inverse-foreground: #fff;
+
+  /* ---------- Theme colour ----------
+     --primary fills under --primary-foreground labels (main buttons, checkboxes); --primary-ink colours text, icons,
+     outlines and bars. The presets at the end of this file set both; tints and shadows are mixed from them. */
+  --primary-ink: var(--primary);
+  --primary-foreground: #fff;
+  --primary-soft: color-mix(in srgb, var(--primary-ink) 10%, transparent);
+  --primary-line: color-mix(in srgb, var(--primary-ink) 26%, transparent);
+  --primary-glow: color-mix(in srgb, var(--primary) 30%, transparent);
+  --primary-shadow: color-mix(in srgb, color-mix(in srgb, var(--primary), black 50%) 24%, transparent);
+
+  /* ---------- Status colours, the same under every theme colour ---------- */
+  --positive: #1d6b4f;
+  --destructive: #b42318;
+  --destructive-fill: #b42318;
+  --destructive-fill-hover: #891f16;
+  --destructive-soft: rgb(180 35 24 / 8%);
+
+  /* ---------- Glass ----------
+     Glass belongs on controls and on the frame (bars, menus, dialogs); panels stay plain and opaque.
+     Rim and sheen are the only gradients: white light on the upper edge of a control. */
+  --glass-fill: linear-gradient(180deg, rgb(255 255 255 / 96%), rgb(250 250 252 / 82%));
+  --glass-rim:
+    inset 0 1px 0.5px rgb(255 255 255 / 95%),
+    inset 0 -1px 0.5px rgb(255 255 255 / 45%),
+    inset 0 0 0 0.5px rgb(24 24 28 / 7%);
+  --tint-sheen: linear-gradient(180deg, rgb(255 255 255 / 24%), rgb(255 255 255 / 0%) 55%);
+  --tint-rim: inset 0 1px 0.5px rgb(255 255 255 / 34%), inset 0 0 0 0.5px rgb(255 255 255 / 14%);
+  --frost: blur(24px) saturate(180%);
+  --chrome: #f7f7f9;
+  --chrome-glass: rgb(247 247 249 / 72%);
+  --popover-glass: rgb(252 252 253 / 88%);
+  --card-glass: rgb(255 255 255 / 68%);
+  --card-glass-hover: rgb(255 255 255 / 86%);
+  --bar-glass: rgb(250 250 252 / 70%);
+  --backdrop: rgb(24 24 28 / 28%);
+
+  /* ---------- Shadows ---------- */
+  --shadow-control: 0 0.5px 1px rgb(24 24 28 / 10%), 0 2px 8px -2px rgb(24 24 28 / 12%);
+  --shadow-control-raised: 0 1px 2px rgb(24 24 28 / 10%), 0 8px 20px -6px rgb(24 24 28 / 18%);
+  --shadow-panel: 0 0.5px 1px rgb(24 24 28 / 4%), 0 12px 32px -16px rgb(24 24 28 / 14%);
+  --shadow-card: 0 1px 2px rgb(24 24 28 / 6%), 0 16px 40px -20px rgb(24 24 28 / 24%);
+  --shadow-popover: 0 2px 6px rgb(24 24 28 / 6%), 0 18px 48px -12px rgb(24 24 28 / 24%);
+  --shadow-dialog: 0 2px 6px rgb(24 24 28 / 8%), 0 32px 80px -24px rgb(24 24 28 / 36%);
+
+  /* ---------- Motion ----------
+     Hover and press: fast. Small things in 200ms, out 150ms. Sheets, the sidebar and other large moves: slow. */
+  --duration-fast: 120ms;
+  --duration-out: 150ms;
+  --duration: 200ms;
+  --duration-pop: 300ms;
+  --duration-slow: 480ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.42, 0, 1, 1);
+  --ease-glide: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+/* Phones: tighter padding (the concentric radii follow by themselves) and 16px fields, which iOS does not zoom into. */
+@media (width < 768px) {
+  :root {
+    --panel-padding: calc(3 * var(--unit));
+    --page-gutter: calc(3 * var(--unit));
+    --text-field-size: 16px;
+  }
+}
+
+/* Fingers get one control height, and nothing smaller than 48px. */
+@media (pointer: coarse) {
+  :root {
+    --control-sm: var(--touch-target);
+    --control: var(--touch-target);
+  }
+}
+
+/* Dark: the same roles re-stepped for a dark page, not an automatic inversion. Panels sit one step above the page with
+   a hairline rim, glass becomes translucent white, shadows turn black. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --background: #111113;
+  --foreground: #f2f2f4;
+  --muted-foreground: #a5a5ad;
+  --faint-foreground: #8b8b93;
+  --card: #1c1c1f;
+  --muted: #242428;
+  --popover: #242428;
+  --field: #242428;
+  --accent: rgb(255 255 255 / 6%);
+  --accent-selected: rgb(255 255 255 / 9%);
+  --accent-pressed: rgb(255 255 255 / 11%);
+  --border: rgb(255 255 255 / 9%);
+  --border-strong: rgb(255 255 255 / 16%);
+  --control-border: rgb(255 255 255 / 36%);
+  --panel-edge: rgb(255 255 255 / 7%);
+  --track: rgb(255 255 255 / 10%);
+  --disabled: rgb(255 255 255 / 6%);
+  --disabled-foreground: #6c6c73;
+  --ring: #f2f2f4;
+  --inverse: rgb(58 58 64 / 96%);
+
+  --primary-soft: color-mix(in srgb, var(--primary-ink) 16%, transparent);
+  --primary-line: color-mix(in srgb, var(--primary-ink) 34%, transparent);
+  --primary-glow: color-mix(in srgb, var(--primary) 45%, transparent);
+
+  --positive: #5cc497;
+  --destructive: #ff7b72;
+  --destructive-fill: #c4372c;
+  --destructive-fill-hover: #d1453b;
+  --destructive-soft: rgb(255 123 114 / 12%);
+
+  --glass-fill: linear-gradient(180deg, rgb(255 255 255 / 14%), rgb(255 255 255 / 8%));
+  --glass-rim:
+    inset 0 1px 0.5px rgb(255 255 255 / 16%),
+    inset 0 -1px 0.5px rgb(255 255 255 / 4%),
+    inset 0 0 0 0.5px rgb(255 255 255 / 10%);
+  --tint-sheen: linear-gradient(180deg, rgb(255 255 255 / 16%), rgb(255 255 255 / 0%) 55%);
+  --tint-rim: inset 0 1px 0.5px rgb(255 255 255 / 24%), inset 0 0 0 0.5px rgb(255 255 255 / 10%);
+  --chrome: #161618;
+  --chrome-glass: rgb(22 22 24 / 72%);
+  --popover-glass: rgb(36 36 40 / 86%);
+  --card-glass: rgb(36 36 40 / 62%);
+  --card-glass-hover: rgb(44 44 48 / 80%);
+  --bar-glass: rgb(38 38 42 / 72%);
+  --backdrop: rgb(0 0 0 / 50%);
+
+  --shadow-control: 0 0.5px 1px rgb(0 0 0 / 50%), 0 2px 8px -2px rgb(0 0 0 / 55%);
+  --shadow-control-raised: 0 1px 2px rgb(0 0 0 / 50%), 0 8px 20px -6px rgb(0 0 0 / 60%);
+  --shadow-panel: 0 0.5px 1px rgb(0 0 0 / 40%), 0 12px 32px -16px rgb(0 0 0 / 60%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 16px 40px -20px rgb(0 0 0 / 70%);
+  --shadow-popover: 0 2px 6px rgb(0 0 0 / 40%), 0 18px 48px -12px rgb(0 0 0 / 60%);
+  --shadow-dialog: 0 2px 6px rgb(0 0 0 / 40%), 0 32px 80px -24px rgb(0 0 0 / 70%);
+}
+
+/* Theme colour presets. Each is a deep, muted colour with the weight of the default green: white labels at about 6.4:1 on
+   the light fill and 5.3:1 on the dark fill, dark-mode text at about 7:1. Red and pink stay with errors and deletion.
+   The selectors match <html> and also each swatch in the picker, so the colours are written only here. */
+:root,
+[data-accent="green"] { --primary: #1d6b4f; }
+[data-accent="teal"] { --primary: #13696c; }
+[data-accent="blue"] { --primary: #32628c; }
+[data-accent="purple"] { --primary: #6d5583; }
+[data-accent="amber"] { --primary: #80561c; }
+[data-accent="graphite"] { --primary: #1d1d1f; }
+
+/* Dark: a deeper fill under the labels, and a lighter ink for text, icons and bars. */
+[data-theme="dark"],
+[data-theme="dark"] [data-accent="green"] { --primary: #1f7a58; --primary-ink: #5cc497; }
+[data-theme="dark"][data-accent="teal"],
+[data-theme="dark"] [data-accent="teal"] { --primary: #1b7679; --primary-ink: #6cbfbb; }
+[data-theme="dark"][data-accent="blue"],
+[data-theme="dark"] [data-accent="blue"] { --primary: #3c6f9b; --primary-ink: #8db7d2; }
+[data-theme="dark"][data-accent="purple"],
+[data-theme="dark"] [data-accent="purple"] { --primary: #7b6093; --primary-ink: #bdaacb; }
+[data-theme="dark"][data-accent="amber"],
+[data-theme="dark"] [data-accent="amber"] { --primary: #92611f; --primary-ink: #dca860; }
+
+/* Graphite turns into a pale fill with dark labels; a pale glow would read as a halo, so it casts a shadow instead. */
+[data-theme="dark"][data-accent="graphite"],
+[data-theme="dark"] [data-accent="graphite"] {
+  --primary: #e5e5ea;
+  --primary-ink: #e5e5ea;
+  --primary-foreground: #111113;
+  --primary-glow: rgb(0 0 0 / 45%);
+}
+
+/* Until the app script settles the appearance, a dark system already paints a dark page instead of a white flash. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --background: #111113;
+  }
+}
