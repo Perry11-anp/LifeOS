@@ -1,67 +1,44 @@
 from datetime import date
-from pathlib import Path
-from tempfile import TemporaryDirectory
 import unittest
 
 from playwright.sync_api import expect
 
-from backend.server import create_server
-from e2e_support import isolated_browser, local_page, serving
+from e2e_support import BrowserTest, pick_date
 
 
-STATIC_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
-TODAY = date(2026, 11, 30)
-
-
-class ProgressBrowserTest(unittest.TestCase):
-    def setUp(self):
-        directory = self.enterContext(TemporaryDirectory())
-        server = create_server("127.0.0.1", 0, data_dir=Path(directory), static_dir=STATIC_DIR, today=lambda: TODAY)
-        self.origin = self.enterContext(serving(server))
-        browser = self.enterContext(isolated_browser())
-        self.page, external = local_page(browser, self.origin)
-        self.addCleanup(self.assertEqual, external, [])
-
-    def create(self, resource, **fields):
-        response = self.page.request.post(f"{self.origin}/api/{resource}", data=fields)
-        self.assertTrue(response.ok, response.text())
-        return response.json()["id"]
-
-    def navigate(self, label):
-        self.page.get_by_role("navigation").get_by_role("link", name=label, exact=True).click()
+class ProgressBrowserTest(BrowserTest):
+    today = date(2026, 11, 30)
 
     def test_daily_progress_combines_checklist_exercise_and_month_end_review(self):
         self.create("actions", title="借书")
-        self.create("health-schedules", name="晨间散步", startsOn=TODAY.isoformat(), intervalDays=0)
+        self.create("health-schedules", name="晨间散步", startsOn=self.today.isoformat(), intervalDays=0)
         self.create("wealth-items", name="储蓄", kind="asset")
         page = self.page
-        page.goto(self.origin)
-        bar = page.get_by_role("progressbar", name="今日事项完成进度")
-        expect(bar).to_have_attribute("max", "3")
-        expect(bar).to_have_attribute("value", "0")
+        self.go("/")
+        bar = page.get_by_role("progressbar", name="事项完成进度")
+        self.expect_progress(bar, 0, 3)
         page.get_by_role("checkbox", name="为「借书」标记完成").click()
-        expect(bar).to_have_attribute("value", "1")
-        exercise = page.get_by_role("listitem").filter(has_text="晨间散步")
-        exercise.get_by_role("button", name="完成运动").click()
-        dialog = page.get_by_role("dialog", name="完成运动")
-        dialog.get_by_label("实际时长（分钟）").fill("30")
-        dialog.get_by_role("button", name="保存运动结果").click()
-        expect(bar).to_have_attribute("value", "2")
+        self.expect_progress(bar, 1, 3)
+        page.get_by_role("checkbox", name="为「晨间散步」标记完成").click()
+        dialog = self.dialog("完成运动")
+        dialog.get_by_label("运动时长（分钟）").fill("30")
+        self.submit(dialog, "保存运动结果")
+        self.expect_progress(bar, 2, 3)
 
-        page.get_by_role("link", name="打开月度盘点").click()
-        page.get_by_label("储蓄（元）").fill("500")
-        page.get_by_role("button", name="确认盘点", exact=True).click()
-        expect(page.get_by_text("月末盘点已确认。")).to_be_visible()
+        page.get_by_role("link", name="去盘点").click()
+        page.get_by_role("textbox", name="储蓄").fill("500")
+        self.button("确认盘点").click()
+        expect(self.toast("11月盘点已确认")).to_be_visible()
         self.navigate("首页总览")
-        expect(bar).to_have_attribute("value", "3")
+        self.expect_progress(bar, 3, 3)
         page.get_by_role("checkbox", name="将「借书」恢复为待完成").click()
-        expect(bar).to_have_attribute("value", "2")
+        self.expect_progress(bar, 2, 3)
         page.reload()
-        expect(bar).to_have_attribute("value", "2")
-        page.get_by_label("查看日期").fill("2026-11-29")
-        history = page.get_by_role("progressbar", name="每日事项完成进度")
-        expect(history).to_have_attribute("value", "0")
-        expect(history).to_have_attribute("aria-valuetext", "这一天还没有事项。")
+        self.expect_progress(bar, 2, 3)
+        pick_date(page, "查看日期", "2026-11-29")
+        expect(page.get_by_role("heading", name="每日计划")).to_be_visible()
+        expect(page.get_by_text("这一天还没有事项")).to_be_visible()
+        expect(bar).to_have_count(0)
 
     def test_dream_progress_counts_linked_goals_across_years_and_follows_changes(self):
         dream = self.create("dreams", title="演奏喜欢的曲子")
@@ -69,22 +46,24 @@ class ProgressBrowserTest(unittest.TestCase):
         goal = self.create("annual-goals", dreamId=dream, year=2026, title="学会曲目", target=3, achieved=2, unit="首")
         self.create("annual-goals", year=2026, title="完成独立项目", completed=True)
         page = self.page
-        page.goto(f"{self.origin}/#/dreams?dream={dream}")
+        self.go(f"/dreams?dream={dream}")
         bar = page.get_by_role("progressbar", name="关联年度目标完成进度")
-        card = page.get_by_role("progressbar", name="演奏喜欢的曲子的目标完成进度")
-        expect(bar).to_have_attribute("max", "2")
-        expect(bar).to_have_attribute("value", "1")
-        expect(card).to_have_attribute("value", "1")
+        card = self.region("理想清单").get_by_role("listitem").filter(has_text="演奏喜欢的曲子")
+        self.expect_progress(bar, 1, 2)
+        expect(card).to_contain_text("1/2 项目标完成")
 
-        page.get_by_role("region", name="理想详情").get_by_role("link", name="学会曲目").click()
+        self.region("关联年度目标").get_by_role("link", name="学会曲目").click()
         expect(page).to_have_url(f"{self.origin}/#/annual-plan?year=2026&goal={goal}")
-        page.get_by_role("button", name="编辑年度目标").click()
+        self.button("编辑年度目标「学会曲目」").click()
         page.get_by_label("已达成值").fill("3")
-        page.get_by_role("button", name="保存年度目标").click()
-        page.get_by_role("link", name="查看关联理想").click()
-        expect(bar).to_have_attribute("value", "2")
-        page.get_by_role("button", name="解除关联：首次合奏").click()
-        expect(bar).to_have_attribute("max", "1")
+        self.button("保存年度目标").click()
+        self.region("学会曲目").get_by_role("link", name="演奏喜欢的曲子").click()
+        self.expect_progress(bar, 2, 2)
+        self.button("解除关联「首次合奏」").click()
+        self.expect_progress(bar, 1, 1)
         page.reload()
-        expect(bar).to_have_attribute("value", "1")
-        expect(bar).to_have_attribute("max", "1")
+        self.expect_progress(bar, 1, 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

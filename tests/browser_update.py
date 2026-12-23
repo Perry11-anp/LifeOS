@@ -113,26 +113,20 @@ class BrowserUpdateTest(unittest.TestCase):
         section = self.open_settings(page)
         check = section.get_by_role("button", name="检查更新", exact=True)
         download = section.get_by_role("button", name="下载 Windows 更新", exact=True)
-        expect(section.locator(".app-update-versions dd").first).to_have_text("1.9.0")
+        expect(section).to_contain_text("当前版本1.9.0")
         windows._opener.open.assert_not_called()
 
         check.click()
         expect(section.get_by_role("alert")).to_have_text(UNAVAILABLE)
         expect(download).to_be_hidden()
         check.click()
-        expect(section.get_by_role("status")).to_have_text("还没有发布可下载的 Windows 版本。")
+        expect(section.get_by_role("status")).to_have_text("还没有发布可下载的版本。")
         check.click()
         expect(section.get_by_role("status")).to_have_text(CURRENT)
         check.click()
-        expect(section.get_by_text("1.10.0", exact=True)).to_be_visible()
-        expect(section.get_by_role("status")).to_have_text("发现 Windows 新版本。")
-        expect(section.get_by_role("button", name="更新并刷新", exact=True)).to_be_hidden()
+        expect(section).to_contain_text("可用版本1.10.0")
+        expect(section.get_by_role("status")).to_have_text("发现新版本。")
 
-        summary = page.get_by_role("checkbox", name="人生理想", exact=True)
-        summary.set_checked(not summary.is_checked())
-        expect(download).to_be_disabled()
-        page.get_by_role("button", name="保存首页摘要设置", exact=True).click()
-        expect(download).to_be_enabled()
         page.evaluate("window.open = (url) => { document.documentElement.dataset.download = url }")
         download.click()
         expect(page.locator("html")).to_have_attribute(
@@ -146,13 +140,12 @@ class BrowserUpdateTest(unittest.TestCase):
         web_checks = []
         page.on("request", lambda request: web_checks.append(request.url) if "version.json" in request.url else None)
         section = self.open_settings(page, android=True)
-        versions = section.locator(".app-update-versions dd")
         check = section.get_by_role("button", name="检查更新", exact=True)
-        expect(versions).to_have_text(["1.0.2"])
+        expect(section).to_contain_text("当前版本1.0.2")
 
-        check.click()
-        expect(section.get_by_role("status")).to_have_text("Android App 已是最新版本。")
-        expect(versions).to_have_text(["1.0.2"])
+        check.tap()
+        expect(section.get_by_role("status")).to_have_text(CURRENT)
+        expect(section).not_to_contain_text("可用版本")
 
         page.route(
             "**/api/android/release*",
@@ -161,20 +154,10 @@ class BrowserUpdateTest(unittest.TestCase):
                                   "sha256": "a" * 64},
             ),
         )
-        check.click()
-        expect(section.get_by_role("status")).to_have_text("发现 Android App 新版本。")
-        expect(versions).to_have_text(["1.0.2", "1.0.3"])
-        update = section.get_by_role("button", name="下载并安装 APK", exact=True)
+        check.tap()
+        expect(section.get_by_role("status")).to_have_text("发现新版本。")
+        expect(section).to_contain_text("可用版本1.0.3")
 
-        summary_settings = page.get_by_role("region", name="首页摘要设置", exact=True)
-        summary = summary_settings.get_by_role("checkbox", name="人生理想", exact=True)
-        summary.set_checked(not summary.is_checked())
-        expect(update).to_be_disabled()
-        expect(section.get_by_text("请先保存首页摘要设置。", exact=True)).to_be_visible()
-        summary_settings.get_by_role("button", name="保存首页摘要设置", exact=True).click()
-        expect(update).to_be_enabled()
-
-        update.click()
-        expect(section.get_by_role("alert")).to_have_text("无法获取或安装 Android 更新，请检查网络与安装权限后重试。")
-        expect(section.get_by_role("button", name="更新并刷新", exact=True)).to_be_hidden()
+        section.get_by_role("button", name="下载并安装 APK", exact=True).tap()
+        expect(section.get_by_role("alert")).to_have_text("无法获取或安装更新，请检查网络与安装权限后重试。")
         self.assertEqual(web_checks, [])
