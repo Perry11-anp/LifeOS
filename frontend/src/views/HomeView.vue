@@ -20,7 +20,7 @@ import { Row } from '@/components/ui/row'
 import type { HealthActivity } from '@/health'
 import { clearDailyPlanOrigin, readDailyPlanOrigin, restoreDailyPlanOrigin } from '@/home-source'
 import { t } from '@/i18n'
-import { addDays, formatFullDate, monthName } from '@/i18n/format'
+import { addDays, formatFullDate, knowToday, monthName } from '@/i18n/format'
 import { useQuickCreate } from '@/quick-create'
 import { wealthMonthLink } from '@/wealth'
 
@@ -87,7 +87,7 @@ async function loadDay() {
     const latest = await reading
     if (read === readSequence) {
       day.value = latest
-      if (!selectedDate.value) today.value = latest.date
+      if (!selectedDate.value) knowToday(today.value = latest.date)
     }
   } catch (error) {
     if (read === readSequence) loadError.value = (error as Error).message
@@ -136,11 +136,15 @@ async function submitAction() {
   }
 }
 
+// The saved action stays in the row that stood for it, so that nothing leaves and comes in.
+const rowKeys = new Map<number, number>()
+
 // Swaps the row shown while an action was being added for the saved one, or removes it. A day read again meanwhile
 // no longer has that row and needs neither: the read waited for the save.
 function replaceAdding(id: number, saved?: Action) {
   const actions = day.value?.actions ?? []
   const index = actions.findIndex((action) => action.id === id)
+  if (saved) rowKeys.set(saved.id, id)
   if (index !== -1) actions.splice(index, 1, ...(saved ? [saved] : []))
 }
 
@@ -244,7 +248,7 @@ onUnmounted(() => {
               </template>
             </Row>
             <ActionRow
-              v-for="action in day.actions" :id="`daily-action-${action.id}`" :key="action.id" :action="action" tabindex="-1"
+              v-for="action in day.actions" :id="`daily-action-${action.id}`" :key="rowKeys.get(action.id) ?? action.id" :action="action" tabindex="-1"
               can-edit-source return-to-plan :plan-date="selectedDate" :adding="action.id < 0" @updated="replaceAction" @deleted="removeAction"
             />
             <HealthActivityRow
