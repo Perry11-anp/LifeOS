@@ -19,6 +19,16 @@ def frequency(value: object) -> int:
     return value
 
 
+# The to-do for getting in touch is named in the language of the page that plans it.
+FOLLOW_UP_TITLES = {"zh-CN": "联系{}", "en": "Contact {}"}
+
+
+def language(value: object) -> str:
+    if not isinstance(value, str) or value not in FOLLOW_UP_TITLES:
+        raise invalid("请求内容无效。")
+    return value
+
+
 PROJECT_FIELDS = {
     "name": partial(title, name="项目名称"),
     "status": project_status,
@@ -32,12 +42,14 @@ CONTACT_FIELDS = {
     "background": partial(text, name="认识背景"),
     "frequency": nullable(frequency),
     "nextDate": nullable(calendar_date),
+    "language": language,
 }
 COMMUNICATION_FIELDS = {
     "contactId": identifier,
     "date": calendar_date,
     "notes": partial(text, name="沟通要点", required=True),
     "nextDate": nullable(calendar_date),
+    "language": language,
     "actionId": identifier,
 }
 TODO_FIELDS = {"projectId": identifier, "title": title}
@@ -175,8 +187,8 @@ def save_project(path: Path, payload: dict, record_id: int | None) -> dict | Non
         return project_data(connection.execute(f"{PROJECT_SELECT} WHERE p.id = ?", (record_id,)).fetchone())
 
 
-def set_followup(connection, contact_id, name, scheduled, pending_id, previous_name=None):
-    title_value = f"联系{name}"
+def set_followup(connection, contact_id, name, scheduled, pending_id, language, previous_name=None):
+    title_value = FOLLOW_UP_TITLES[language].format(name)
     if scheduled is None:
         if pending_id is not None:
             connection.execute("DELETE FROM actions WHERE id = ?", (pending_id,))
@@ -185,10 +197,12 @@ def set_followup(connection, contact_id, name, scheduled, pending_id, previous_n
             INSERT INTO actions (title, scheduled_date, kind, contact_id) VALUES (?, ?, 'contact', ?)
         """, (title_value, scheduled, contact_id))
     else:
-        connection.execute("""
-            UPDATE actions SET scheduled_date = ?,
-                title = CASE WHEN title = ? THEN ? ELSE title END WHERE id = ?
-        """, (scheduled, f"联系{previous_name}" if previous_name is not None else None, title_value, pending_id))
+        connection.execute("UPDATE actions SET scheduled_date = ? WHERE id = ?", (scheduled, pending_id))
+        if previous_name not in (None, name):
+            # The new name reaches the to-do, unless it is one of the user's own with another title.
+            connection.executemany("UPDATE actions SET title = ? WHERE id = ? AND title = ?", [
+                (title_value, pending_id, followup_title.format(previous_name)) for followup_title in FOLLOW_UP_TITLES.values()
+            ])
 
 
 def save_contact(path: Path, payload: dict, record_id: int | None) -> dict | None:
@@ -212,7 +226,7 @@ def save_contact(path: Path, payload: dict, record_id: int | None) -> dict | Non
                 values["name"], values["background"], values["frequency"], record_id,
             ))
         if "nextDate" in fields or "name" in fields:
-            set_followup(connection, record_id, values["name"], values["nextDate"], values["actionId"], previous_name)
+            set_followup(connection, record_id, values["name"], values["nextDate"], values["actionId"], fields.get("language", "zh-CN"), previous_name)
         return dict(connection.execute(f"{CONTACT_SELECT} WHERE c.id = ?", (record_id,)).fetchone())
 
 
@@ -245,7 +259,7 @@ def save_communication(path: Path, payload: dict, record_id: int | None) -> dict
             """, (contact_id, fields["date"], fields["notes"], action_id)).lastrowid
             if "nextDate" in fields:
                 pending = contact["actionId"] if contact["actionId"] != action_id else None
-                set_followup(connection, contact_id, contact["name"], fields["nextDate"], pending)
+                set_followup(connection, contact_id, contact["name"], fields["nextDate"], pending, fields.get("language", "zh-CN"))
         else:
             row = connection.execute(f"{COMMUNICATION_SELECT} WHERE id = ?", (record_id,)).fetchone()
             if row is None:

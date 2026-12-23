@@ -52,6 +52,26 @@ class CareerTests(unittest.TestCase):
         self.assertEqual(self.read("actions", "date=2026-11-24")["actions"], [])
         self.assertEqual([record["id"] for record in self.read("career")["actions"]], [action["id"]])
 
+    def test_followup_is_named_in_the_language_of_the_page(self):
+        def titles():
+            return [action["title"] for action in self.read("career")["actions"]]
+
+        contact = self.write("career-contacts", {"name": "Tian", "nextDate": "2026-11-22", "language": "en"})
+        self.assertEqual(titles(), ["Contact Tian"])
+        self.write("career-contacts", {"nextDate": "2026-11-23", "language": "zh-CN"}, contact["id"])
+        self.assertEqual(titles(), ["Contact Tian"])
+        self.write("career-contacts", {"name": "田老师", "language": "zh-CN"}, contact["id"])
+        self.assertEqual(titles(), ["联系田老师"])
+
+        # A to-do of the user's own that was linked to the contact keeps its title.
+        other = self.write("career-contacts", {"name": "李编辑"})
+        action = self.write("actions", {"title": "请李编辑看样书"})
+        self.write("action-links", {"sourceId": other["id"], "kind": "contact"}, action["id"])
+        self.write("career-contacts", {"name": "李主编", "language": "en"}, other["id"])
+        self.assertIn("请李编辑看样书", titles())
+        with self.assertRaises(ApiError):
+            self.write("career-contacts", {"name": "田野", "language": "fr"}, contact["id"])
+
     def test_followup_uses_one_action_and_preserves_communication_on_correction(self):
         contact = self.write("career-contacts", {
             "name": "周宁", "background": "读书会认识", "frequency": 14, "nextDate": "2026-11-22",

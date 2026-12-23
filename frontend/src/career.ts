@@ -1,5 +1,6 @@
 import { request } from './api'
 import type { Action } from './api'
+import { locale } from './i18n'
 import { saveRecord } from './planning'
 
 export const projectStages = ['planned', 'active', 'completed'] as const
@@ -73,8 +74,9 @@ export function saveProject(draft: Partial<Omit<Project, 'id' | 'actionId' | 'ac
   return saveRecord<Project>('/api/career-projects', draft, id)
 }
 
+// `language`: the server names the to-do for getting in touch.
 export function saveContact(draft: Partial<Omit<Contact, 'id' | 'actionId'>>, id?: number) {
-  return saveRecord<Contact>('/api/career-contacts', draft, id)
+  return saveRecord<Contact>('/api/career-contacts', { ...draft, language: locale.value }, id)
 }
 
 type CommunicationInput = Pick<Communication, 'date' | 'notes'>
@@ -83,7 +85,7 @@ export function saveCommunication(
   draft: CommunicationInput & { contactId?: number; actionId?: number; nextDate?: string },
   id?: number,
 ) {
-  return saveRecord<Communication>('/api/career-communications', draft, id)
+  return saveRecord<Communication>('/api/career-communications', id ? draft : { ...draft, language: locale.value }, id)
 }
 
 export function moveCommunication(id: number, contactId: number) {
