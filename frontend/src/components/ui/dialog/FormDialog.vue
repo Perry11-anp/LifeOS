@@ -23,9 +23,10 @@ const form = ref<HTMLFormElement>()
 let openedValues = ''
 
 // What the fields hold, to tell whether anything was changed since the dialog opened. Selects and date pickers keep a
-// native field for this and for the browser's own validation.
+// native field for this and for the browser's own validation. Buttons do not count: a phone that is turned gets others.
 function fieldValues() {
-  return JSON.stringify(Array.from(form.value?.elements ?? [], (field) => {
+  const fields = Array.from(form.value?.elements ?? []).filter((element) => !(element instanceof HTMLButtonElement))
+  return JSON.stringify(fields.map((field) => {
     if (field instanceof HTMLInputElement && (field.type === 'checkbox' || field.type === 'radio')) return field.checked
     if (field instanceof HTMLInputElement && field.type === 'file') return field.files?.length ?? 0
     return 'value' in field ? field.value : null

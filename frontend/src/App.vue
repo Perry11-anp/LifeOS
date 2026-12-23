@@ -7,7 +7,7 @@ import AppSidebar from './components/shell/AppSidebar.vue'
 import AppTabBar from './components/shell/AppTabBar.vue'
 import { ConfirmHost } from './components/ui/confirm'
 import { Toaster } from './components/ui/toast'
-import { isPhone, isWide } from './composables/media'
+import { isPhone, isTouch, isWide } from './composables/media'
 import { locale, t } from './i18n'
 import { preload } from './lazy'
 import { readStored, store } from './lib/storage'
@@ -67,7 +67,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ConfigProvider :locale="locale" :translations="libraryLabels">
+  <!-- A dialog leaves room for the scrollbar it takes away. On a touch screen there is none to make up for. -->
+  <ConfigProvider :locale="locale" :translations="libraryLabels" :scroll-body="!isTouch">
     <TooltipProvider :delay-duration="500" :skip-delay-duration="400">
       <AppHeader :sidebar-open="sidebarOpen" @toggle-sidebar="toggleSidebar" />
       <AppSidebar v-if="!isPhone" :open="sidebarOpen"><slot name="account" :compact="!sidebarOpen" /></AppSidebar>

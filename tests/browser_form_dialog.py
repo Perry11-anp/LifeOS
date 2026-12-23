@@ -120,6 +120,27 @@ class FormDialogBrowserTest(BrowserTest):
         self.assertTrue(page.evaluate("window.lifeosBack()"))
         expect(page.get_by_role("menu")).to_have_count(0)
 
+    def test_turning_the_phone_keeps_the_form_as_it_is(self):
+        page = self.page = self.open_page("/dreams", reduced_motion="reduce", **PHONE)
+        portrait, landscape = PHONE["viewport"], {"width": 844, "height": 390}
+        self.button("新建理想").click()
+        form = self.dialog("新建理想")
+        # Wider than a phone it is the dialog of the desktop, with other buttons. That alone is not a change.
+        page.set_viewport_size(landscape)
+        expect(self.button("保存理想", form)).to_have_text("保存理想")
+        page.keyboard.press("Escape")
+        expect(form).to_have_count(0)
+
+        self.button("新建理想").click()
+        form.get_by_label("理想名称").fill("财富自由")
+        page.set_viewport_size(portrait)
+        expect(self.button("保存理想", form)).to_have_text("保存")
+        expect(form.get_by_label("理想名称")).to_have_value("财富自由")
+        self.assertEqual(page.evaluate("document.body.getBoundingClientRect().width"), portrait["width"])
+        page.keyboard.press("Escape")
+        self.button("放弃", page.get_by_role("alertdialog", name="放弃未保存的内容？")).click()
+        expect(form).to_have_count(0)
+
     def test_the_phone_sheet_rises_from_the_bottom_with_its_actions_on_top(self):
         page = self.page = self.open_page("/dreams", reduced_motion="reduce", **PHONE)
         self.button("新建理想").click()
