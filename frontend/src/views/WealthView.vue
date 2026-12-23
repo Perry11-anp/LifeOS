@@ -85,8 +85,8 @@ function signedMoney(cents: number) {
   <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
     <div v-if="data && selected" class="grid gap-4 transition-opacity max-md:gap-3" :class="{ 'pointer-events-none opacity-50': data.year !== year }">
       <Panel :title="t('wealth.summary', { year: formatYear(data.year) })">
-        <div class="grid grid-cols-2 gap-3 md:grid-cols-[2fr_1fr_1fr_1fr]">
-          <Stat large class="max-md:col-span-2" :label="netWorth?.label ?? t('wealth.latestNetWorth')" :value="netWorth && money(netWorth.value)" :empty="t('wealth.noReview')">
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+          <Stat large class="max-lg:col-span-full" :label="netWorth?.label ?? t('wealth.latestNetWorth')" :value="netWorth && money(netWorth.value)" :empty="t('wealth.noReview')">
             <template v-if="netWorth" #default>
               <template v-if="netWorth.change">{{ t('wealth.since', { month: monthName(netWorth.change.since) }) }} <strong
                 class="font-semibold tabular-nums" :class="netWorth.change.amount > 0 ? 'text-positive' : netWorth.change.amount < 0 ? 'text-destructive' : 'text-foreground'"

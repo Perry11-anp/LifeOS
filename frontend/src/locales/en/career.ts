@@ -63,7 +63,7 @@ export default {
     deleteTalkNote: 'The follow-up it completed stays.',
     completesFollowUp: 'This completes the follow-up “{title}” ({date})',
     stage: {
-      planned: 'Not started',
+      planned: 'Planned',
       active: 'Active',
       completed: 'Done',
     },
