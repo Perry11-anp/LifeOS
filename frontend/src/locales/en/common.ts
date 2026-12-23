@@ -70,6 +70,7 @@ export default {
   },
   date: {
     choose: 'Choose a date',
+    calendar: 'Calendar',
     clear: 'Clear date',
     today: 'Today',
     tomorrow: 'Tomorrow',

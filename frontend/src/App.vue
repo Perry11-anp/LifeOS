@@ -8,12 +8,19 @@ import AppTabBar from './components/shell/AppTabBar.vue'
 import { ConfirmHost } from './components/ui/confirm'
 import { Toaster } from './components/ui/toast'
 import { isPhone, isWide } from './composables/media'
-import { locale } from './i18n'
+import { locale, t } from './i18n'
 import { preload } from './lazy'
 import { readStored, store } from './lib/storage'
 import { restoreEventKey } from './settings'
 
 const route = useRoute()
+
+// What the component library itself says to screen readers.
+const libraryLabels = computed(() => ({
+  calendarLabel: t('date.calendar'), calendarPrev: t('date.previousMonth'), calendarNext: t('date.nextMonth'),
+  toastLabel: t('common.notice'), toastViewportLabel: `${t('common.notice')} ({hotkey})`,
+}))
+
 const sidebarKey = 'lifeos:sidebar-expanded'
 
 function readSidebar() {
@@ -60,7 +67,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <ConfigProvider :locale="locale">
+  <ConfigProvider :locale="locale" :translations="libraryLabels">
     <TooltipProvider :delay-duration="500" :skip-delay-duration="400">
       <AppHeader :sidebar-open="sidebarOpen" @toggle-sidebar="toggleSidebar" />
       <AppSidebar v-if="!isPhone" :open="sidebarOpen"><slot name="account" :compact="!sidebarOpen" /></AppSidebar>
