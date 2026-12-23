@@ -181,7 +181,7 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
               v-for="state in resourceStates" :key="state" :aria-label="t(`learning.state.${state}`)"
               :class="{ 'max-md:hidden': !resources.some((item) => item.status === state) }"
             >
-              <h3 class="text-caption text-muted-foreground">{{ t(`learning.state.${state}`) }}</h3>
+              <h3 class="mb-1 text-caption text-muted-foreground">{{ t(`learning.state.${state}`) }}</h3>
               <RowList>
                 <Row
                   v-for="item in resources.filter(({ status }) => status === state)" :key="item.id" :title="item.name" :done="state === 'completed'"
