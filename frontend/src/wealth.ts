@@ -1,9 +1,13 @@
+import { computed } from 'vue'
 import { request } from './api'
+import { locale, t } from './i18n'
+
+export const wealthKinds = ['asset', 'liability'] as const
 
 export interface WealthItem {
   id: number
   name: string
-  kind: 'asset' | 'liability'
+  kind: typeof wealthKinds[number]
 }
 
 export interface CashFlow {
@@ -40,15 +44,11 @@ export interface WealthYear {
 
 export type WealthSummary = ConfirmedSummary | { month: null; netWorth: null }
 
-const yuan = new Intl.NumberFormat('zh-CN', {
-  style: 'currency',
-  currency: 'CNY',
-  maximumFractionDigits: 2,
-  minimumFractionDigits: 2,
-})
+// Every amount is in yuan, so ¥ says enough; English would write CN¥.
+const yuan = computed(() => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'CNY', currencyDisplay: 'narrowSymbol' }))
 
 export function money(cents: number | null | undefined): string {
-  return cents == null ? '—' : yuan.format(cents / 100)
+  return cents == null ? '—' : yuan.value.format(cents / 100)
 }
 
 export function moneyInput(cents: number | null | undefined): string {
@@ -60,18 +60,10 @@ export function parseAmount(input: string): number | null {
   const value = input.trim()
   if (!value) return null
   if (!/^[0-9]{1,10}(?:\.[0-9]{1,2})?$/.test(value)) {
-    throw new Error('请输入 0 至 9,999,999,999.99 元，最多两位小数。')
+    throw new Error(t('wealth.amountInvalid'))
   }
   const [units, fraction = ''] = value.split('.')
   return Number(units) * 100 + Number(fraction.padEnd(2, '0'))
-}
-
-export function monthNumber(month: string): number {
-  return Number(month.slice(5))
-}
-
-export function monthLabel(month: string): string {
-  return `${Number(month.slice(0, 4))} 年 ${monthNumber(month)} 月`
 }
 
 export function wealthMonthLink(month: string) {
@@ -79,15 +71,15 @@ export function wealthMonthLink(month: string) {
 }
 
 export function readWealth(year?: number) {
-  return request<WealthYear>(`/api/wealth${year === undefined ? '' : `?year=${year}`}`, '财富记录加载失败，请重试。')
+  return request<WealthYear>(`/api/wealth${year === undefined ? '' : `?year=${year}`}`, 'failed.load')
 }
 
 export function readWealthSummary() {
-  return request<WealthSummary>('/api/wealth-summary', '财富摘要加载失败，请重试。')
+  return request<WealthSummary>('/api/wealth-summary', 'failed.load')
 }
 
 function saveWealth<T>(path: string, body: object, method: 'PATCH' | 'POST' = 'PATCH') {
-  return request<T>(`/api/${path}`, '保存失败，请重试。', {
+  return request<T>(`/api/${path}`, 'failed.save', {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -103,7 +95,7 @@ export function saveReview(month: string, operation: ReviewOperation, balances: 
 }
 
 export function deleteWealthReview(month: string, stage: 'draft' | 'confirmed') {
-  return request('/api/wealth-review', '删除失败，请重试。', {
+  return request('/api/wealth-review', 'failed.delete', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ month, operation: `delete-${stage}` }),

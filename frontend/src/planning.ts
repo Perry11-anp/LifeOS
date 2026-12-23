@@ -47,7 +47,7 @@ export interface PlanningData {
   dreamLinks: Array<Pick<AnnualGoal, 'id' | 'year' | 'title'> & { dreamId: number }>
 }
 
-interface PlanProgress {
+type PlanProgress = {
   completed: number
   total: number
 }
@@ -118,7 +118,7 @@ export interface PlannedActionInput {
 export type PlannedActionUpdate = Partial<Omit<PlannedActionInput, 'kind'>> & { completed?: boolean }
 
 export function saveRecord<T>(path: string, draft: object, id?: number) {
-  return request<T>(id === undefined ? path : `${path}/${id}`, '保存失败，请重试。', {
+  return request<T>(id === undefined ? path : `${path}/${id}`, 'failed.save', {
     method: id === undefined ? 'POST' : 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(draft),
@@ -127,18 +127,18 @@ export function saveRecord<T>(path: string, draft: object, id?: number) {
 
 export function readPlanning(year?: number) {
   const query = year === undefined ? '' : `?year=${year}`
-  return request<PlanningData>(`/api/planning${query}`, '目标计划加载失败，请重试。')
+  return request<PlanningData>(`/api/planning${query}`, 'failed.load')
 }
 
 export function readPractice() {
-  return request<PracticeData>('/api/practice', '练习记录加载失败，请重试。')
+  return request<PracticeData>('/api/practice', 'failed.load')
 }
 
 export function saveDream(draft: Omit<Dream, 'id'>, id?: number) {
   return saveRecord<Dream>('/api/dreams', draft, id)
 }
 
-export function saveAnnualGoal(draft: Omit<AnnualGoal, 'id'>, id?: number) {
+export function saveAnnualGoal(draft: Partial<Omit<AnnualGoal, 'id'>>, id?: number) {
   return saveRecord<AnnualGoal>('/api/annual-goals', draft, id)
 }
 

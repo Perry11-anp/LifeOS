@@ -1,4 +1,5 @@
-import type { PracticeResult } from '../api'
+import type { PracticeResult } from '@/api'
+import { t } from '@/i18n'
 
 export const practiceMinutesLimit = 1440
 
@@ -13,7 +14,7 @@ export function practiceResultDraft(date: string, result?: PracticeResult | null
 export function practiceResultFrom(draft: PracticeResultDraft): PracticeResult {
   const { minutes } = draft
   if (minutes === '' || !Number.isInteger(minutes) || minutes < 1 || minutes > practiceMinutesLimit) {
-    throw new Error(`实际时长须为 1 至 ${practiceMinutesLimit} 分钟。`)
+    throw new Error(t('field.range', { min: 1, max: practiceMinutesLimit }))
   }
   return { ...draft, minutes }
 }

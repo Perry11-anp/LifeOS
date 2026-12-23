@@ -1,245 +1,159 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import AddButton from '../components/AddButton.vue'
-import AppIcon from '../components/AppIcon.vue'
-import DeleteRecordButton from '../components/DeleteRecordButton.vue'
-import FormDialog from '../components/FormDialog.vue'
-import TaskProgress from '../components/TaskProgress.vue'
-import { linkAnnualGoal, readPlanning, saveDream } from '../planning'
-import type { Dream, PlanningData } from '../planning'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import AddMenu from '@/components/AddMenu.vue'
+import MasterDetail from '@/components/MasterDetail.vue'
+import RecordPicker from '@/components/RecordPicker.vue'
+import { AsyncContent } from '@/components/ui/async-content'
+import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
+import { FormDialog } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Facts } from '@/components/ui/facts'
+import { Field } from '@/components/ui/field'
+import { Input, Textarea } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { TaskProgress } from '@/components/ui/progress'
+import { Row, RowActions, RowList } from '@/components/ui/row'
+import { toast } from '@/components/ui/toast'
+import { confirmDelete } from '@/composables/delete'
+import { isCompact } from '@/composables/media'
+import { useRecords } from '@/composables/records'
+import { t } from '@/i18n'
+import { formatDate, formatYear } from '@/i18n/format'
+import { linkAnnualGoal, readPlanning, saveDream } from '@/planning'
+import type { Dream, PlanningData } from '@/planning'
 
 const route = useRoute()
 const router = useRouter()
-const data = ref<PlanningData>()
-const loading = ref(true)
-const loadError = ref('')
-const saving = ref(false)
-const saveError = ref('')
-const formError = ref('')
-const mode = ref<'view' | 'new' | 'edit'>('view')
-const draft = ref({ title: '', reason: '', criteria: '', targetDate: '' })
-const selected = computed(() => {
-  const dreams = data.value?.dreams ?? []
-  return dreams.find((dream) => dream.id === Number(route.query.dream)) ?? dreams[0]
-})
-const goalToLink = ref<number | null>(null)
-const availableGoals = computed(() => data.value?.annualChoices.filter((goal) => goal.dreamId !== selected.value?.id) ?? [])
-const goalsByDream = computed(() => {
-  const groups = new Map<number, PlanningData['annualChoices']>()
-  for (const goal of data.value?.annualChoices ?? []) {
-    if (goal.dreamId === null) continue
-    const goals = groups.get(goal.dreamId) ?? []
-    goals.push(goal)
-    groups.set(goal.dreamId, goals)
-  }
-  return groups
-})
-const linkedGoals = computed(() => goalsByDream.value.get(selected.value?.id ?? 0) ?? [])
-const dreamColumns = computed(() => {
-  const cards = (data.value?.dreams ?? []).map((dream) => {
-    const goals = goalsByDream.value.get(dream.id) ?? []
-    return { dream, total: goals.length, completed: goals.filter((goal) => goal.completed).length }
-  })
-  return [
-    { name: '待关联年度目标', items: cards.filter((card) => !card.total) },
-    { name: '已有年度目标', items: cards.filter((card) => card.total) },
-  ]
-})
+const { data, loadError, formError, saving, load, save, change } = useRecords(() => readPlanning())
 
-function goalOption(goal: PlanningData['annualChoices'][number]) {
-  const owner = data.value?.dreams.find((dream) => dream.id === goal.dreamId)
-  return `${goal.year} 年 · ${goal.title}${owner ? `（当前关联 ${owner.title}）` : ''}`
-}
+const chosen = computed(() => data.value?.dreams.find(({ id }) => id === Number(route.query.dream)))
+// Beside the list there is always a dream to look at; alone on a narrow screen the list comes first.
+const dream = computed(() => chosen.value ?? (isCompact.value ? undefined : data.value?.dreams[0]))
+const goalsOf = (id: number) => data.value?.annualChoices.filter((goal) => goal.dreamId === id) ?? []
+const achieved = (goals: PlanningData['annualChoices']) => goals.filter(({ completed }) => completed).length
+const goals = computed(() => dream.value ? goalsOf(dream.value.id) : [])
+const candidates = computed(() => data.value?.annualChoices.filter((goal) => goal.dreamId !== dream.value?.id).map((goal) => {
+  const owner = data.value?.dreams.find(({ id }) => id === goal.dreamId)
+  return { id: goal.id, label: goal.title, note: [formatYear(goal.year), owner && t('dreams.ownedBy', { title: owner.title })].filter(Boolean).join(' · ') }
+}))
 
-async function updateGoalLink(goalId: number, dreamId: number | null) {
-  if (!data.value || saving.value) return
-  saving.value = true
-  saveError.value = ''
-  try {
-    const { id, dreamId: savedDreamId, year, title, completed } = await linkAnnualGoal(goalId, dreamId)
-    const index = data.value.annualChoices.findIndex((goal) => goal.id === id)
-    if (index !== -1) data.value.annualChoices[index] = { id, dreamId: savedDreamId, year, title, completed }
-    goalToLink.value = null
-  } catch (error) {
-    saveError.value = (error as Error).message
-  } finally {
-    saving.value = false
-  }
-}
-
-function attachGoal() {
-  if (selected.value && goalToLink.value !== null) void updateGoalLink(goalToLink.value, selected.value.id)
-}
-
-async function loadDreams() {
-  const reading = readPlanning()
-  // Reopening the page shows what it showed before at once; the latest replaces it when it arrives.
-  const showLast = !data.value && reading.last !== undefined
-  if (showLast) data.value = reading.last
-  loading.value = !showLast
-  loadError.value = ''
-  try {
-    data.value = await reading
-  } catch (error) {
-    loadError.value = (error as Error).message
-  } finally {
-    loading.value = false
-  }
-}
-
-async function dreamDeleted() {
-  await router.replace({ name: 'dreams' })
-  await loadDreams()
-}
-
-function openForm(dream?: Dream) {
-  draft.value = dream
-    ? { title: dream.title, reason: dream.reason, criteria: dream.criteria, targetDate: dream.targetDate ?? '' }
-    : { title: '', reason: '', criteria: '', targetDate: '' }
-  formError.value = ''
-  mode.value = dream ? 'edit' : 'new'
-}
-
-async function submitDream() {
-  if (saving.value || !draft.value.title.trim() || !data.value) return
-  saving.value = true
-  formError.value = ''
-  try {
-    const saved = await saveDream(
-      { ...draft.value, targetDate: draft.value.targetDate || null },
-      mode.value === 'edit' ? selected.value?.id : undefined,
-    )
-    const index = data.value.dreams.findIndex((dream) => dream.id === saved.id)
-    if (index === -1) data.value.dreams.push(saved)
-    else data.value.dreams[index] = saved
-    mode.value = 'view'
-    await router.replace({ name: 'dreams', query: { dream: saved.id } })
-  } catch (error) {
-    formError.value = (error as Error).message
-  } finally {
-    saving.value = false
-  }
-}
-
-// Back and forward (the Android back button too) can select another dream under an open form.
-// Close it, so an edit is never saved over the wrong dream.
+const form = ref<{ id?: number; title: string; reason: string; criteria: string; targetDate: string }>()
+const picking = ref(false)
 watch(() => route.query.dream, () => {
-  mode.value = 'view'
+  form.value = undefined
+  picking.value = false
 })
 
-onMounted(loadDreams)
+function openForm(item?: Dream) {
+  form.value = { id: item?.id, title: item?.title ?? '', reason: item?.reason ?? '', criteria: item?.criteria ?? '', targetDate: item?.targetDate ?? '' }
+  formError.value = ''
+}
+
+function submit() {
+  const { id, title, targetDate, ...values } = form.value!
+  void save(async () => {
+    const saved = await saveDream({ ...values, title: title.trim(), targetDate: targetDate || null }, id)
+    form.value = undefined
+    await router.replace({ name: 'dreams', query: { dream: saved.id } })
+  })
+}
+
+async function remove(item: Dream, anchor: HTMLElement) {
+  if (!await confirmDelete({ name: item.title, description: t('dreams.deleteNote'), anchor, record: { resource: 'dreams', id: item.id } })) return
+  if (chosen.value?.id === item.id) await router.replace({ name: 'dreams' })
+  await load()
+}
+
+function link(id: number) {
+  const dreamId = dream.value!.id
+  void save(async () => {
+    await linkAnnualGoal(id, dreamId)
+    picking.value = false
+  })
+}
+
+async function unlink({ id, title, dreamId }: PlanningData['annualChoices'][number]) {
+  if (await change(() => linkAnnualGoal(id, null))) toast(t('action.unlinked', { title }), {
+    action: { label: t('common.undo'), run: () => void change(() => linkAnnualGoal(id, dreamId)) },
+  })
+}
 </script>
 
 <template>
-  <header class="page-header"><h1>人生理想</h1></header>
-  <p v-if="loading" class="loading" role="status">正在读取人生理想…</p>
-  <div v-else-if="loadError" class="load-error">
-    <p class="error-message" role="alert">{{ loadError }}</p>
-    <button type="button" class="secondary-button" @click="loadDreams">重新加载</button>
-  </div>
+  <PageHeader :title="t('nav.dreams')" />
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+    <template v-if="data">
+      <Panel v-if="!data.dreams.length">
+        <EmptyState icon="sparkles" :title="t('dreams.none')" :description="t('dreams.noneHint')">
+          <Button variant="primary" icon="plus" @click="openForm()">{{ t('dreams.new') }}</Button>
+        </EmptyState>
+      </Panel>
+      <MasterDetail v-else :open="Boolean(chosen)" :back="{ name: 'dreams' }" :back-label="t('dreams.list')">
+        <template #list>
+          <Panel :title="t('dreams.list')">
+            <template #actions><AddMenu :label="t('dreams.new')" :items="[{ label: t('dreams.new'), run: () => openForm() }]" /></template>
+            <RowList>
+              <Row v-for="item in data.dreams" :key="item.id" :title="item.title" :to="{ name: 'dreams', query: { dream: item.id } }" :current="item.id === dream?.id && !isCompact">
+                <template #meta>
+                  <span>{{ goalsOf(item.id).length ? t('dreams.goalCount', { completed: achieved(goalsOf(item.id)), total: goalsOf(item.id).length }) : t('dreams.noGoals') }}</span>
+                  <time v-if="item.targetDate" :datetime="item.targetDate">{{ t('dreams.until', { date: formatDate(item.targetDate) }) }}</time>
+                </template>
+              </Row>
+            </RowList>
+          </Panel>
+        </template>
+        <template v-if="dream">
+          <Panel :title="dream.title">
+            <template #actions>
+              <RowActions
+                visible :name="dream.title" :disabled="saving" :items="[
+                  { label: t('dreams.edit'), icon: 'edit', run: () => openForm(dream) },
+                  { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void remove(dream!, anchor) },
+                ]"
+              />
+            </template>
+            <Facts
+              :items="[
+                { label: t('dreams.reason'), value: dream.reason }, { label: t('dreams.criteria'), value: dream.criteria },
+                { label: t('dreams.targetDate'), value: dream.targetDate && formatDate(dream.targetDate) },
+              ]"
+            />
+          </Panel>
+          <Panel :title="t('dreams.goals')">
+            <template #actions>
+              <AddMenu
+                :label="t('dreams.addGoal')" :items="[
+                  { label: t('dreams.newGoal'), icon: 'plus', run: () => void router.push({ name: 'annual-plan', query: { dream: dream!.id, new: 'goal' } }) },
+                  ...(candidates?.length ? [{ label: t('dreams.linkGoal'), icon: 'link' as const, run: () => { picking = true } }] : []),
+                ]"
+              />
+            </template>
+            <TaskProgress :label="t('dreams.progress')" :completed="achieved(goals)" :total="goals.length" />
+            <RowList v-if="goals.length">
+              <Row v-for="item in goals" :key="item.id" :title="item.title" :done="item.completed" :to="{ name: 'annual-plan', query: { year: item.year, goal: item.id } }">
+                <template #meta><span>{{ formatYear(item.year) }}</span><span>{{ t(item.completed ? 'plan.done' : 'plan.ongoing') }}</span></template>
+                <template #actions><RowActions :name="item.title" :disabled="saving" :items="[{ label: t('action.unlink'), icon: 'unlink', run: () => void unlink(item) }]" /></template>
+              </Row>
+            </RowList>
+            <EmptyState v-else size="sm" :title="t('dreams.noGoals')" />
+          </Panel>
+        </template>
+      </MasterDetail>
 
-  <div v-else-if="data" class="planning-view">
-    <section class="panel planning-panel" aria-labelledby="dream-board-title">
-      <div class="planning-header">
-        <h2 id="dream-board-title">理想看板</h2>
-        <AddButton label="新建理想" :disabled="saving" @click="openForm()" />
-      </div>
-      <p v-if="!data.dreams.length" class="planning-empty">还没有理想。</p>
-      <div v-if="data.dreams.length" class="record-board" aria-label="理想看板" role="group">
-        <section v-for="column in dreamColumns" :key="column.name" class="record-board-column" :aria-label="column.name">
-          <h3>{{ column.name }}</h3>
-          <p v-if="!column.items.length" class="planning-meta">暂无理想</p>
-          <ul v-else class="planning-menu">
-            <li v-for="{ dream, completed, total } in column.items" :key="dream.id">
-              <RouterLink
-                :to="{ name: 'dreams', query: { dream: dream.id } }"
-                :aria-current="dream.id === selected?.id ? 'true' : undefined"
-                @click="goalToLink = null; saveError = ''"
-              >
-                {{ dream.title }}
-                <time v-if="dream.targetDate" class="planning-meta" :datetime="dream.targetDate">{{ dream.targetDate }}</time>
-              </RouterLink>
-              <TaskProgress v-if="total" :label="dream.title + '的目标完成进度'"
-                :completed="completed" :total="total" unit="项目标" />
-            </li>
-          </ul>
-        </section>
-      </div>
-    </section>
-
-    <section v-if="selected" class="panel planning-panel" aria-label="理想详情">
-      <div class="planning-header">
-        <h2>{{ selected.title }}</h2>
-        <div class="planning-actions">
-          <button type="button" class="secondary-button" :disabled="saving" @click="openForm(selected)">编辑理想</button>
-          <DeleteRecordButton :key="selected.id" resource="dreams" :id="selected.id" label="删除理想" :name="selected.title"
-            :disabled="saving" details="关联的年度目标会保留，并解除与此理想的关联。" @deleted="dreamDeleted" />
-        </div>
-      </div>
-      <dl v-if="selected.reason || selected.criteria || selected.targetDate" class="planning-facts">
-        <template v-if="selected.reason"><dt>为什么重要</dt><dd>{{ selected.reason }}</dd></template>
-        <template v-if="selected.criteria"><dt>实现标准</dt><dd>{{ selected.criteria }}</dd></template>
-        <template v-if="selected.targetDate"><dt>目标日期</dt><dd><time :datetime="selected.targetDate">{{ selected.targetDate }}</time></dd></template>
-      </dl>
-      <div class="planning-subsection">
-        <h3>关联年度目标</h3>
-        <TaskProgress label="关联年度目标完成进度" :completed="linkedGoals.filter((goal) => goal.completed).length"
-          :total="linkedGoals.length" unit="项目标" empty="还没有关联年度目标。" />
-        <ul v-if="linkedGoals.length" class="planning-menu">
-          <li v-for="goal in linkedGoals" :key="goal.id" class="dream-link-row">
-            <RouterLink :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }">
-              {{ goal.title }} <span class="planning-meta">{{ goal.year }} 年 · {{ goal.completed ? '已完成' : '进行中' }}</span>
-            </RouterLink>
-            <button
-              class="icon-button row-icon" type="button" :disabled="saving" :aria-label="'解除关联：' + goal.title"
-              data-tooltip="解除关联" @click="updateGoalLink(goal.id, null)"
-            ><AppIcon name="linkOff" /></button>
-          </li>
-        </ul>
-        <form v-if="availableGoals.length" class="planning-form" @submit.prevent="attachGoal">
-          <label>
-            已有年度目标
-            <select v-model="goalToLink" :disabled="saving" required>
-              <option :value="null" disabled>选择要关联的目标</option>
-              <option v-for="goal in availableGoals" :key="goal.id" :value="goal.id">
-                {{ goalOption(goal) }}
-              </option>
-            </select>
-          </label>
-          <div class="planning-actions">
-            <button type="submit" class="secondary-button" :disabled="saving || goalToLink === null">关联已有目标</button>
-          </div>
-        </form>
-        <p v-if="saveError" class="error-message" role="alert">{{ saveError }}</p>
-        <RouterLink class="link-action" :to="{ name: 'annual-plan', query: { dream: selected.id, new: 'goal' } }">
-          <AppIcon name="plus" />为此理想新建年度目标<AppIcon name="chevronRight" />
-        </RouterLink>
-      </div>
-    </section>
-
-    <FormDialog
-      :open="mode !== 'view'" :title="mode === 'edit' ? '编辑理想' : '新建理想'" submit-label="保存理想"
-      :submit-disabled="!draft.title.trim()" :busy="saving" :error="formError"
-      @submit="submitDream" @close="mode = 'view'"
-    >
-      <label>理想名称<input v-model="draft.title" maxlength="200" :readonly="saving" required /></label>
-      <label>为什么重要<textarea v-model="draft.reason" rows="3" maxlength="2000" :readonly="saving"></textarea></label>
-      <label>实现标准<textarea v-model="draft.criteria" rows="3" maxlength="2000" :readonly="saving"></textarea></label>
-      <label>目标日期<input v-model="draft.targetDate" type="date" max="9999-12-31" :readonly="saving" /></label>
-    </FormDialog>
-  </div>
+      <RecordPicker :open="picking" :title="t('dreams.linkGoal')" :items="candidates" :empty="t('dreams.noGoalToLink')" :busy="saving" :error="formError" @pick="link" @close="picking = false" />
+      <FormDialog
+        :open="Boolean(form)" :title="t(form?.id ? 'dreams.edit' : 'dreams.new')" :submit-label="t('dreams.save')" :busy="saving" :error="formError" @submit="submit" @close="form = undefined"
+      >
+        <template v-if="form">
+          <Field :label="t('dreams.name')"><Input v-model="form.title" maxlength="200" required autofocus /></Field>
+          <Field :label="t('dreams.reason')" optional><Textarea v-model="form.reason" rows="3" maxlength="2000" /></Field>
+          <Field :label="t('dreams.criteria')" optional><Textarea v-model="form.criteria" rows="3" maxlength="2000" /></Field>
+          <Field :label="t('dreams.targetDate')" optional><DatePicker v-model="form.targetDate" /></Field>
+        </template>
+      </FormDialog>
+    </template>
+  </AsyncContent>
 </template>
-
-<style scoped>
-.dream-link-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.dream-link-row a {
-  flex: 1;
-}
-</style>

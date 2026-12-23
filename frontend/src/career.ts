@@ -2,16 +2,13 @@ import { request } from './api'
 import type { Action } from './api'
 import { saveRecord } from './planning'
 
-export const projectStages = [
-  { id: 'planned', label: '待开始' },
-  { id: 'active', label: '进行中' },
-  { id: 'completed', label: '已完成' },
-] as const
+export const projectStages = ['planned', 'active', 'completed'] as const
+export type ProjectStage = typeof projectStages[number]
 
 export interface Project {
   id: number
   name: string
-  status: typeof projectStages[number]['id']
+  status: ProjectStage
   delivery: string
   deadline: string | null
   nextStep: string
@@ -45,7 +42,7 @@ export interface ProjectTodo {
 }
 
 export type ProjectAction = Pick<Action, 'id' | 'title' | 'date' | 'completed'> & { kind: 'project'; projectId: number }
-type ContactAction = Pick<Action, 'id' | 'title' | 'date' | 'completed'> & { kind: 'contact'; contactId: number }
+export type ContactAction = Pick<Action, 'id' | 'title' | 'date' | 'completed'> & { kind: 'contact'; contactId: number }
 
 export function createProjectTodo(projectId: number, title: string) {
   return saveRecord<ProjectTodo>('/api/career-todos', { projectId, title })
@@ -59,7 +56,7 @@ export function updateProjectTodo(id: number, changes: Partial<Pick<ProjectTodo,
   return saveRecord<ProjectTodo>('/api/career-todos', changes, id)
 }
 
-interface CareerData {
+export interface CareerData {
   today: string
   projects: Project[]
   todos: ProjectTodo[]
@@ -69,14 +66,14 @@ interface CareerData {
 }
 
 export function readCareer() {
-  return request<CareerData>('/api/career', '事业记录加载失败，请重试。')
+  return request<CareerData>('/api/career', 'failed.load')
 }
 
 export function saveProject(draft: Partial<Omit<Project, 'id' | 'actionId' | 'actionCompleted'>>, id?: number) {
   return saveRecord<Project>('/api/career-projects', draft, id)
 }
 
-export function saveContact(draft: Omit<Contact, 'id' | 'actionId'>, id?: number) {
+export function saveContact(draft: Partial<Omit<Contact, 'id' | 'actionId'>>, id?: number) {
   return saveRecord<Contact>('/api/career-contacts', draft, id)
 }
 

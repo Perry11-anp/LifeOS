@@ -1,40 +1,38 @@
 import { nextTick, watch } from 'vue'
-import type { Ref, WatchSource } from 'vue'
+import type { WatchSource } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
-import type { IconName } from './icons'
+import type { IconName } from './components/ui/icon'
+import type { MessageKey } from './i18n'
 
 const createQuery = { create: '1' }
 
+/** Offered by the + of the top bar and of the phone's tab bar. */
 export const quickCreateActions = [
-  { label: '新增事项', icon: 'check', to: { name: 'home', query: createQuery } },
-  { label: '新建年度目标', icon: 'target', to: { name: 'annual-plan', query: createQuery } },
-  { label: '添加健康记录', icon: 'health', to: { name: 'health', query: createQuery } },
-  { label: '记录重要时刻', icon: 'star', to: { name: 'moments', query: createQuery } },
-] as const satisfies readonly { label: string; icon: IconName; to: RouteLocationRaw }[]
+  { label: 'quickCreate.action', icon: 'check', name: 'home' },
+  { label: 'quickCreate.annualGoal', icon: 'target', name: 'annual-plan' },
+  { label: 'quickCreate.health', icon: 'health', name: 'health' },
+  { label: 'quickCreate.moment', icon: 'star', name: 'moments' },
+] as const satisfies readonly { label: MessageKey; icon: IconName; name: string }[]
 
-type QuickCreateRoute = (typeof quickCreateActions)[number]['to']['name']
+type QuickCreatePage = (typeof quickCreateActions)[number]['name']
 
-export function useQuickCreate(
-  name: QuickCreateRoute,
-  ready: WatchSource<boolean>,
-  open: () => void | Promise<void>,
-  // Where an inline composer takes focus. Forms in a dialog focus their first field themselves.
-  target?: Readonly<Ref<HTMLElement | null>>,
-) {
+/** The way to a page with its new form open. On the page itself, what is being looked at stays. */
+export function useQuickCreateLinks() {
+  const route = useRoute()
+  return (name: QuickCreatePage): RouteLocationRaw => ({ name, query: { ...(route.name === name && route.query), ...createQuery } })
+}
+
+/** Runs `open` when the page is entered through a quick-create link, once its data is there. */
+export function useQuickCreate(name: QuickCreatePage, ready: WatchSource<boolean>, open: () => void | Promise<void>) {
   const route = useRoute()
   const router = useRouter()
   watch([() => route.name === name && route.query.create === createQuery.create, ready], async ([requested, available]) => {
     if (!requested || !available) return
-
     const destination = { name, query: { ...route.query, create: undefined } }
     const path = router.resolve(destination).fullPath
     if (await router.replace(destination) || route.fullPath !== path) return
-
-    await open()
     await nextTick()
-    if (route.fullPath !== path) return
-    target?.value?.focus({ preventScroll: true })
-    target?.value?.scrollIntoView({ block: 'start', behavior: 'instant' })
+    await open()
   }, { immediate: true, flush: 'post' })
 }

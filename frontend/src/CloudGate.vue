@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import App from './App.vue'
+import BrandLink from './components/shell/BrandLink.vue'
+import { Button, IconButton } from './components/ui/button'
+import { Field } from './components/ui/field'
+import { Input } from './components/ui/input'
+import { Panel } from './components/ui/panel'
+import { t } from './i18n'
+import type { MessageKey } from './i18n'
 
 const state = ref<'checking' | 'signed-out' | 'signed-in' | 'unavailable'>('checking')
 const email = ref('')
 const password = ref('')
 const deviceAccess = ref(false)
 const deviceKey = ref('')
-const error = ref('')
+const error = ref<MessageKey>()
 const pending = ref(false)
 const authExpiredEvent = 'lifeos:auth-expired'
 
 function expireSession() {
   if (state.value !== 'signed-in') return
   state.value = 'signed-out'
-  error.value = deviceAccess.value ? '此设备的授权已失效，请重新授权。' : '登录状态已失效，请重新登录。'
+  error.value = deviceAccess.value ? 'auth.deviceExpired' : 'auth.expired'
 }
 
 async function checkSession() {
@@ -44,7 +51,7 @@ async function checkSession() {
 async function authorize() {
   if (pending.value) return
   pending.value = true
-  error.value = ''
+  error.value = undefined
   try {
     const route = deviceAccess.value ? 'device' : 'login'
     const credentials = deviceAccess.value
@@ -58,14 +65,14 @@ async function authorize() {
     if (response.ok) {
       state.value = 'signed-in'
     } else if (response.status === 401) {
-      error.value = deviceAccess.value ? '设备授权码无效，请检查后重试。' : '登录失败，请检查邮箱和密码。'
+      error.value = deviceAccess.value ? 'auth.deviceFailed' : 'auth.logInFailed'
     } else if (response.status === 429) {
-      error.value = '登录尝试过多，请稍后重试。'
+      error.value = 'auth.tooManyAttempts'
     } else {
       throw new Error()
     }
   } catch {
-    error.value = deviceAccess.value ? '设备授权暂时不可用，请稍后重试。' : '登录暂时不可用，请稍后重试。'
+    error.value = deviceAccess.value ? 'auth.deviceUnavailable' : 'auth.logInUnavailable'
   } finally {
     password.value = ''
     deviceKey.value = ''
@@ -76,14 +83,14 @@ async function authorize() {
 async function logout() {
   if (pending.value) return
   pending.value = true
-  error.value = ''
+  error.value = undefined
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' })
     if (!response.ok) throw new Error()
     state.value = 'signed-out'
-    error.value = ''
+    error.value = undefined
   } catch {
-    error.value = deviceAccess.value ? '取消设备授权失败，请重试。' : '退出登录失败，请重试。'
+    error.value = deviceAccess.value ? 'auth.deviceCancelFailed' : 'auth.logOutFailed'
   } finally {
     pending.value = false
   }
@@ -106,91 +113,39 @@ onUnmounted(() => {
 
 <template>
   <App v-if="state === 'signed-in'">
-    <template v-if="!deviceAccess" #account>
-      <div class="cloud-account">
-        <button class="secondary-button" type="button" :disabled="pending" @click="logout">
-          退出登录
-        </button>
-        <p v-if="error" class="cloud-error" role="alert">{{ error }}</p>
-      </div>
+    <template v-if="!deviceAccess" #account="{ compact }">
+      <IconButton v-if="compact" icon="logOut" :label="t('shell.logOut')" :loading="pending" @click="logout" />
+      <Button v-else variant="ghost" size="sm" icon="logOut" class="w-full justify-start pl-1.5 max-md:justify-center" :loading="pending" @click="logout">{{ t('shell.logOut') }}</Button>
+      <p v-if="error" class="mt-1 text-caption text-destructive" role="alert">{{ t(error) }}</p>
     </template>
     <template v-if="deviceAccess" #device-authorization>
-      <section class="panel planning-panel" aria-labelledby="device-authorization-heading">
-        <h2 id="device-authorization-heading">设备授权</h2>
-        <p class="planning-meta">取消后，此设备需要重新输入授权码才能进入 LifeOS。</p>
-        <button class="secondary-button" type="button" :disabled="pending" @click="logout">
-          取消此设备授权
-        </button>
-        <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-      </section>
+      <Panel :title="t('auth.device')">
+        <p class="text-muted-foreground">{{ t('auth.deviceCancelHint') }}</p>
+        <div><Button :loading="pending" @click="logout">{{ t('auth.deviceCancel') }}</Button></div>
+        <p v-if="error" class="text-destructive" role="alert">{{ t(error) }}</p>
+      </Panel>
     </template>
   </App>
-  <main v-else class="cloud-login">
-    <section class="panel cloud-login-panel" aria-labelledby="cloud-login-title">
-      <h1 id="cloud-login-title" class="brand"><span class="brand-mark" aria-hidden="true"></span> LifeOS</h1>
-      <p v-if="state === 'checking'" role="status">正在连接…</p>
+  <main v-else class="grid min-h-dvh place-items-center p-(--page-gutter)">
+    <Panel class="w-full max-w-sm">
+      <h1><BrandLink /></h1>
+      <p v-if="state === 'checking'" class="text-muted-foreground" role="status">{{ t('auth.connecting') }}</p>
       <template v-else-if="state === 'unavailable'">
-        <p class="cloud-error" role="alert">无法连接 LifeOS，请检查网络后重试。</p>
-        <button class="secondary-button" type="button" :disabled="pending" @click="checkSession">重试</button>
+        <p class="text-destructive" role="alert">{{ t('auth.unreachable') }}</p>
+        <Button :loading="pending" @click="checkSession">{{ t('common.retry') }}</Button>
       </template>
-      <form v-else class="planning-form cloud-login-form" @submit.prevent="authorize">
+      <form v-else class="grid gap-3" @submit.prevent="authorize">
         <template v-if="deviceAccess">
-          <p class="planning-meta">此设备只需授权一次，下次打开可直接进入。</p>
-          <label>设备授权码 <input v-model="deviceKey" type="password" name="device-key" autocomplete="off" maxlength="43" required /></label>
+          <p class="text-muted-foreground">{{ t('auth.deviceHint') }}</p>
+          <Field :label="t('auth.deviceKey')"><Input v-model="deviceKey" type="password" name="device-key" maxlength="43" required /></Field>
         </template>
         <template v-else>
-          <label>邮箱 <input v-model="email" type="email" name="email" autocomplete="username" maxlength="254" required /></label>
-          <label>密码 <input v-model="password" type="password" name="password" autocomplete="current-password" maxlength="4096" required /></label>
+          <Field :label="t('auth.email')"><Input v-model="email" type="email" name="email" autocomplete="username" maxlength="254" required /></Field>
+          <Field :label="t('auth.password')"><Input v-model="password" type="password" name="password" autocomplete="current-password" maxlength="4096" required /></Field>
         </template>
-        <p v-if="error" class="cloud-error" role="alert">{{ error }}</p>
-        <button class="primary-button" type="submit" :disabled="pending">
-          {{ deviceAccess ? (pending ? '正在授权…' : '授权此设备') : (pending ? '正在登录…' : '登录') }}
-        </button>
+        <p v-if="error" class="text-destructive" role="alert">{{ t(error) }}</p>
+        <Button type="submit" variant="primary" :loading="pending">{{ t(deviceAccess ? 'auth.authorize' : 'auth.logIn') }}</Button>
       </form>
-    </section>
+    </Panel>
   </main>
 </template>
-
-<style scoped>
-.cloud-login {
-  display: grid;
-  place-items: center;
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: var(--space-4);
-}
-
-.cloud-login-panel {
-  width: min(100%, 26rem);
-  padding: var(--panel-padding);
-}
-
-.cloud-login-panel h1 {
-  margin: 0;
-}
-
-.cloud-login-form {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.cloud-login-form :is(input, button), .cloud-account button {
-  min-height: 44px;
-}
-
-.cloud-account {
-  margin-top: var(--space-4);
-}
-
-.cloud-account button {
-  width: 100%;
-}
-
-.cloud-error {
-  color: var(--error);
-  margin: 0;
-}
-
-.cloud-login-panel > .cloud-error {
-  margin-block: var(--space-3);
-}
-</style>

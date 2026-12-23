@@ -1,4 +1,6 @@
 import type { HealthActivity } from './health'
+import { serverMessage, t } from './i18n'
+import type { MessageKey } from './i18n'
 import { lifeosFetch } from './transport'
 
 export interface PracticeResult {
@@ -34,15 +36,8 @@ export interface DailyActions {
   healthActivities?: HealthActivity[]
 }
 
-export const actionSourceLabels = {
-  plan: '年度计划 · 月目标',
-  project: '事业发展 · 项目',
-  contact: '事业发展 · 人脉',
-  learning: '终身学习 · 学习资料',
-  hobby: '兴趣爱好',
-}
-
-export type ActionSourceKind = keyof typeof actionSourceLabels
+export const actionSourceKinds = ['plan', 'project', 'contact', 'learning', 'hobby'] as const
+export type ActionSourceKind = typeof actionSourceKinds[number]
 export type ActionLink = { kind: ActionSourceKind; sourceId: number } | { kind: 'temporary' }
 
 interface ActionLinkOptions {
@@ -52,7 +47,7 @@ interface ActionLinkOptions {
 }
 
 export function actionLinkOptions() {
-  return request<ActionLinkOptions>('/api/action-links', '关联选项加载失败，请重试。')
+  return request<ActionLinkOptions>('/api/action-links', 'failed.load')
 }
 
 export function currentActionLink(action: Action): ActionLink | undefined {
@@ -68,7 +63,7 @@ export function currentActionLink(action: Action): ActionLink | undefined {
 }
 
 export function saveActionLink(id: number, link: ActionLink, expected?: ActionLink) {
-  return request<Action>(`/api/action-links/${id}`, '保存关联失败，请重试。', {
+  return request<Action>(`/api/action-links/${id}`, 'failed.save', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...link, expected }),
@@ -92,29 +87,29 @@ export function forgetResponses() {
 
 export function request<T>(
   path: string,
-  fallbackError: string,
+  failure: MessageKey,
   init?: RequestInit,
   showServerError = false,
 ): Read<T> {
   if (init?.method && init.method !== 'GET') {
     startedWrites++
-    const write = send<T>(path, fallbackError, init, showServerError)
+    const write = send<T>(path, failure, init, showServerError)
     pendingWrites.add(write)
     void write.finally(() => pendingWrites.delete(write)).catch(() => undefined)
     return write
   }
-  const read: Read<T> = readLatest<T>(path, fallbackError, init, showServerError)
+  const read: Read<T> = readLatest<T>(path, failure, init, showServerError)
   read.last = lastResponses.get(path) as T | undefined
   return read
 }
 
 // A read that overlapped a save may have been answered before it, so it waits for the saves and reads again.
 // Otherwise a page showing earlier data could lose an edit made while it was reading.
-async function readLatest<T>(path: string, fallbackError: string, init?: RequestInit, showServerError = false) {
+async function readLatest<T>(path: string, failure: MessageKey, init?: RequestInit, showServerError = false) {
   for (let attempt = 1; ; attempt++) {
     const quiet = pendingWrites.size === 0
     const writes = startedWrites
-    const data = await send<T>(path, fallbackError, init, showServerError)
+    const data = await send<T>(path, failure, init, showServerError)
     if ((quiet && writes === startedWrites) || attempt === 3) {
       // An unchanged response keeps the earlier object, so a page already showing it neither renders nor scrolls again.
       const last = lastResponses.get(path)
@@ -126,14 +121,14 @@ async function readLatest<T>(path: string, fallbackError: string, init?: Request
   }
 }
 
-async function send<T>(path: string, fallbackError: string, init?: RequestInit, showServerError = false): Promise<T> {
-  let message = fallbackError
+async function send<T>(path: string, failure: MessageKey, init?: RequestInit, showServerError = false): Promise<T> {
+  let message = t(failure)
   try {
     const response = await lifeosFetch(path, init)
     if (response.ok) return (await response.json()) as T
     if (showServerError) {
       const body = await response.json() as { error?: unknown }
-      if (typeof body.error === 'string' && body.error) message = body.error
+      if (typeof body.error === 'string' && body.error) message = serverMessage(body.error, message)
     }
   } catch {
     // Network failures and non-JSON error responses use the same retry message.
@@ -143,7 +138,7 @@ async function send<T>(path: string, fallbackError: string, init?: RequestInit, 
 
 // The home page shows a new or ticked action before its save answers, so the save goes on if the page is closed.
 function writeAction(path: string, method: 'POST' | 'PATCH', update: ActionUpdate) {
-  return request<Action>(path, '保存失败，请重试。', {
+  return request<Action>(path, 'failed.save', {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(update),
@@ -153,7 +148,7 @@ function writeAction(path: string, method: 'POST' | 'PATCH', update: ActionUpdat
 
 export function readTodayActions(date?: string) {
   const query = date ? `?date=${encodeURIComponent(date)}` : ''
-  return request<DailyActions>(`/api/actions${query}`, '计划加载失败，请重试。')
+  return request<DailyActions>(`/api/actions${query}`, 'failed.load')
 }
 
 export function addAction(title: string) {

@@ -1,36 +1,58 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import AddButton from '../components/AddButton.vue'
-import DeleteRecordButton from '../components/DeleteRecordButton.vue'
-import FormDialog from '../components/FormDialog.vue'
-import LibraryActions from '../components/LibraryActions.vue'
-import MoveRecordForm from '../components/MoveRecordForm.vue'
-import TaskProgress from '../components/TaskProgress.vue'
-import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, useLibraryRecords } from '../library'
-import type { Collection, LearningResource } from '../library'
-import { focusInitialDashboardRecord } from '../home-source'
+import { useRoute, useRouter } from 'vue-router'
+import AddMenu from '@/components/AddMenu.vue'
+import LibraryActions from '@/components/LibraryActions.vue'
+import MasterDetail from '@/components/MasterDetail.vue'
+import RecordPicker from '@/components/RecordPicker.vue'
+import { AsyncContent } from '@/components/ui/async-content'
+import { Button } from '@/components/ui/button'
+import { FormDialog } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Facts } from '@/components/ui/facts'
+import { Field } from '@/components/ui/field'
+import { Input, Textarea } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { TaskProgress } from '@/components/ui/progress'
+import { Row, RowActions, RowList } from '@/components/ui/row'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Select } from '@/components/ui/select'
+import { confirmDelete } from '@/composables/delete'
+import { isCompact } from '@/composables/media'
+import { useRecords } from '@/composables/records'
+import { focusInitialDashboardRecord } from '@/home-source'
+import { t } from '@/i18n'
+import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, setResourceStatus } from '@/library'
+import type { Collection, LearningResource } from '@/library'
 
 const route = useRoute()
 const router = useRouter()
-const resourceHeading = useTemplateRef<HTMLElement>('resource-heading')
-focusInitialDashboardRecord(() => resourceHeading.value)
-const { data, loadingError, error, formError, saving, load, submit } = useLibraryRecords(readLearning)
+const resourcePanel = useTemplateRef<{ $el: HTMLElement }>('resource-panel')
+focusInitialDashboardRecord(() => resourcePanel.value?.$el.querySelector('h2') ?? null)
+const { data, loadError, formError, saving, load, save, change } = useRecords(readLearning)
+
 const resource = computed(() => data.value?.resources.find((item) => String(item.id) === route.query.resource))
-const direction = computed(() => data.value?.directions.find((item) =>
-  resource.value ? item.id === resource.value.directionId : String(item.id) === route.query.direction,
-))
-const resources = computed(() => data.value?.resources.filter((item) => item.directionId === direction.value?.id) ?? [])
-const progressResources = computed(() => direction.value ? resources.value : data.value?.resources ?? [])
-const completedResources = computed(() => progressResources.value.filter((item) => item.status === 'completed').length)
-const otherResources = computed(() => data.value?.resources.filter((item) => item.directionId !== direction.value?.id)
-  .map((item) => ({ id: item.id, label: `${item.name} · ${data.value?.directions.find(({ id }) => id === item.directionId)?.name ?? ''}` })) ?? [])
+const chosen = computed(() => data.value?.directions.find((item) =>
+  resource.value ? item.id === resource.value.directionId : String(item.id) === route.query.direction))
+// Beside the list there is always a subject to look at; alone on a narrow screen the list comes first.
+const direction = computed(() => chosen.value ?? (isCompact.value ? undefined : data.value?.directions[0]))
+const inDirection = (id: number) => data.value?.resources.filter((item) => item.directionId === id) ?? []
+const resources = computed(() => direction.value ? inDirection(direction.value.id) : [])
+const learned = (items: readonly LearningResource[]) => items.filter((item) => item.status === 'completed').length
+const movable = computed(() => data.value?.resources.filter((item) => item.directionId !== direction.value?.id).map((item) => ({
+  id: item.id, label: item.name, note: data.value?.directions.find(({ id }) => id === item.directionId)?.name,
+})))
+const stateOptions = computed(() => resourceStates.map((value) => ({ value, label: t(`learning.state.${value}`) })))
+const kindOptions = computed(() => resourceKinds.map((value) => ({ value, label: t(`learning.kind.${value}`) })))
+
 const directionForm = ref<Omit<Collection, 'id'> & { id?: number }>()
 const resourceForm = ref<Omit<LearningResource, 'id'> & { id?: number }>()
-
+const moving = ref(false)
 watch(() => route.query, () => {
   directionForm.value = undefined
   resourceForm.value = undefined
+  moving.value = false
 })
 
 function openDirection(item?: Collection) {
@@ -48,158 +70,162 @@ function openResource(item?: LearningResource) {
 }
 
 function submitDirection() {
-  const form = directionForm.value
-  if (!form) return
-  void submit(async () => {
-    const { id, ...values } = form
+  const { id, ...values } = directionForm.value!
+  void save(async () => {
     const item = await saveCollection('learning-directions', values, id)
     directionForm.value = undefined
     await router.replace({ name: 'learning', query: { direction: item.id } })
-  }, formError)
-}
-
-function submitResource() {
-  const form = resourceForm.value
-  if (!form) return
-  void submit(async () => {
-    const { id, ...values } = form
-    const item = await saveResource(values, id)
-    resourceForm.value = undefined
-    await router.replace({ name: 'learning', query: { resource: item.id } })
-  }, formError)
-}
-
-function moveResource(id: number) {
-  const directionId = direction.value?.id
-  if (!directionId) return
-  void submit(async () => {
-    await moveLearningResource(id, directionId)
-    await router.replace({ name: 'learning', query: { resource: id } })
   })
 }
 
-async function directionDeleted(id: number) {
-  if (direction.value?.id === id) await router.replace({ name: 'learning' })
+function submitResource() {
+  const { id, ...values } = resourceForm.value!
+  void save(async () => {
+    const item = await saveResource(values, id)
+    resourceForm.value = undefined
+    await router.replace({ name: 'learning', query: id ? { resource: item.id } : { direction: item.directionId } })
+  })
+}
+
+function moveHere(id: number) {
+  const directionId = direction.value!.id
+  void save(async () => {
+    await moveLearningResource(id, directionId)
+    moving.value = false
+  })
+}
+
+async function removeDirection(item: Collection, anchor: HTMLElement) {
+  const along = inDirection(item.id).length
+  if (!await confirmDelete({
+    name: item.name, description: t('learning.deleteDirectionNote'), anchor, record: { resource: 'learning-directions', id: item.id },
+    details: along ? [t('learning.resourceCount', { n: along })] : undefined,
+  })) return
+  if (chosen.value?.id === item.id) await router.replace({ name: 'learning' })
   await load()
 }
 
-async function resourceDeleted(id: number, directionId: number) {
-  if (resource.value?.id === id) await router.replace({ name: 'learning', query: { direction: directionId } })
+async function removeResource(item: LearningResource, anchor: HTMLElement) {
+  if (!await confirmDelete({
+    name: item.name, description: t('learning.deleteResourceNote'), anchor, record: { resource: 'learning-resources', id: item.id },
+  })) return
+  if (resource.value?.id === item.id) await router.replace({ name: 'learning', query: { direction: item.directionId } })
   await load()
 }
 </script>
 
 <template>
-  <header class="page-header"><h1>终身学习</h1></header>
-  <div v-if="loadingError" class="load-error">
-    <p class="error-message" role="alert">{{ loadingError }}</p>
-    <button class="secondary-button" type="button" @click="load">重新加载</button>
-  </div>
-  <p v-else-if="!data" class="loading" role="status">正在读取学习资料…</p>
-  <div v-if="data" class="planning-view">
-    <section class="panel planning-panel" aria-label="学习方向">
-      <div class="planning-header">
-        <h2>学习方向</h2>
-        <AddButton label="新建学习方向" @click="openDirection()" />
-      </div>
-      <ul v-if="data.directions.length" class="planning-menu">
-        <li v-for="item in data.directions" :key="item.id">
-          <RouterLink :to="{ name: 'learning', query: { direction: item.id } }" :aria-current="item.id === direction?.id ? 'true' : undefined">
-            {{ item.name }}
-          </RouterLink>
-        </li>
-      </ul>
-      <p v-else class="planning-empty">创建学习方向后，可以在名下保存资料和笔记。</p>
-      <TaskProgress
-        v-if="!direction && data.directions.length" label="全部学习资料完成进度"
-        :completed="completedResources" :total="progressResources.length" unit="份" empty="还没有学习资料。"
-      />
-    </section>
-    <section v-if="direction" class="panel planning-panel" aria-label="方向详情">
-      <div class="planning-header">
-        <h2>{{ direction.name }}</h2>
-        <div class="planning-actions">
-          <button class="secondary-button" type="button" @click="openDirection(direction)">编辑方向</button>
-          <DeleteRecordButton
-            :key="direction.id" resource="learning-directions" :id="direction.id" label="删除学习方向" :name="direction.name" :disabled="saving"
-            details="此方向下的学习资料也会删除。已安排的学习行动会保留在首页的对应日期，归为临时事项。"
-            @deleted="directionDeleted(direction.id)"
+  <PageHeader :title="t('nav.learning')" />
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+    <template v-if="data">
+      <Panel v-if="!data.directions.length">
+        <EmptyState icon="book" :title="t('learning.noDirections')" :description="t('learning.noDirectionsHint')">
+          <Button variant="primary" icon="plus" @click="openDirection()">{{ t('learning.newDirection') }}</Button>
+        </EmptyState>
+      </Panel>
+      <MasterDetail
+        v-else :open="Boolean(chosen)" :nested="Boolean(resource)"
+        :back="{ name: 'learning', query: { direction: resource?.directionId } }" :back-label="resource ? direction!.name : t('learning.directions')"
+      >
+        <template #list>
+          <Panel :title="t('learning.directions')">
+            <template #actions><AddMenu :label="t('learning.newDirection')" :items="[{ label: t('learning.newDirection'), run: () => openDirection() }]" /></template>
+            <TaskProgress v-if="isCompact" :label="t('learning.allProgress')" :completed="learned(data.resources)" :total="data.resources.length" />
+            <RowList>
+              <Row
+                v-for="item in data.directions" :key="item.id" :title="item.name" :to="{ name: 'learning', query: { direction: item.id } }" :current="item.id === direction?.id && !isCompact"
+              ><template #meta><span>{{ t('learning.resourceCount', { n: inDirection(item.id).length }) }}</span></template></Row>
+            </RowList>
+          </Panel>
+        </template>
+
+        <template v-if="resource">
+          <Panel ref="resource-panel" :title="resource.name" :note="t(`learning.kind.${resource.kind}`)">
+            <template #actions>
+              <RowActions
+                visible :name="resource.name" :disabled="saving" :items="[
+                  { label: t('learning.editResource'), icon: 'edit', run: () => openResource(resource) },
+                  { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void removeResource(resource!, anchor) },
+                ]"
+              />
+            </template>
+            <div>
+              <SegmentedControl
+                :label="t('learning.stateLabel')" :options="stateOptions" :model-value="resource.status"
+                @update:model-value="change(() => setResourceStatus(resource!.id, $event))"
+              />
+            </div>
+            <Facts :items="[{ label: t('learning.notes'), value: resource.notes }, { label: t('learning.application'), value: resource.application }]" />
+          </Panel>
+          <LibraryActions
+            :key="resource.id" :today="data.today" :source="{ kind: 'learning', resourceId: resource.id }"
+            :actions="data.actions.filter((action) => action.resourceId === resource?.id)" :add-label="t('learning.planAction')" @updated="load"
           />
-          <AddButton label="添加资料" @click="openResource()" />
-        </div>
-      </div>
-      <p v-if="direction.description" class="planning-empty">{{ direction.description }}</p>
-      <TaskProgress
-        label="本方向学习资料完成进度" :completed="completedResources" :total="resources.length"
-        unit="份" empty="此方向还没有学习资料。"
-      />
-      <MoveRecordForm
-        :key="direction.id" label="其他方向的资料" button="移入现有资料"
-        :choices="otherResources" :saving="saving" @move="moveResource"
-      />
-      <div v-if="resources.length" class="record-board" aria-label="学习资料看板" role="group">
-        <section v-for="(label, status) in resourceStates" :key="status" class="record-board-column" :aria-label="label">
-          <h3>{{ label }}</h3>
-          <p v-if="!resources.some((item) => item.status === status)" class="planning-meta">暂无资料</p>
-          <ul v-else class="planning-menu">
-            <li v-for="item in resources.filter((resource) => resource.status === status)" :key="item.id">
-              <RouterLink :to="{ name: 'learning', query: { resource: item.id } }" :aria-current="item.id === resource?.id ? 'true' : undefined">
-                {{ item.name }} <span class="planning-meta">{{ resourceKinds[item.kind] }}</span>
-              </RouterLink>
-            </li>
-          </ul>
-        </section>
-      </div>
-      <article v-if="resource" class="planning-subsection">
-        <div class="planning-header">
-          <h3 ref="resource-heading" tabindex="-1">{{ resource.name }}</h3>
-          <div class="planning-actions">
-            <button class="secondary-button" type="button" @click="openResource(resource)">编辑资料</button>
-            <DeleteRecordButton
-              :key="resource.id" resource="learning-resources" :id="resource.id" label="删除学习资料" :name="resource.name" :disabled="saving"
-              details="已安排的学习行动会保留在首页的对应日期，归为临时事项。"
-              @deleted="resourceDeleted(resource.id, resource.directionId)"
+        </template>
+
+        <Panel v-else-if="direction" :title="direction.name">
+          <template #actions>
+            <RowActions
+              visible :name="direction.name" :disabled="saving" :items="[
+                { label: t('learning.editDirection'), icon: 'edit', run: () => openDirection(direction) },
+                { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void removeDirection(direction!, anchor) },
+              ]"
             />
+            <AddMenu
+              :label="t('learning.addResource')" :items="[
+                { label: t('learning.newResource'), icon: 'plus', run: () => openResource() },
+                ...(movable?.length ? [{ label: t('learning.moveIn'), icon: 'moveIn' as const, run: () => { moving = true } }] : []),
+              ]"
+            />
+          </template>
+          <p v-if="direction.description" class="whitespace-pre-wrap text-muted-foreground">{{ direction.description }}</p>
+          <TaskProgress :label="t('learning.directionProgress')" :completed="learned(resources)" :total="resources.length" />
+          <div v-if="resources.length" class="grid gap-x-4 gap-y-3 md:grid-cols-3">
+            <section
+              v-for="state in resourceStates" :key="state" :aria-label="t(`learning.state.${state}`)"
+              :class="{ 'max-md:hidden': !resources.some((item) => item.status === state) }"
+            >
+              <h3 class="mb-0.5 text-caption text-muted-foreground">{{ t(`learning.state.${state}`) }}</h3>
+              <RowList>
+                <Row
+                  v-for="item in resources.filter(({ status }) => status === state)" :key="item.id" :title="item.name" :done="state === 'completed'"
+                  :to="{ name: 'learning', query: { resource: item.id } }"
+                ><template #meta><span>{{ t(`learning.kind.${item.kind}`) }}</span></template></Row>
+              </RowList>
+              <p v-if="!resources.some((item) => item.status === state)" class="py-1 text-faint-foreground">{{ t('learning.emptyState') }}</p>
+            </section>
           </div>
-        </div>
-        <dl class="planning-facts">
-          <dt>学习状态</dt><dd>{{ resourceStates[resource.status] }}</dd>
-          <template v-if="resource.notes"><dt>学习笔记</dt><dd>{{ resource.notes }}</dd></template>
-          <template v-if="resource.application"><dt>应用与成果</dt><dd>{{ resource.application }}</dd></template>
-        </dl>
-        <LibraryActions
-          :key="resource.id" :today="data.today" :source="{ kind: 'learning', resourceId: resource.id }"
-          :actions="data.actions.filter((action) => action.resourceId === resource?.id)"
-          label="安排学习行动" @updated="load"
-        />
-      </article>
-    </section>
-    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-    <FormDialog
-      :open="Boolean(directionForm)" :title="directionForm?.id ? '编辑学习方向' : '新建学习方向'" submit-label="保存学习方向"
-      :busy="saving" :error="formError" @submit="submitDirection" @close="directionForm = undefined"
-    >
-      <template v-if="directionForm">
-        <label>方向名称<input v-model="directionForm.name" maxlength="200" required /></label>
-        <label>方向说明<textarea v-model="directionForm.description" rows="2" maxlength="2000" /></label>
-      </template>
-    </FormDialog>
-    <FormDialog
-      :open="Boolean(resourceForm)" :title="resourceForm?.id ? '编辑资料' : '添加资料'" submit-label="保存资料"
-      :busy="saving" :error="formError" @submit="submitResource" @close="resourceForm = undefined"
-    >
-      <template v-if="resourceForm">
-        <label>资料名称<input v-model="resourceForm.name" maxlength="200" required /></label>
-        <label>所属学习方向
-          <select v-model="resourceForm.directionId" :disabled="saving">
-            <option v-for="item in data.directions" :key="item.id" :value="item.id">{{ item.name }}</option>
-          </select>
-        </label>
-        <label>资料类型<select v-model="resourceForm.kind"><option v-for="(label, key) in resourceKinds" :key="key" :value="key">{{ label }}</option></select></label>
-        <label>学习状态<select v-model="resourceForm.status"><option v-for="(label, key) in resourceStates" :key="key" :value="key">{{ label }}</option></select></label>
-        <label>学习笔记<textarea v-model="resourceForm.notes" rows="4" maxlength="8000" /></label>
-        <label>应用与成果<textarea v-model="resourceForm.application" rows="3" maxlength="8000" /></label>
-      </template>
-    </FormDialog>
-  </div>
+          <EmptyState v-else icon="book" :title="t('learning.noResources')" :description="t('learning.noResourcesHint')">
+            <Button icon="plus" @click="openResource()">{{ t('learning.newResource') }}</Button>
+          </EmptyState>
+        </Panel>
+      </MasterDetail>
+
+      <RecordPicker :open="moving" :title="t('learning.moveIn')" :items="movable" :empty="t('learning.nothingToMove')" :busy="saving" :error="formError" @pick="moveHere" @close="moving = false" />
+      <FormDialog
+        :open="Boolean(directionForm)" :title="t(directionForm?.id ? 'learning.editDirection' : 'learning.newDirection')" :submit-label="t('learning.saveDirection')"
+        :busy="saving" :error="formError" @submit="submitDirection" @close="directionForm = undefined"
+      >
+        <template v-if="directionForm">
+          <Field :label="t('learning.directionName')"><Input v-model="directionForm.name" maxlength="200" required autofocus /></Field>
+          <Field :label="t('learning.directionNote')" optional><Textarea v-model="directionForm.description" rows="2" maxlength="2000" /></Field>
+        </template>
+      </FormDialog>
+      <FormDialog
+        :open="Boolean(resourceForm)" :title="t(resourceForm?.id ? 'learning.editResource' : 'learning.newResource')" :submit-label="t('learning.saveResource')"
+        :busy="saving" :error="formError" @submit="submitResource" @close="resourceForm = undefined"
+      >
+        <template v-if="resourceForm">
+          <Field :label="t('learning.resourceName')"><Input v-model="resourceForm.name" maxlength="200" required autofocus /></Field>
+          <Field :label="t('learning.kindLabel')" group><SegmentedControl v-model="resourceForm.kind" :label="t('learning.kindLabel')" :options="kindOptions" /></Field>
+          <Field :label="t('learning.stateLabel')" group><SegmentedControl v-model="resourceForm.status" :label="t('learning.stateLabel')" :options="stateOptions" /></Field>
+          <Field v-if="data.directions.length > 1" :label="t('learning.direction')">
+            <Select v-model="resourceForm.directionId" :options="data.directions.map(({ id, name }) => ({ value: id, label: name }))" />
+          </Field>
+          <Field :label="t('learning.notes')" optional><Textarea v-model="resourceForm.notes" rows="4" maxlength="8000" /></Field>
+          <Field :label="t('learning.application')" optional><Textarea v-model="resourceForm.application" rows="3" maxlength="8000" /></Field>
+        </template>
+      </FormDialog>
+    </template>
+  </AsyncContent>
 </template>

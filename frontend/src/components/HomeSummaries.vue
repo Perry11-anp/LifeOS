@@ -1,21 +1,25 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import type { RouteLocationRaw } from 'vue-router'
-import AppIcon from './AppIcon.vue'
-import type { Read } from '../api'
-import { readCareer } from '../career'
-import type { Contact } from '../career'
-import { healthKinds, healthValue, readHealth } from '../health'
-import type { HealthRecord } from '../health'
-import { dashboardRecordKey } from '../home-source'
-import { readHobbies, readLearning, readMoments, resourceKinds } from '../library'
-import { monthGoalLink, readPlanning, readPractice } from '../planning'
-import type { PlanningData, PracticeData } from '../planning'
-import { readSettings, summaryModules } from '../settings'
-import type { SummaryModule } from '../settings'
-import { money, monthLabel, readWealthSummary, wealthMonthLink } from '../wealth'
-import type { WealthSummary } from '../wealth'
+import type { Read } from '@/api'
+import { Icon } from '@/components/ui/icon'
+import { Progress } from '@/components/ui/progress'
+import { Skeleton } from '@/components/ui/skeleton'
+import { readCareer } from '@/career'
+import type { Contact } from '@/career'
+import { healthValue, readHealth } from '@/health'
+import { dashboardRecordKey } from '@/home-source'
+import { t } from '@/i18n'
+import { formatDate, formatMinutes, formatMonth, shortMonthName } from '@/i18n/format'
+import { readHobbies, readLearning, readMoments } from '@/library'
+import { monthGoalLink, readPlanning, readPractice } from '@/planning'
+import type { PlanningData, PracticeData } from '@/planning'
+import { pageIcon } from '@/navigation'
+import { readSettings, summaryModules } from '@/settings'
+import type { SummaryModule } from '@/settings'
+import { money, readWealthSummary, wealthMonthLink } from '@/wealth'
+import type { WealthSummary } from '@/wealth'
 
 interface ModuleSummary {
   description: string
@@ -25,11 +29,11 @@ interface ModuleSummary {
   caption?: string
   headline?: string
   progress?: { label: string; completed: number; total: number }
-  metric?: { value: string; label: string }
+  metric?: { value: string; label?: string }
   followUp?: { date: string; overdue: boolean }
 }
 
-const emit = defineEmits<{ availability: [available: boolean]; settled: [] }>()
+const emit = defineEmits<{ settled: [] }>()
 const visible = ref<SummaryModule[]>([])
 const planning = ref<PlanningData>()
 const practice = ref<PracticeData>()
@@ -76,113 +80,112 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
 
   return {
     dreams: goals ? {
-      metric: { value: String(goals.dreams.length), label: '项理想' },
-      headline: goals.dreams.length ? undefined : '暂无人生理想',
-      description: goals.dreams.length ? goals.dreams[0].title : '记录一项人生理想',
+      metric: { value: String(goals.dreams.length), label: t('summary.dreams.count') },
+      headline: goals.dreams.length ? undefined : t('summary.dreams.none'),
+      description: goals.dreams.length ? goals.dreams[0].title : t('summary.dreams.start'),
       empty: !goals.dreams.length,
-    } : { description: '记录一项人生理想' },
+    } : { description: t('summary.dreams.start') },
     'annual-plan': goals ? {
-      caption: '本年目标',
+      caption: t('summary.plan.caption'),
       empty: !totalGoals,
-      headline: totalGoals ? undefined : '暂无年度目标',
+      headline: totalGoals ? undefined : t('summary.plan.none'),
       description: firstMonthGoal
-        ? `本月 ${monthGoals.length} 项月目标` +
-          (monthActions.length ? ` · ${monthActions.filter((action) => action.completed).length}/${monthActions.length} 项行动已完成` : '')
-        : totalGoals ? '本月还没有月目标' : '从今年想完成的事开始',
-      progress: totalGoals ? { label: '年度目标完成进度', completed: completedGoals, total: totalGoals } : undefined,
-      action: firstMonthGoal ? '查看本月目标' : undefined,
+        ? [
+          t('summary.plan.month', { n: monthGoals.length }),
+          monthActions.length && t('summary.plan.monthActions', {
+            completed: monthActions.filter((action) => action.completed).length, total: monthActions.length,
+          }),
+        ].filter(Boolean).join(' · ')
+        : t(totalGoals ? 'summary.plan.noMonth' : 'summary.plan.start'),
+      progress: totalGoals ? { label: t('summary.plan.progress'), completed: completedGoals, total: totalGoals } : undefined,
+      action: firstMonthGoal ? t('summary.plan.open') : undefined,
       to: firstMonthGoal ? {
         ...monthGoalLink(firstMonthGoal.id, goals.year), state: { [dashboardRecordKey]: true },
       }
         : { name: 'annual-plan', query: { year: goals.year, new: totalGoals ? undefined : 'goal' } },
-    } : { description: '目标进度暂不可用' },
+    } : { description: t('summary.plan.unavailable') },
     career: careerData ? {
-      caption: overdue ? '跟进已逾期' : '待跟进',
+      caption: t(overdue ? 'summary.career.overdue' : 'summary.career.next'),
       empty: !nextContact && !activeProjects,
-      headline: nextContact?.name ?? (activeProjects ? '暂无跟进安排' : '暂无项目和联系人'),
-      description: nextContact ? `${followUps.length} 项待跟进 · ${activeProjects} 个项目进行中`
-        : activeProjects ? `${activeProjects} 个项目进行中` : '管理项目和联系人',
+      headline: nextContact?.name ?? t(activeProjects ? 'summary.career.noFollowUp' : 'summary.career.none'),
+      description: [
+        nextContact && t('summary.career.followUps', { n: followUps.length }),
+        activeProjects && t('summary.career.active', { n: activeProjects }),
+      ].filter(Boolean).join(' · ') || t('summary.career.start'),
       followUp: nextContact ? { date: nextContact.nextDate, overdue } : undefined,
-      action: nextContact ? '查看跟进' : undefined,
+      action: nextContact ? t('summary.career.open') : undefined,
       to: nextContact
         ? {
           name: 'career', query: { contact: nextContact.id, action: nextContact.actionId ?? undefined },
           state: { [dashboardRecordKey]: true },
         }
         : undefined,
-    } : { description: '跟进安排暂不可用' },
+    } : { description: t('summary.career.unavailable') },
     health: {
       caption: featuredHealth
-        ? featuredHealth.kind === 'weight' ? '当前体重' : featuredHealth.name || `最近${healthKinds[featuredHealth.kind]}`
+        ? featuredHealth.kind === 'weight' ? t('summary.health.weight')
+          : featuredHealth.name || t('summary.health.latest', { kind: t(`health.kind.${featuredHealth.kind}`) })
         : undefined,
-      metric: featuredHealth ? healthMetric(featuredHealth) : undefined,
-      headline: featuredHealth ? undefined : '暂无健康数据',
-      description: featuredHealth ? `记录于 ${featuredHealth.date}` : '记录第一条健康数据',
+      metric: featuredHealth ? healthValue(featuredHealth) : undefined,
+      headline: featuredHealth ? undefined : t('summary.health.none'),
+      description: featuredHealth ? t('summary.health.recorded', { date: formatDate(featuredHealth.date) }) : t('summary.health.start'),
       to: lastHealth ? undefined : { name: 'health', query: { record: 'new' } },
       empty: !lastHealth,
     },
     wealth: {
-      caption: wealth.value?.month ? '净资产' : undefined,
-      metric: wealth.value?.month ? { value: money(wealth.value.netWorth), label: '' } : undefined,
-      headline: wealth.value?.month ? undefined : '暂无月度盘点',
-      description: wealth.value?.month ? `${monthLabel(wealth.value.month)}盘点` : '填写第一次月度盘点',
+      caption: wealth.value?.month ? t('summary.wealth.caption') : undefined,
+      metric: wealth.value?.month ? { value: money(wealth.value.netWorth) } : undefined,
+      headline: wealth.value?.month ? undefined : t('summary.wealth.none'),
+      description: wealth.value?.month ? t('summary.wealth.month', { month: formatMonth(wealth.value.month) }) : t('summary.wealth.start'),
       to: wealth.value?.month ? wealthMonthLink(wealth.value.month) : undefined,
       empty: !wealth.value?.month,
     },
     practice: {
-      caption: mostRecent ? '最近练习' : undefined,
-      headline: mostRecent?.title ?? '暂无练习记录',
+      caption: mostRecent ? t('summary.practice.caption') : undefined,
+      headline: mostRecent?.title ?? t('summary.practice.none'),
       description: mostRecent?.result
-        ? [`${mostRecent.result.minutes} 分钟`, mostRecent.result.feedback].filter(Boolean).join(' · ')
-        : '记录第一次练习',
+        ? [formatMinutes(mostRecent.result.minutes), mostRecent.result.feedback].filter(Boolean).join(' · ')
+        : t('summary.practice.start'),
       to: mostRecent ? { name: 'practice', query: { action: mostRecent.id } } : { name: 'practice', query: { record: 'new' } },
       empty: !mostRecent,
     },
     learning: learning.value ? {
-      caption: ongoingResource ? `在学 · ${resourceKinds[ongoingResource.kind]}` : '学习进度',
+      caption: ongoingResource ? t('summary.learning.active', { kind: t(`learning.kind.${ongoingResource.kind}`) }) : t('summary.learning.caption'),
       empty: !resources.length && !learning.value.directions.length,
-      headline: ongoingResource?.name ?? (learning.value.directions.length ? '暂无在学资料' : '暂无学习方向'),
-      description: resources.length ? `在学 ${studying.length} 项 · 已学完 ${learned}/${resources.length} 项`
-        : learning.value.directions.length ? `${learning.value.directions.length} 个学习方向` : '建立第一个学习方向',
-      progress: resources.length ? { label: '学习资料完成进度', completed: learned, total: resources.length } : undefined,
-      action: ongoingResource ? '继续学习' : undefined,
+      headline: ongoingResource?.name ?? t(learning.value.directions.length ? 'summary.learning.noActive' : 'summary.learning.none'),
+      description: resources.length ? t('summary.learning.count', { active: studying.length, learned, total: resources.length })
+        : learning.value.directions.length ? t('summary.learning.directions', { n: learning.value.directions.length }) : t('summary.learning.start'),
+      progress: resources.length ? { label: t('summary.learning.progress'), completed: learned, total: resources.length } : undefined,
+      action: ongoingResource ? t('summary.learning.open') : undefined,
       to: ongoingResource ? {
         name: 'learning', query: { resource: ongoingResource.id }, state: { [dashboardRecordKey]: true },
       } : undefined,
-    } : { description: '学习进度暂不可用' },
+    } : { description: t('summary.learning.unavailable') },
     hobbies: {
-      caption: lastHobby ? (lastHobby.kind === 'work' ? '最近作品' : '最近活动') : undefined,
-      headline: lastHobby?.name ?? '暂无作品或活动',
-      description: lastHobby ? [lastHobby.date, hobbyName].filter(Boolean).join(' · ') : '收藏作品或记录一次活动',
+      caption: lastHobby ? t(`summary.hobbies.${lastHobby.kind}`) : undefined,
+      headline: lastHobby?.name ?? t('summary.hobbies.none'),
+      description: lastHobby ? [formatDate(lastHobby.date), hobbyName].filter(Boolean).join(' · ') : t('summary.hobbies.start'),
       to: lastHobby ? { name: 'hobbies', query: { hobby: lastHobby.hobbyId } } : undefined,
       empty: !lastHobby,
     },
     moments: {
-      caption: lastMoment ? '最近时刻' : undefined,
-      headline: lastMoment?.title ?? '暂无重要时刻',
+      caption: lastMoment ? t('summary.moments.caption') : undefined,
+      headline: lastMoment?.title ?? t('summary.moments.none'),
       description: lastMoment
-        ? [lastMoment.date ?? `${lastMoment.year} 年`, lastMoment.significance].filter(Boolean).join(' · ')
-        : '记录一个值得回看的时刻',
+        ? [lastMoment.date ? formatDate(lastMoment.date) : lastMoment.year, lastMoment.significance].filter(Boolean).join(' · ')
+        : t('summary.moments.start'),
       to: lastMoment ? { name: 'moments', query: { year: lastMoment.year } } : undefined,
       empty: !lastMoment,
     },
   }
 })
 
-function healthMetric(record: HealthRecord) {
-  const [value, label] = healthValue(record).split(' ')
-  return { value, label }
-}
-
 // Every module keeps its sidebar position and the same tile size, so the grid stays even as data arrives.
-const cards = computed(() => summaryModules.flatMap((module) => {
-  const name = module.name
+const cards = computed(() => summaryModules.flatMap((name) => {
   if (!visible.value.includes(name)) return []
   const { to = { name }, empty = false, ...summary } = summaries.value[name]
-  return [{ ...module, ...summary, to, empty }]
+  return [{ name, ...summary, to, empty }]
 }))
-const available = computed(() => !loading.value && (cards.value.length > 0 || Boolean(error.value)))
-watch(available, (value) => emit('availability', value), { immediate: true })
 
 // Shows the module's earlier data at once, then the latest. Resolves to the error message of a failed read,
 // so a hidden module's failure is never reported.
@@ -229,331 +232,45 @@ onMounted(loadSummaries)
 </script>
 
 <template>
-  <section
-    v-if="loading || available" id="home-module-summary" class="home-summaries"
-    aria-label="模块摘要" tabindex="-1"
-  >
-    <h2>板块入口</h2>
-    <p v-if="loading" class="loading" role="status">正在读取板块摘要…</p>
-    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-    <div v-if="!loading" class="summary-grid">
+  <section v-if="loading || cards.length || error" class="@container grid gap-3" :aria-label="t('home.boards')">
+    <h2 class="mt-2 text-heading">{{ t('home.boards') }}</h2>
+    <p v-if="error" class="text-destructive" role="alert">{{ error }}</p>
+    <!-- One tile size for every page: three columns, two on narrow screens, one only where two would cramp. -->
+    <div class="grid gap-3 max-md:gap-2 @min-[330px]:grid-cols-2 @min-[720px]:grid-cols-3">
+      <template v-if="loading"><Skeleton v-for="tile in 6" :key="tile" class="min-h-28 rounded-card" /></template>
       <RouterLink
-        v-for="card in cards" :key="card.name" :to="card.to" class="summary-card"
-        :class="{ 'is-empty': card.empty }" :data-module="card.name"
+        v-for="card in cards" v-else :key="card.name" :to="card.to" :data-module="card.name"
+        class="group focus-ring flex min-h-28 min-w-0 flex-col justify-between gap-2 rounded-card bg-card p-(--card-padding) glass transition-[box-shadow,translate,scale] duration-(--duration) hover:-translate-y-0.5 hover:shadow-card active:scale-98 max-md:p-2.5"
       >
-        <div class="summary-head">
-          <AppIcon :name="card.icon" class="summary-icon" />
-          <h3>{{ card.label }}</h3>
-          <span class="summary-go"><span v-if="card.action" class="summary-go-label">{{ card.action }}</span><AppIcon name="chevronRight" /></span>
+        <div class="flex min-w-0 items-center gap-1 text-caption">
+          <Icon :name="pageIcon[card.name]" class="text-primary-ink" />
+          <h3 class="min-w-0 flex-1 truncate">{{ t(`nav.${card.name}`) }}</h3>
+          <span v-if="card.action" class="truncate text-muted-foreground max-md:hidden">{{ card.action }}</span>
+          <Icon name="chevronRight" class="text-faint-foreground transition-[translate] group-hover:translate-x-0.5" />
         </div>
-        <div v-if="card.empty" class="summary-copy">
-          <p class="summary-headline summary-missing">{{ card.headline }}</p>
-          <p class="summary-start"><AppIcon name="plus" />{{ card.description }}</p>
+        <div v-if="card.empty" class="grid gap-0.5">
+          <p class="font-medium text-muted-foreground">{{ card.headline }}</p>
+          <p class="flex items-start gap-0.5 text-caption text-primary-ink"><Icon name="plus" />{{ card.description }}</p>
         </div>
-        <div v-else class="summary-body">
-          <div class="summary-copy">
-            <p v-if="card.caption" class="summary-caption">{{ card.caption }}</p>
-            <p v-if="card.metric" class="summary-metric">
-              <strong>{{ card.metric.value }}<span>{{ card.metric.label }}</span></strong>
+        <div v-else class="flex items-end justify-between gap-2">
+          <div class="grid min-w-0 gap-0.5">
+            <p v-if="card.caption" class="text-caption text-muted-foreground">{{ card.caption }}</p>
+            <p v-if="card.metric" class="text-heading font-semibold tabular-nums wrap-anywhere">
+              {{ card.metric.value }}<span v-if="card.metric.label" class="ml-0.5 text-caption font-normal tracking-normal text-muted-foreground">{{ card.metric.label }}</span>
             </p>
-            <p v-else-if="card.name === 'annual-plan' && card.progress" class="summary-metric">
-              <strong>{{ card.progress.completed }}<span> / {{ card.progress.total }}</span></strong>
-              <span>项目标已完成</span>
+            <p v-else-if="card.name === 'annual-plan' && card.progress" class="text-heading font-semibold tabular-nums">
+              {{ card.progress.completed }}<span class="ml-0.5 text-caption font-normal tracking-normal text-muted-foreground">/ {{ card.progress.total }} {{ t('summary.plan.completed') }}</span>
             </p>
-            <p v-else-if="card.headline" class="summary-headline">{{ card.headline }}</p>
-            <p v-if="card.description" class="summary-description">{{ card.description }}</p>
+            <p v-else-if="card.headline" class="line-clamp-2 font-semibold">{{ card.headline }}</p>
+            <p v-if="card.description" class="line-clamp-2 text-caption text-muted-foreground">{{ card.description }}</p>
           </div>
-          <time v-if="card.followUp" :datetime="card.followUp.date" class="follow-up-date" :class="{ overdue: card.followUp.overdue }">
-            <span class="sr-only">{{ card.followUp.date }}</span>
-            <span aria-hidden="true">{{ Number(card.followUp.date.slice(5, 7)) }} 月</span>
-            <strong aria-hidden="true">{{ card.followUp.date.slice(8, 10) }}</strong>
-          </time>
+          <time
+            v-if="card.followUp" :datetime="card.followUp.date"
+            class="grid shrink-0 justify-items-center rounded-control bg-accent px-1.5 py-0.5 text-micro max-md:hidden" :class="{ 'bg-destructive-soft text-destructive': card.followUp.overdue }"
+          >{{ shortMonthName(card.followUp.date) }}<strong class="text-lead leading-3 tabular-nums">{{ Number(card.followUp.date.slice(8)) }}</strong></time>
         </div>
-        <progress
-          v-if="card.progress" class="summary-progress"
-          :aria-label="card.progress.label" :value="card.progress.completed" :max="card.progress.total"
-        />
+        <Progress v-if="card.progress" :label="card.progress.label" :value="card.progress.completed" :max="card.progress.total" />
       </RouterLink>
     </div>
   </section>
 </template>
-
-<style scoped>
-.home-summaries {
-  container: summaries / inline-size;
-  margin-top: var(--space-8);
-  scroll-margin-top: 80px;
-}
-
-.home-summaries h2 {
-  margin-bottom: var(--space-4);
-  font-size: var(--heading-size);
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-
-.home-summaries > .error-message {
-  margin-bottom: var(--space-3);
-}
-
-/* One tile size for every module: three columns, two on narrow screens, one only where two would cramp. */
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
-.summary-card {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-width: 0;
-  min-height: 148px;
-  padding: var(--space-5);
-  border-radius: var(--radius-card);
-  background-color: var(--surface);
-  box-shadow: var(--glass-rim), var(--shadow-glass);
-  color: var(--ink);
-  text-decoration: none;
-  -webkit-tap-highlight-color: transparent;
-  transition:
-    box-shadow var(--duration) var(--ease),
-    transform var(--duration) var(--ease-spring);
-}
-
-.summary-card:hover,
-.summary-card:focus-visible {
-  box-shadow: var(--glass-rim), 0 2px 4px rgb(24 24 28 / 6%), 0 24px 48px -24px rgb(24 24 28 / 32%);
-  transform: translateY(-2px);
-}
-
-.summary-card:active {
-  transform: scale(0.985);
-}
-
-.summary-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.summary-icon {
-  flex-shrink: 0;
-  color: var(--accent-ink);
-}
-
-.summary-head h3 {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  font-size: var(--text-small);
-  font-weight: 600;
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Where the tile leads: a named destination when it goes deeper than the module page, otherwise just the chevron. */
-.summary-go {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 2px;
-  margin-inline-end: calc(var(--space-1) * -1);
-  color: var(--faint);
-  font-size: var(--text-caption);
-  font-weight: 500;
-  transition: color var(--duration-fast) var(--ease);
-}
-
-.summary-go .app-icon {
-  width: 18px;
-  height: 18px;
-  transition: transform var(--duration-fast) var(--ease);
-}
-
-.summary-card:hover .summary-go,
-.summary-card:focus-visible .summary-go {
-  color: var(--ink);
-}
-
-.summary-card:hover .summary-go .app-icon,
-.summary-card:focus-visible .summary-go .app-icon {
-  transform: translateX(2px);
-}
-
-.summary-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--space-3);
-}
-
-.summary-copy {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.summary-copy p {
-  text-wrap: pretty;
-}
-
-.summary-caption,
-.summary-description {
-  color: var(--muted);
-  font-size: var(--text-caption);
-  line-height: 1.45;
-}
-
-.summary-caption {
-  color: var(--faint);
-}
-
-.summary-description,
-.summary-headline {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-
-.summary-missing {
-  color: var(--faint);
-}
-
-.summary-headline {
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
-}
-
-.summary-metric {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-caption);
-}
-
-/* The figure scales with the tile, so long amounts still fit a phone's two-column grid. */
-.summary-metric strong {
-  color: var(--ink);
-  font-size: clamp(18px, 12cqi, 32px);
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-}
-
-.summary-metric strong span {
-  margin-inline-start: var(--space-1);
-  color: var(--faint);
-  font-size: var(--text-small);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.summary-progress {
-  width: 100%;
-}
-
-.follow-up-date {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 44px;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-md);
-  color: var(--ink);
-  background: var(--surface-selected);
-  font-size: 12px;
-  line-height: 1.2;
-}
-
-.follow-up-date strong {
-  font-size: 18px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.follow-up-date.overdue {
-  color: var(--error);
-  background: var(--error-surface);
-}
-
-/* A module with nothing recorded yet offers its first step instead of a figure. */
-.summary-start {
-  display: flex;
-  margin-top: 2px;
-  align-items: flex-start;
-  gap: var(--space-1);
-  color: var(--accent-ink);
-  font-size: var(--text-caption);
-  font-weight: 500;
-  line-height: 1.45;
-}
-
-.summary-start .app-icon {
-  flex-shrink: 0;
-  width: 16px;
-  height: 16px;
-  margin-top: 1px;
-}
-
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .summary-card {
-    background-color: var(--card-glass);
-    -webkit-backdrop-filter: var(--frost);
-    backdrop-filter: var(--frost);
-  }
-
-  .summary-card:hover {
-    background-color: var(--card-glass-hover);
-  }
-}
-
-@container summaries (max-width: 700px) {
-  .summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-3);
-  }
-}
-
-@container summaries (max-width: 560px) {
-  .summary-card {
-    gap: var(--space-3);
-    min-height: 128px;
-    padding: var(--space-4);
-  }
-
-  .summary-headline {
-    font-size: 15px;
-  }
-}
-
-/* Each tile is its own container: a narrow tile keeps the chevron and drops the destination's name. */
-@container (max-width: 240px) {
-  .summary-go-label {
-    display: none;
-  }
-}
-
-@container summaries (max-width: 300px) {
-  .summary-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .summary-card {
-    min-height: 0;
-  }
-}
-</style>

@@ -1,211 +1,150 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
-import AppUpdate from '../components/AppUpdate.vue'
-import SegmentedControl from '../components/SegmentedControl.vue'
-import {
-  notifyDataReplaced, previewBackup, readSettings, resetAllData, resetConfirmation, restoreBackup, saveSettings, summaryModules,
-} from '../settings'
-import type { SummaryModule } from '../settings'
-import { accent, accentOptions, setAccent, setThemePreference, themeOptions, themePreference } from '../theme'
-import { androidApp, cloudMode, lifeosFetch } from '../transport'
+import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
+import AppUpdate from '@/components/AppUpdate.vue'
+import { AsyncContent } from '@/components/ui/async-content'
+import { Button } from '@/components/ui/button'
+import { confirm } from '@/components/ui/confirm'
+import { FormDialog } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/field'
+import { FileInput } from '@/components/ui/file-input'
+import { Icon } from '@/components/ui/icon'
+import { Input } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Switch } from '@/components/ui/switch'
+import { toast } from '@/components/ui/toast'
+import { localePreference, setLocale, t } from '@/i18n'
+import type { LocalePreference } from '@/i18n'
+import { formatDateTime } from '@/i18n/format'
+import { pageIcon } from '@/navigation'
+import { notifyDataReplaced, previewBackup, readSettings, resetAllData, restoreBackup, saveSettings, summaryModules } from '@/settings'
+import type { SummaryModule } from '@/settings'
+import { accent, accents, setAccent, setThemePreference, themePreference, themes } from '@/theme'
+import { androidApp, cloudMode, lifeosFetch } from '@/transport'
 
+// ---------- Appearance ----------
+const accentLabel = useId()
+const themeOptions = computed(() => themes.map((value) => ({ value, label: t(`settings.theme.${value}`) })))
+// A language is named in itself, so it can be found from any other one.
+const languageOptions = computed<{ value: LocalePreference; label: string }[]>(() => [
+  { value: 'system', label: t('settings.theme.system') }, { value: 'zh-CN', label: '中文' }, { value: 'en', label: 'English' },
+])
+
+// ---------- Boards on the home page ----------
 const summaries = ref<SummaryModule[]>()
-const savedSummaries = ref<SummaryModule[]>([])
-const loading = ref(true)
-const saving = ref(false)
-const settingsError = ref('')
-const settingsNotice = ref('')
-
-const picker = ref<HTMLInputElement>()
-const selectedFile = ref<File>()
-const preview = ref<Awaited<ReturnType<typeof previewBackup>>>()
-const operation = ref<'export' | 'preview' | 'restore' | 'reset'>()
-const backupError = ref('')
-const backupNotice = ref('')
-const exportTime = computed(() => preview.value && new Date(preview.value.exportedAt).toLocaleString('zh-CN'))
-const backupOperation = computed(() => operation.value === 'reset' ? undefined : operation.value)
-const replacingData = computed(() => operation.value === 'restore' || operation.value === 'reset')
-const accentName = computed(() => accentOptions.find((option) => option.value === accent.value)?.label)
-
-const resetOpen = ref(false)
-const resetText = ref('')
-const resetError = ref('')
-const resetNotice = ref('')
-const resetButton = ref<HTMLButtonElement>()
-const resetInput = ref<HTMLInputElement>()
-const resetBusy = computed(() => loading.value || saving.value || !!operation.value)
-const canReset = computed(() => !resetBusy.value && resetText.value === resetConfirmation)
-// The web pages are always the deployed version; only the Android and Windows apps have updates to install.
-const androidUpdate = androidApp && !__LIFEOS_PUBLIC__
-const windowsVersion = ref<string>()
-const summariesChanged = computed(() => summaries.value && (
-  summaries.value.length !== savedSummaries.value.length
-  || summaries.value.some((module) => !savedSummaries.value.includes(module))
-))
-const refreshBlock = computed(() => {
-  if (resetBusy.value) return '请等待当前操作完成。'
-  if (resetOpen.value || selectedFile.value) return '请先完成或取消当前的数据操作。'
-  if (summariesChanged.value) return '请先保存首页摘要设置。'
-  return ''
-})
-
-function showSavedSettings(homeSummaries: SummaryModule[]) {
-  summaries.value = homeSummaries
-  savedSummaries.value = [...homeSummaries]
-}
+const loadError = ref('')
+let savedSummaries: SummaryModule[] = []
+let queue: Promise<unknown> = Promise.resolve()
 
 async function loadSettings() {
-  loading.value = true
-  settingsError.value = ''
+  loadError.value = ''
   try {
-    showSavedSettings((await readSettings()).homeSummaries)
-  } catch (error) {
-    settingsError.value = (error as Error).message
-  } finally {
-    loading.value = false
+    summaries.value = savedSummaries = (await readSettings()).homeSummaries
+  } catch (cause) {
+    loadError.value = (cause as Error).message
   }
 }
 
-async function submitSettings() {
-  if (!summaries.value || saving.value || replacingData.value) return
-  saving.value = true
-  settingsError.value = ''
-  settingsNotice.value = ''
-  try {
-    showSavedSettings((await saveSettings(summaries.value)).homeSummaries)
-    settingsNotice.value = '已保存首页摘要设置。'
-  } catch (error) {
-    settingsError.value = (error as Error).message
-  } finally {
-    saving.value = false
-  }
+// The switch moves at once. Saves follow one another, so the last one sent is also the last one kept.
+function toggleSummary(module: SummaryModule, on: boolean) {
+  const next = summaryModules.filter((name) => name === module ? on : summaries.value?.includes(name))
+  summaries.value = next
+  queue = queue.then(() => saveSettings(next)).then(
+    ({ homeSummaries }) => { savedSummaries = homeSummaries },
+    (cause: Error) => {
+      summaries.value = savedSummaries
+      toast(cause.message, { error: true })
+    },
+  )
 }
 
-async function downloadBackup() {
-  if (operation.value) return
+// ---------- Backup ----------
+const operation = ref<'export' | 'preview' | 'reset'>()
+const picker = useTemplateRef('picker')
+const chosenFile = ref<File>()
+
+async function exportBackup() {
   operation.value = 'export'
-  backupError.value = ''
-  backupNotice.value = ''
   try {
     if (cloudMode && androidApp) {
-      const session = await lifeosFetch('/api/health')
-      if (!session.ok) throw new Error('无法验证当前设备的访问权限，请重试。')
+      if (!(await lifeosFetch('/api/health')).ok) throw new Error(t('settings.deviceRefused'))
       const link = document.createElement('a')
       link.href = '/api/backup?native=1'
       link.click()
       return
     }
     const response = await lifeosFetch('/api/backup')
-    if (!response.ok) {
-      const payload = await response.json() as { error?: string }
-      throw new Error(payload.error ?? '备份导出失败，请重试。')
-    }
-    const filename = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'LifeOS.lifeos'
+    if (!response.ok) throw new Error(t('settings.exportFailed'))
     const url = URL.createObjectURL(await response.blob())
     const link = document.createElement('a')
     link.href = url
-    link.download = filename
+    link.download = /filename="([^"]+)"/.exec(response.headers.get('Content-Disposition') ?? '')?.[1] ?? 'LifeOS.lifeos'
     link.click()
     window.setTimeout(() => URL.revokeObjectURL(url), 30_000)
-    backupNotice.value = '已生成备份。请在浏览器下载列表中查看。'
-  } catch (error) {
-    backupError.value = (error as Error).message
+    toast(t('settings.exported'))
+  } catch (cause) {
+    toast((cause as Error).message, { error: true })
   } finally {
     operation.value = undefined
   }
 }
 
-async function chooseBackup(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
-  if (!file || operation.value) return
-  selectedFile.value = file
-  preview.value = undefined
-  backupNotice.value = ''
-  backupError.value = ''
+// Choosing a file checks it and then asks, with what it holds, before anything is replaced.
+async function chooseBackup(file?: File) {
+  chosenFile.value = file
+  if (!file) return
   operation.value = 'preview'
   try {
-    preview.value = await previewBackup(file)
-  } catch (error) {
-    backupError.value = (error as Error).message
-    clearSelection()
+    const { confirmation, exportedAt } = await previewBackup(file)
+    const restored = await confirm({
+      title: t('settings.restoreTitle'), description: t('settings.restoreNote'),
+      details: [t('settings.restoreFile', { name: file.name }), t('settings.restoreTime', { time: formatDateTime(exportedAt) })],
+      confirmLabel: t('settings.restoreConfirm'), destructive: true, action: () => restoreBackup(file, confirmation),
+    })
+    if (restored) {
+      notifyDataReplaced()
+      await loadSettings()
+      toast(t('settings.restored'))
+    }
+  } catch (cause) {
+    toast((cause as Error).message, { error: true })
   } finally {
     operation.value = undefined
+    picker.value?.reset()
   }
 }
 
-function clearSelection() {
-  selectedFile.value = undefined
-  preview.value = undefined
-  if (picker.value) picker.value.value = ''
-}
+// ---------- Reset ----------
+const resetting = ref(false)
+const resetText = ref('')
+const resetError = ref('')
 
-function cancelRestore() {
-  clearSelection()
-  backupError.value = ''
-  backupNotice.value = '已取消恢复。'
-}
-
-async function confirmRestore() {
-  if (operation.value || saving.value || !selectedFile.value || !preview.value) return
-  operation.value = 'restore'
-  backupError.value = ''
-  backupNotice.value = ''
-  try {
-    await restoreBackup(selectedFile.value, preview.value.confirmation)
-    clearSelection()
-    clearResetForm()
-    resetNotice.value = ''
-    settingsNotice.value = ''
-    await loadSettings()
-    backupNotice.value = '备份已恢复。'
-    notifyDataReplaced()
-  } catch (error) {
-    backupError.value = (error as Error).message
-  } finally {
-    operation.value = undefined
-  }
-}
-
-async function openReset() {
-  if (resetBusy.value) return
-  resetOpen.value = true
-  resetNotice.value = ''
-  await nextTick()
-  resetInput.value?.focus()
-}
-
-function clearResetForm() {
-  resetOpen.value = false
+function openReset() {
   resetText.value = ''
   resetError.value = ''
+  resetting.value = true
 }
 
-async function cancelReset() {
-  clearResetForm()
-  await nextTick()
-  resetButton.value?.focus()
-}
-
-async function confirmReset() {
-  if (!resetOpen.value || !canReset.value) return
+async function reset() {
   operation.value = 'reset'
   resetError.value = ''
   try {
-    showSavedSettings((await resetAllData(resetText.value)).homeSummaries)
-    settingsError.value = ''
-    settingsNotice.value = ''
-    backupError.value = ''
-    backupNotice.value = ''
-    clearSelection()
-    clearResetForm()
-    resetNotice.value = '所有信息已重置。'
+    summaries.value = savedSummaries = (await resetAllData()).homeSummaries
     notifyDataReplaced()
-  } catch (error) {
-    resetError.value = (error as Error).message
+    resetting.value = false
+    toast(t('settings.resetDone'))
+  } catch (cause) {
+    resetError.value = (cause as Error).message
   } finally {
     operation.value = undefined
   }
 }
+
+// ---------- Installed apps ----------
+// The web pages are always the deployed version; only the Android and Windows apps have updates to install.
+const androidUpdate = androidApp && !__LIFEOS_PUBLIC__
+const windowsVersion = ref<string>()
 
 async function loadWindowsVersion() {
   if (!import.meta.env.PROD || cloudMode || window.location.hostname !== '127.0.0.1') return
@@ -224,262 +163,75 @@ onMounted(loadWindowsVersion)
 </script>
 
 <template>
-  <header class="page-header"><h1>数据与设置</h1></header>
-  <div class="planning-view">
-    <AppUpdate v-if="androidUpdate || windowsVersion" :refresh-block="refreshBlock" :windows-version="windowsVersion" />
+  <PageHeader :title="t('nav.settings')" />
+  <AppUpdate v-if="androidUpdate || windowsVersion" :busy="Boolean(operation)" :windows-version="windowsVersion" />
 
-    <section class="panel planning-panel" aria-labelledby="appearance-heading">
-      <h2 id="appearance-heading">外观</h2>
-      <p class="planning-meta">跟随系统时随设备的浅色或深色设置切换。外观和主题色只保存在当前浏览器或桌面应用中。</p>
-      <SegmentedControl
-        class="appearance-control" label="外观模式" :options="themeOptions"
-        :model-value="themePreference" @update:model-value="setThemePreference"
-      />
-      <p id="accent-label" class="accent-label">主题色<span aria-hidden="true">{{ accentName }}</span></p>
-      <div class="accent-swatches" role="radiogroup" aria-labelledby="accent-label">
-        <label v-for="option in accentOptions" :key="option.value" class="accent-swatch" :data-accent="option.value">
-          <input
-            class="accent-input" type="radio" name="accent" :value="option.value" :aria-label="option.label"
-            :checked="accent === option.value" @change="setAccent(option.value)"
-          />
+  <Panel :title="t('settings.appearance')">
+    <p class="text-muted-foreground">{{ t('settings.appearanceNote') }}</p>
+    <div class="flex flex-wrap gap-x-6 gap-y-3">
+      <Field :label="t('settings.themeLabel')" group>
+        <div><SegmentedControl :label="t('settings.themeLabel')" :options="themeOptions" :model-value="themePreference" @update:model-value="setThemePreference" /></div>
+      </Field>
+      <Field :label="t('settings.language')" group>
+        <div><SegmentedControl :label="t('settings.language')" :options="languageOptions" :model-value="localePreference" @update:model-value="setLocale" /></div>
+      </Field>
+    </div>
+    <div class="grid gap-1">
+      <p :id="accentLabel" class="text-caption font-medium text-muted-foreground">{{ t('settings.accentLabel') }} <span class="text-foreground" aria-hidden="true">{{ t(`settings.accent.${accent}`) }}</span></p>
+      <!-- Every swatch carries its preset's data-accent, so --primary is that preset's fill in the current appearance. -->
+      <div class="-ml-1 flex flex-wrap" role="radiogroup" :aria-labelledby="accentLabel">
+        <label
+          v-for="option in accents" :key="option" :data-accent="option"
+          class="relative grid size-6 cursor-pointer place-items-center rounded-full has-focus-visible:outline-2 has-focus-visible:outline-ring pointer-coarse:size-8"
+        >
+          <input class="peer absolute inset-0 cursor-pointer opacity-0" type="radio" name="accent" :value="option" :aria-label="t(`settings.accent.${option}`)" :checked="accent === option" @change="setAccent(option)" />
+          <span class="grid size-4 place-items-center rounded-full bg-primary text-primary-foreground outline-offset-2 outline-primary transition-[scale] peer-checked:outline-2 hover:scale-108 forced-color-adjust-none">
+            <Icon v-if="accent === option" name="check" :size="16" />
+          </span>
         </label>
       </div>
-    </section>
+    </div>
+  </Panel>
 
-    <section class="panel planning-panel" aria-label="首页摘要设置">
-      <h2>首页摘要设置</h2>
-      <p v-if="loading" role="status" class="loading">正在读取设置…</p>
-      <form v-else-if="summaries" class="planning-form" @submit.prevent="submitSettings">
-        <label v-for="module in summaryModules" :key="module.name" class="planning-check">
-          <input v-model="summaries" type="checkbox" :value="module.name" :disabled="saving || replacingData" />
-          {{ module.label }}
-        </label>
-        <div class="planning-actions planning-wide">
-          <button class="primary-button" type="submit" :disabled="saving || replacingData">保存首页摘要设置</button>
-          <p v-if="settingsNotice" class="planning-meta" role="status">{{ settingsNotice }}</p>
-        </div>
-      </form>
-      <p v-if="settingsError" class="error-message" role="alert">{{ settingsError }}</p>
-      <button
-        v-if="settingsError && !summaries" class="secondary-button" type="button" :disabled="replacingData" @click="loadSettings"
-      >重新加载</button>
-    </section>
+  <Panel :title="t('settings.summaries')">
+    <p class="text-muted-foreground">{{ t('settings.summariesNote') }}</p>
+    <AsyncContent :ready="Boolean(summaries)" :error="loadError" @retry="loadSettings">
+      <ul class="grid gap-x-6 md:grid-cols-2">
+        <li v-for="name in summaryModules" :key="name" class="flex min-h-(--touch-target) items-center gap-2">
+          <Icon :name="pageIcon[name]" class="text-muted-foreground" /><span class="flex-1 font-medium">{{ t(`nav.${name}`) }}</span>
+          <Switch :model-value="summaries!.includes(name)" :label="t('settings.showSummary', { page: t(`nav.${name}`) })" :disabled="operation === 'reset'" @update:model-value="toggleSummary(name, $event)" />
+        </li>
+      </ul>
+    </AsyncContent>
+  </Panel>
 
-    <section class="panel planning-panel" aria-label="备份与恢复">
-      <h2>备份与恢复</h2>
-      <div class="planning-subsection">
-        <h3>导出备份</h3>
-        <p class="planning-meta">将本机记录、关联、图片和设置保存为一个备份文件。</p>
-        <button type="button" class="primary-button backup-control" :disabled="!!operation" @click="downloadBackup">导出完整备份</button>
-      </div>
-      <div class="planning-subsection">
-        <h3>从备份恢复</h3>
-        <label class="backup-picker">
-          选择本地备份
-          <input ref="picker" type="file" accept=".lifeos" :disabled="!!operation" @change="chooseBackup" />
-        </label>
-        <div v-if="preview" class="planning-month" role="group" aria-label="确认替换当前数据">
-          <h4>确认替换当前数据</h4>
-          <dl class="planning-facts">
-            <dt>文件</dt><dd>{{ selectedFile?.name }}</dd>
-            <dt>导出时间</dt><dd><time :datetime="preview.exportedAt">{{ exportTime }}</time></dd>
-            <dt>备份格式</dt><dd>{{ preview.formatVersion }}</dd>
-          </dl>
-          <p>确认后，备份会替换当前保存的全部记录和设置。</p>
-          <div class="planning-actions backup-control">
-            <button type="button" class="primary-button" :disabled="!!operation || saving" @click="confirmRestore">确认替换</button>
-            <button type="button" class="secondary-button" :disabled="!!operation" @click="cancelRestore">取消恢复</button>
-          </div>
-        </div>
-        <p v-if="backupOperation" class="planning-meta backup-control" role="status">
-          正在{{ backupOperation === 'restore' ? '恢复' : backupOperation === 'preview' ? '验证' : '导出' }}备份…
-        </p>
-        <p v-if="backupError" class="error-message backup-control" role="alert">{{ backupError }}</p>
-        <p v-if="backupNotice" class="planning-meta backup-control" role="status">{{ backupNotice }}</p>
-      </div>
-    </section>
+  <Panel :title="t('settings.backup')">
+    <div class="grid gap-x-6 gap-y-4 md:grid-cols-2">
+      <section class="grid content-start gap-2">
+        <h3 class="font-semibold">{{ t('settings.export') }}</h3>
+        <p class="text-muted-foreground">{{ t('settings.exportNote') }}</p>
+        <div><Button icon="download" :loading="operation === 'export'" :disabled="Boolean(operation)" @click="exportBackup">{{ t('settings.exportButton') }}</Button></div>
+      </section>
+      <section class="grid content-start gap-2">
+        <h3 class="font-semibold">{{ t('settings.import') }}</h3>
+        <p class="text-muted-foreground">{{ t('settings.importNote') }}</p>
+        <FileInput ref="picker" :model-value="chosenFile" accept=".lifeos" :label="t('settings.importButton')" :disabled="Boolean(operation)" @update:model-value="chooseBackup" />
+        <p v-if="operation === 'preview'" class="sr-only" role="status">{{ t('settings.checking') }}</p>
+      </section>
+    </div>
+  </Panel>
 
-    <slot name="device-authorization" />
+  <slot name="device-authorization" />
 
-    <section class="panel planning-panel" aria-labelledby="reset-heading">
-      <h2 id="reset-heading">{{ resetConfirmation }}</h2>
-      <button
-        v-if="!resetOpen" ref="resetButton" type="button" class="danger-button reset-control" :disabled="resetBusy" @click="openReset"
-      >{{ resetConfirmation }}</button>
-      <form
-        v-else aria-label="确认重置所有信息" class="planning-form reset-control" @submit.prevent="confirmReset"
-      >
-        <p class="reset-warning planning-wide" role="alert">
-          此操作不可撤销。确认后会删除此设备 LifeOS 中的全部记录、关联和图片，并将应用设置恢复为默认值。已导出到文件的备份可以继续使用。
-        </p>
-        <p id="reset-instruction" class="planning-meta planning-wide">请输入「{{ resetConfirmation }}」</p>
-        <label class="planning-wide">
-          输入确认文字
-          <input
-            ref="resetInput" v-model="resetText" aria-describedby="reset-instruction"
-            maxlength="64" autocomplete="off" :disabled="operation === 'reset'"
-          />
-        </label>
-        <div class="planning-actions planning-wide">
-          <button type="button" class="secondary-button" :disabled="operation === 'reset'" @click="cancelReset">取消重置</button>
-          <button type="submit" class="danger-button" :disabled="!canReset">确认重置</button>
-          <p v-if="operation === 'reset'" class="planning-meta" role="status">正在重置所有信息…</p>
-        </div>
-        <p v-if="resetError" class="error-message planning-wide" role="alert">{{ resetError }}</p>
-      </form>
-      <p v-if="resetNotice" class="planning-meta reset-control" role="status">{{ resetNotice }}</p>
-    </section>
-  </div>
+  <Panel :title="t('settings.reset')">
+    <p class="text-muted-foreground">{{ t('settings.resetNote') }}</p>
+    <div><Button variant="destructive" :disabled="Boolean(operation)" @click="openReset">{{ t('settings.resetButton') }}</Button></div>
+    <FormDialog
+      destructive :open="resetting" :title="t('settings.reset')" :submit-label="t('settings.resetConfirm')" :submit-disabled="resetText.trim() !== t('settings.resetPhrase')"
+      :busy="operation === 'reset'" :error="resetError" @submit="reset" @close="resetting = false"
+    >
+      <p class="rounded-control bg-destructive-soft p-2 text-destructive" role="alert">{{ t('settings.resetWarning') }}</p>
+      <Field :label="t('settings.resetLabel')" :hint="t('settings.resetInstruction', { phrase: t('settings.resetPhrase') })"><Input v-model="resetText" maxlength="64" autocomplete="off" autofocus /></Field>
+    </FormDialog>
+  </Panel>
 </template>
-
-<style scoped>
-.appearance-control {
-  margin-top: var(--space-4);
-}
-
-.accent-label {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-5);
-  color: var(--muted);
-  font-size: var(--text-caption);
-  font-weight: 500;
-}
-
-.accent-label > span {
-  color: var(--ink);
-}
-
-/* The discs, not their larger hit areas, line up with the label. */
-.accent-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  margin-inline-start: -4px;
-}
-
-/* Each swatch carries its preset's data-accent, so --accent here is that preset's fill in the current appearance.
-   The chosen one is ringed in its own colour, set off from the disc by a gap of panel. */
-.accent-swatch {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.accent-swatch::before {
-  content: "";
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: var(--tint-sheen), var(--accent);
-  box-shadow: inset 0 0 0 1px var(--line);
-  forced-color-adjust: none;
-  transition: box-shadow var(--duration) var(--ease), transform var(--duration) var(--ease-spring);
-}
-
-.accent-swatch:hover::before {
-  transform: scale(1.08);
-}
-
-.accent-swatch:has(:checked)::before {
-  box-shadow: inset 0 0 0 1px var(--line), 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-  transform: none;
-}
-
-.accent-swatch:has(:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-
-.accent-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border: 0;
-  border-radius: 50%;
-  opacity: 0;
-  cursor: inherit;
-}
-
-@media (pointer: coarse) {
-  .accent-swatches {
-    gap: 0;
-    margin-inline-start: -10px;
-  }
-
-  .accent-swatch {
-    width: var(--touch-target);
-    height: var(--touch-target);
-  }
-}
-
-@media (forced-colors: active) {
-  .accent-swatch:has(:checked) {
-    outline: 2px solid Highlight;
-    outline-offset: 2px;
-  }
-}
-
-.backup-picker {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.backup-picker input {
-  width: 100%;
-  min-width: 0;
-}
-
-.backup-picker input::file-selector-button {
-  min-height: 38px;
-  margin-inline-end: 8px;
-  padding: 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  color: var(--accent-ink);
-  font: inherit;
-  font-size: var(--text-small);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.backup-picker input:enabled::file-selector-button:hover {
-  background: var(--surface-hover);
-}
-
-.backup-picker input:disabled::file-selector-button {
-  background: var(--disabled-surface);
-  color: var(--disabled-ink);
-  cursor: default;
-}
-
-.backup-control, .reset-control {
-  margin-top: 12px;
-}
-
-.reset-warning {
-  padding: var(--space-3);
-  border-left: 3px solid var(--error);
-  border-radius: var(--radius-control);
-  background: var(--error-surface);
-  color: var(--error);
-  line-height: 1.6;
-}
-
-@media (width < 768px) {
-  .backup-picker input::file-selector-button {
-    min-height: var(--touch-target);
-  }
-}
-</style>

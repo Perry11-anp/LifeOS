@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { DatePicker } from '@/components/ui/date-picker'
+import { Field } from '@/components/ui/field'
+import { Input, Textarea } from '@/components/ui/input'
+import { t } from '@/i18n'
+import { recordShortcuts } from '@/shortcuts'
 import { practiceMinutesLimit } from './practice-form'
 import type { PracticeResultDraft } from './practice-form'
 
@@ -8,74 +13,12 @@ defineProps<{ autofocusMinutes?: boolean }>()
 </script>
 
 <template>
-  <div class="result-fields">
-    <label>
-      实际练习日期
-      <input v-model="model.practicedOn" type="date" required />
-    </label>
-    <label>
-      实际时长（分钟）
-      <input
-        v-model.number="model.minutes"
-        type="number"
-        min="1"
-        :max="practiceMinutesLimit"
-        required
-        inputmode="numeric"
-        :autofocus="autofocusMinutes"
-      />
-    </label>
-    <label class="full-width">
-      练习反馈
-      <textarea v-model="model.feedback" rows="3" maxlength="2000"></textarea>
-    </label>
-    <label class="full-width">
-      下次改进点
-      <textarea v-model="model.nextStep" rows="2" maxlength="2000"></textarea>
-    </label>
+  <div class="grid gap-3 md:grid-cols-2">
+    <Field :label="t('practice.minutes')">
+      <Input v-model="model.minutes" type="number" min="1" :max="practiceMinutesLimit" step="1" required inputmode="numeric" :autofocus="autofocusMinutes || undefined" />
+    </Field>
+    <Field :label="t('practice.practicedOn')"><DatePicker v-model="model.practicedOn" required :shortcuts="recordShortcuts()" /></Field>
+    <Field :label="t('practice.feedback')" optional class="md:col-span-2"><Textarea v-model="model.feedback" rows="3" maxlength="2000" /></Field>
+    <Field :label="t('practice.nextStep')" optional class="md:col-span-2"><Textarea v-model="model.nextStep" rows="2" maxlength="2000" /></Field>
   </div>
 </template>
-
-<style scoped>
-.result-fields {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-
-label {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-  color: var(--accent-ink);
-  font-size: var(--text-small);
-  font-weight: 650;
-}
-
-input, textarea {
-  min-width: 0;
-  min-height: 40px;
-  width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  background-color: var(--field-surface);
-  color: var(--ink);
-  font: inherit;
-  font-weight: 400;
-}
-
-textarea {
-  resize: vertical;
-}
-
-.full-width {
-  grid-column: 1 / -1;
-}
-
-@media (max-width: 520px) {
-  .result-fields {
-    grid-template-columns: 1fr;
-  }
-}
-</style>
