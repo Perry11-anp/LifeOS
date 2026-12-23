@@ -442,8 +442,12 @@ public final class MainActivity extends Activity {
     @Override
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
+        // The page first closes what is open above it: a sheet, a dialog, a menu.
+        webView.evaluateJavascript("window.lifeosBack ? window.lifeosBack() : false", closed -> {
+            if ("true".equals(closed) || isDestroyed()) return;
+            if (webView.canGoBack()) webView.goBack();
+            else super.onBackPressed();
+        });
     }
 
     @Override

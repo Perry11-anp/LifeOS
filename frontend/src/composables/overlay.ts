@@ -23,3 +23,9 @@ export function closeTopOverlay() {
   top?.close()
   return Boolean(top)
 }
+
+declare global {
+  interface Window { lifeosBack?: () => boolean }
+}
+// The Android app asks this before its back button goes back or leaves.
+window.lifeosBack = closeTopOverlay
