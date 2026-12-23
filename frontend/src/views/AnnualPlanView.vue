@@ -80,12 +80,12 @@ function outcome({ target, achieved, unit, completed }: AnnualGoal) {
 // ---------- Forms ----------
 const goalForm = ref<{ goal?: AnnualGoal; dreamId?: number }>()
 const monthForm = ref<{ monthGoal?: MonthGoal }>()
-watch(() => [route.query.year, route.query.goal, route.query.month], () => {
+watch([() => route.query.year, () => route.query.goal, () => route.query.month], () => {
   goalForm.value = undefined
   monthForm.value = undefined
 })
 // A dream sends the user here to plan a goal for it.
-watch([data, () => route.query.new], ([loaded, query]) => {
+watch([() => data.value, () => route.query.new], ([loaded, query]) => {
   if (loaded && query === 'goal' && !goalForm.value) goalForm.value = { dreamId: loaded.dreams.find(({ id }) => id === Number(route.query.dream))?.id }
 }, { immediate: true })
 useQuickCreate('annual-plan', () => Boolean(data.value && !loadError.value), () => { goalForm.value = {} })
@@ -96,7 +96,7 @@ async function closeGoalForm() {
 }
 
 async function goalSaved(saved: AnnualGoal) {
-  goalForm.value = undefined
+  await closeGoalForm()
   await load()
   await router.replace(goalLink(saved, chosen.value?.goal.id === saved.id ? Number(route.query.month) || undefined : undefined))
 }

@@ -54,7 +54,7 @@ const last = computed(() => current.value.recorded.find(({ result }) => result?.
 
 const skillForm = ref<{ id?: number; name: string }>()
 const editor = ref<{ mode: 'schedule' | 'record' | 'edit'; action?: Action; monthGoalId?: number }>()
-watch(() => [route.query.skill, route.query.action], () => {
+watch([() => route.query.skill, () => route.query.action], () => {
   skillForm.value = undefined
   editor.value = undefined
 })
@@ -90,7 +90,7 @@ async function practiceSaved(action: Action) {
 }
 
 // Links that come to plan or record something open the form; without a skill they first ask for one.
-watch([data, linkedMonth, () => route.query.record], ([loaded, month, record]) => {
+watch([() => data.value, linkedMonth, () => route.query.record], ([loaded, month, record]) => {
   const mode = record === 'new' ? 'record' : month && !linkedAction.value ? 'schedule' : undefined
   if (!loaded || !mode || editor.value || skillForm.value) return
   if (!loaded.skills.length) {
