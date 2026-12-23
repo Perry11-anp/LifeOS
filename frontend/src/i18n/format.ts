@@ -24,7 +24,7 @@ const formats = {
 
 /** "12月22日" or "Dec 22"; a date outside this year also shows its year. */
 export function formatDate(date: string) {
-  const sameYear = date.startsWith(`${new Date().getFullYear()}-`)
+  const sameYear = date.startsWith(today().slice(0, 5))
   return (sameYear ? formats.day : formats.dayWithYear).value.format(utc(date))
 }
 
