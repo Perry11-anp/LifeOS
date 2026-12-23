@@ -1,124 +1,86 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute } from 'vue-router'
-import AppIcon from './components/AppIcon.vue'
-import HomeSourceReturn from './components/HomeSourceReturn.vue'
-import MobileNavigation from './components/MobileNavigation.vue'
-import { navigation } from './navigation'
-import { preloadViews } from './router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ConfigProvider, TooltipProvider } from 'reka-ui'
+import { RouterView, useRoute } from 'vue-router'
+import AppHeader from './components/shell/AppHeader.vue'
+import AppSidebar from './components/shell/AppSidebar.vue'
+import AppTabBar from './components/shell/AppTabBar.vue'
+import { ConfirmHost } from './components/ui/confirm'
+import { Toaster } from './components/ui/toast'
+import { isPhone, isWide } from './composables/media'
+import { locale } from './i18n'
+import { preload } from './lazy'
+import { readStored, store } from './lib/storage'
 import { restoreEventKey } from './settings'
 
 const route = useRoute()
-const desktopViewport = window.matchMedia('(min-width: 768px)')
-const wideViewport = window.matchMedia('(min-width: 1280px)')
-const sidebarPreferenceKey = 'lifeos:sidebar-expanded'
-const isMobile = ref(!desktopViewport.matches)
-const isWide = ref(wideViewport.matches)
-const desktopPreference = ref(readSidebarPreference())
-const desktopNavigationOpen = computed(() => desktopPreference.value ?? isWide.value)
-const navigationToggle = ref<HTMLButtonElement | null>(null)
-const mobileNavigation = ref<InstanceType<typeof MobileNavigation> | null>(null)
+const sidebarKey = 'lifeos:sidebar-expanded'
 
-function readSidebarPreference(): boolean | null {
-  try {
-    const value = window.localStorage.getItem(sidebarPreferenceKey)
-    return value === 'true' ? true : value === 'false' ? false : null
-  } catch {
-    return null
-  }
+function readSidebar() {
+  const value = readStored(sidebarKey)
+  return value === 'true' ? true : value === 'false' ? false : null
 }
 
-function toggleNavigation() {
-  desktopPreference.value = !desktopNavigationOpen.value
-  try {
-    window.localStorage.setItem(sidebarPreferenceKey, String(desktopPreference.value))
-  } catch {
-    // The toggle still works when storage is unavailable.
-  }
+// Without a choice of its own the sidebar is open on wide windows and a rail on narrower ones.
+const chosen = ref(readSidebar())
+const sidebarOpen = computed(() => chosen.value ?? isWide.value)
+
+function toggleSidebar() {
+  chosen.value = !sidebarOpen.value
+  store(sidebarKey, String(chosen.value))
 }
 
-watch(isMobile, async (mobile) => {
-  const outgoing = mobile ? '.sidebar, .navigation-toggle' : '.mobile-navigation, .quick-create-sheet'
-  const focusWasInNavigation = document.activeElement?.closest(outgoing)
-  if (!focusWasInNavigation) return
+function pressed(event: KeyboardEvent) {
+  if (event.key.toLowerCase() !== 'b' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || isPhone.value) return
+  event.preventDefault()
+  toggleSidebar()
+}
+
+function stored(event: StorageEvent) {
+  if (event.key === restoreEventKey && event.newValue) window.location.reload()
+  if (event.key === sidebarKey || event.key === null) chosen.value = readSidebar()
+}
+
+// Turning a tablet swaps the sidebar for the tab bar. Focus inside one moves to the current page in the other.
+watch(isPhone, async () => {
+  if (!document.activeElement?.closest('nav')) return
   await nextTick()
-  if (mobile) mobileNavigation.value?.focusCurrent()
-  else navigationToggle.value?.focus({ preventScroll: true })
+  document.querySelector<HTMLElement>('nav [aria-current]')?.focus({ preventScroll: true })
 }, { flush: 'pre' })
 
-function syncBreakpoints() {
-  isMobile.value = !desktopViewport.matches
-  isWide.value = wideViewport.matches
-}
-
-function handleStorage(event: StorageEvent) {
-  if (event.key === restoreEventKey && event.newValue) window.location.reload()
-  if (event.key === sidebarPreferenceKey || event.key === null) {
-    desktopPreference.value = readSidebarPreference()
-  }
-}
-
 onMounted(() => {
-  preloadViews()
-  window.addEventListener('storage', handleStorage)
-  desktopViewport.addEventListener('change', syncBreakpoints)
-  wideViewport.addEventListener('change', syncBreakpoints)
+  preload()
+  window.addEventListener('storage', stored)
+  window.addEventListener('keydown', pressed)
 })
-onUnmounted(() => {
-  window.removeEventListener('storage', handleStorage)
-  desktopViewport.removeEventListener('change', syncBreakpoints)
-  wideViewport.removeEventListener('change', syncBreakpoints)
+onBeforeUnmount(() => {
+  window.removeEventListener('storage', stored)
+  window.removeEventListener('keydown', pressed)
 })
 </script>
 
 <template>
-  <div class="app-shell" :class="{ 'sidebar-collapsed': !isMobile && !desktopNavigationOpen }">
-    <header class="app-header">
-      <RouterLink class="brand" :to="{ name: 'home' }" aria-label="LifeOS 首页">
-        <span aria-hidden="true" class="brand-mark"></span>
-        LifeOS
-      </RouterLink>
-      <HomeSourceReturn />
-      <button
-        v-if="!isMobile"
-        ref="navigationToggle"
-        class="navigation-toggle"
-        type="button"
-        aria-controls="main-navigation"
-        :aria-expanded="desktopNavigationOpen"
-        :aria-label="desktopNavigationOpen ? '收起侧栏' : '展开侧栏'"
-        :data-tooltip="desktopNavigationOpen ? '收起侧栏' : '展开侧栏'"
-        @click="toggleNavigation"
+  <ConfigProvider :locale="locale">
+    <TooltipProvider :delay-duration="500" :skip-delay-duration="400">
+      <AppHeader :sidebar-open="sidebarOpen" @toggle-sidebar="toggleSidebar" />
+      <AppSidebar v-if="!isPhone" :open="sidebarOpen"><slot name="account" :compact="!sidebarOpen" /></AppSidebar>
+      <main
+        id="main" tabindex="-1"
+        class="pt-[calc(var(--header-height)+var(--safe-top))] pb-[calc(var(--tab-bar-height)+var(--safe-bottom)+24px)] transition-[padding] duration-(--duration-slow) ease-glide md:pb-0"
+        :class="sidebarOpen ? 'md:pl-(--sidebar-width)' : 'md:pl-(--sidebar-rail)'"
       >
-        <AppIcon name="sidebar" />
-        <span class="sr-only">{{ desktopNavigationOpen ? '收起侧栏' : '展开侧栏' }}</span>
-      </button>
-    </header>
-    <aside v-if="!isMobile" class="sidebar">
-      <nav id="main-navigation" aria-label="主导航">
-        <RouterLink
-          v-for="page in navigation"
-          :key="page.name"
-          :to="{ name: page.name }"
-          class="navigation-link"
-          :data-tooltip="desktopNavigationOpen ? undefined : page.label"
-        >
-          <AppIcon :name="page.icon" />
-          <span class="navigation-label">{{ page.label }}</span>
-        </RouterLink>
-      </nav>
-      <slot name="account" />
-    </aside>
-    <main class="workspace" :class="{ 'workspace-home': route.name === 'home' }">
-      <RouterView v-slot="{ Component }">
-        <component :is="Component">
-          <template v-if="route.name === 'settings' && $slots['device-authorization']" #device-authorization>
-            <slot name="device-authorization" />
-          </template>
-        </component>
-      </RouterView>
-      <slot v-if="isMobile && route.name === 'more'" name="account" />
-    </main>
-    <MobileNavigation v-if="isMobile" ref="mobileNavigation" />
-  </div>
+        <div class="mx-auto grid max-w-(--content-width) gap-4 px-(--page-gutter) py-6 max-md:gap-3 max-md:py-3">
+          <RouterView v-slot="{ Component }">
+            <component :is="Component">
+              <template v-if="route.name === 'settings' && $slots['device-authorization']" #device-authorization><slot name="device-authorization" /></template>
+            </component>
+          </RouterView>
+          <slot v-if="isPhone && route.name === 'more'" name="account" :compact="false" />
+        </div>
+      </main>
+      <AppTabBar v-if="isPhone" />
+      <Toaster />
+      <ConfirmHost />
+    </TooltipProvider>
+  </ConfigProvider>
 </template>

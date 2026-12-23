@@ -1,4 +1,7 @@
 import { request } from './api'
+import { t } from './i18n'
+import type { MessageKey } from './i18n'
+import { formatMinutes, formatNumber } from './i18n/format'
 import { saveRecord } from './planning'
 
 export interface HealthActivity {
@@ -14,7 +17,7 @@ export interface HealthActivity {
 export interface HealthRecord {
   id: number | null
   date: string
-  kind: 'weight' | 'sleep' | 'exercise'
+  kind: typeof healthKinds[number]
   name: string
   value: number
   scheduleId?: number
@@ -22,11 +25,11 @@ export interface HealthRecord {
   scheduledDate?: string
 }
 
-interface Schedule {
+export interface HealthSchedule {
   id: number
   name: string
   startsOn: string
-  intervalDays: number
+  intervalDays: typeof intervals[number]
   endsOn: string | null
 }
 
@@ -34,32 +37,33 @@ interface HealthData {
   today: string
   date: string
   records: HealthRecord[]
-  schedules: Schedule[]
+  schedules: HealthSchedule[]
   activities: HealthActivity[]
 }
 
-export const healthKinds = { weight: '体重', sleep: '睡眠', exercise: '运动' }
-export const intervals: Record<number, string> = { 0: '单次', 1: '每天', 7: '每周' }
+export const healthKinds = ['weight', 'sleep', 'exercise'] as const
+export const intervals = [0, 1, 7] as const
 
-export function healthValue(record: HealthRecord) {
-  return record.kind === 'weight' ? `${record.value / 100} 公斤` : `${record.value} 分钟`
+/** The figure and, for a weight, its unit; a time carries its units inside. */
+export function healthValue(record: Pick<HealthRecord, 'kind' | 'value'>): { value: string; label?: string } {
+  return record.kind === 'weight' ? { value: formatNumber(record.value / 100), label: t('unit.kilograms') } : { value: formatMinutes(record.value) }
 }
 
 export function readHealth(date?: string) {
-  return request<HealthData>(`/api/health-records${date ? `?date=${encodeURIComponent(date)}` : ''}`, '健康记录加载失败，请重试。')
+  return request<HealthData>(`/api/health-records${date ? `?date=${encodeURIComponent(date)}` : ''}`, 'failed.load')
 }
 
 export function saveHealthRecord(draft: { date: string; value: number; kind?: HealthRecord['kind']; name?: string }, id?: number) {
   return saveRecord<HealthRecord>('/api/health-records', draft, id)
 }
 
-export function saveSchedule(draft: Omit<Schedule, 'id'> | Pick<Schedule, 'endsOn'>, id?: number) {
-  return saveRecord<Schedule>('/api/health-schedules', draft, id)
+export function saveSchedule(draft: (Omit<HealthSchedule, 'id' | 'intervalDays'> & { intervalDays: number }) | Pick<HealthSchedule, 'endsOn'>, id?: number) {
+  return saveRecord<HealthSchedule>('/api/health-schedules', draft, id)
 }
 
 type OccurrenceKey = Pick<HealthActivity, 'scheduleId' | 'originalDate'>
 
-function writeOccurrence(activity: OccurrenceKey, changes: object, failure: string) {
+function writeOccurrence(activity: OccurrenceKey, changes: object, failure: MessageKey) {
   return request<HealthActivity>('/api/health-occurrence', failure, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -70,11 +74,11 @@ function writeOccurrence(activity: OccurrenceKey, changes: object, failure: stri
 export function saveOccurrence(activity: OccurrenceKey, changes: {
   date?: string; performedOn?: string; minutes?: number
 }) {
-  return writeOccurrence(activity, changes, '保存失败，请重试。')
+  return writeOccurrence(activity, changes, 'failed.save')
 }
 
 export function deleteOccurrence(activity: OccurrenceKey, operation: 'delete-result' | 'delete-occurrence') {
-  return writeOccurrence(activity, { operation }, '删除失败，请重试。')
+  return writeOccurrence(activity, { operation }, 'failed.delete')
 }
 
 export function activityLink(activity: HealthActivity) {

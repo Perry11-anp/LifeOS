@@ -1,18 +1,11 @@
 import { forgetResponses, request } from './api'
+import { store } from './lib/storage'
+import { navigation } from './navigation'
+import type { PageName } from './navigation'
 
-export const summaryModules = [
-  { name: 'dreams', label: '人生理想', icon: 'sparkles' },
-  { name: 'annual-plan', label: '年度计划', icon: 'target' },
-  { name: 'career', label: '事业发展', icon: 'briefcase' },
-  { name: 'health', label: '健康管理', icon: 'health' },
-  { name: 'wealth', label: '财富管理', icon: 'wallet' },
-  { name: 'practice', label: '刻意练习', icon: 'repeat' },
-  { name: 'learning', label: '终身学习', icon: 'book' },
-  { name: 'hobbies', label: '兴趣爱好', icon: 'palette' },
-  { name: 'moments', label: '重要时刻', icon: 'star' },
-] as const
-
-export type SummaryModule = typeof summaryModules[number]['name']
+/** The pages that can show a summary on the home page: all but home and settings. */
+export type SummaryModule = Exclude<PageName, 'home' | 'settings'>
+export const summaryModules = navigation.map(({ name }) => name).filter((name): name is SummaryModule => name !== 'home' && name !== 'settings')
 
 interface Settings {
   homeSummaries: SummaryModule[]
@@ -26,11 +19,11 @@ interface BackupPreview {
 }
 
 export function readSettings() {
-  return request<Settings>('/api/settings', '无法读取首页摘要设置，请重试。')
+  return request<Settings>('/api/settings', 'failed.load')
 }
 
 export async function saveSettings(homeSummaries: SummaryModule[]) {
-  const saved = await request<Settings>('/api/settings', '设置保存失败，请重试。', {
+  const saved = await request<Settings>('/api/settings', 'failed.save', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ homeSummaries }),
@@ -40,20 +33,21 @@ export async function saveSettings(homeSummaries: SummaryModule[]) {
   return saved
 }
 
-export const resetConfirmation = '重置所有信息'
+/** What the server asks for before it clears everything, whatever the language of the page. */
+const resetConfirmation = '重置所有信息'
 
-export function resetAllData(confirmation: string) {
-  return request<Settings>('/api/settings/reset', '重置失败，请重试。', {
+export function resetAllData() {
+  return request<Settings>('/api/settings/reset', 'failed.reset', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ confirmation }),
+    body: JSON.stringify({ confirmation: resetConfirmation }),
   }, true)
 }
 
 function uploadBackup(path: string, file: File, confirmation?: string) {
   const headers = new Headers({ 'Content-Type': 'application/octet-stream' })
   if (confirmation) headers.set('X-LifeOS-Backup-Confirmation', confirmation)
-  return request<BackupPreview>(path, '备份处理失败，请重试。', {
+  return request<BackupPreview>(path, 'failed.backup', {
     method: 'POST',
     headers,
     body: file,
@@ -73,9 +67,5 @@ export const restoreEventKey = 'lifeos:last-restore'
 /** Drops the responses this tab kept and has other tabs reload, after a reset or restore replaced the data. */
 export function notifyDataReplaced() {
   forgetResponses()
-  try {
-    localStorage.setItem(restoreEventKey, String(Date.now()))
-  } catch {
-    // The initiating tab already displays the replaced data.
-  }
+  store(restoreEventKey, String(Date.now()))
 }

@@ -1,47 +1,20 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
-import AppIcon from '../components/AppIcon.vue'
-import { moreNavigation, morePage } from '../navigation'
+import { Icon } from '@/components/ui/icon'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { Row, RowList } from '@/components/ui/row'
+import { t } from '@/i18n'
+import { moreNavigation } from '@/navigation'
 </script>
 
 <template>
-  <div>
-    <header class="page-header">
-      <h1>{{ morePage.label }}</h1>
-    </header>
-    <nav class="more-navigation" aria-label="更多功能">
-      <RouterLink v-for="page in moreNavigation" :key="page.name" class="link-action more-link" :to="{ name: page.name }">
-        <AppIcon :name="page.icon" />
-        {{ page.label }}
-        <AppIcon class="more-chevron" name="chevronRight" />
-      </RouterLink>
-    </nav>
-  </div>
+  <PageHeader :title="t('nav.more')" />
+  <Panel as="nav" :aria-label="t('shell.morePages')">
+    <RowList>
+      <Row v-for="page in moreNavigation" :key="page.name" :title="t(`nav.${page.name}`)" :to="{ name: page.name }">
+        <template #leading><Icon :name="page.icon" :size="20" class="text-primary-ink" /></template>
+        <template #trailing><Icon name="chevronRight" class="text-faint-foreground" /></template>
+      </Row>
+    </RowList>
+  </Panel>
 </template>
-
-<style scoped>
-.more-navigation {
-  display: grid;
-  padding: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.more-navigation .more-link {
-  min-height: var(--touch-target);
-  gap: var(--space-3);
-  padding-inline: var(--space-3);
-  color: var(--ink);
-  font-size: var(--subheading-size);
-  -webkit-tap-highlight-color: transparent;
-}
-
-.more-navigation .more-link:active {
-  background: var(--surface-hover);
-}
-
-.more-chevron {
-  margin-inline-start: auto;
-}
-</style>

@@ -1,6 +1,6 @@
-import { onMounted, ref, shallowRef } from 'vue'
 import { request } from './api'
-import type { Action, Read } from './api'
+import { t } from './i18n'
+import type { Action } from './api'
 import { saveRecord } from './planning'
 
 export interface Collection {
@@ -9,15 +9,15 @@ export interface Collection {
   description: string
 }
 
-export const resourceKinds = { book: '书籍', course: '课程', other: '其他资料' }
-export const resourceStates = { planned: '想学', active: '在学', completed: '已学完' }
+export const resourceKinds = ['book', 'course', 'other'] as const
+export const resourceStates = ['planned', 'active', 'completed'] as const
 
 export interface LearningResource {
   id: number
   name: string
   directionId: number
-  kind: keyof typeof resourceKinds
-  status: keyof typeof resourceStates
+  kind: typeof resourceKinds[number]
+  status: typeof resourceStates[number]
   notes: string
   application: string
 }
@@ -64,53 +64,15 @@ interface MomentsData {
 }
 
 export function readLearning() {
-  return request<LearningData>('/api/learning', '学习资料加载失败，请重试。')
+  return request<LearningData>('/api/learning', 'failed.load')
 }
 
 export function readHobbies() {
-  return request<HobbyData>('/api/hobbies', '爱好记录加载失败，请重试。')
+  return request<HobbyData>('/api/hobbies', 'failed.load')
 }
 
 export function readMoments() {
-  return request<MomentsData>('/api/moments', '重要时刻加载失败，请重试。')
-}
-
-export function useLibraryRecords<T>(read: () => Read<T>) {
-  const data = shallowRef<T>()
-  const loadingError = ref('')
-  const error = ref('')
-  const formError = ref('')
-  const saving = ref(false)
-
-  async function load() {
-    loadingError.value = ''
-    const reading = read()
-    // Reopening a page shows what it showed before at once; the latest replaces it when it arrives.
-    data.value ??= reading.last
-    try {
-      data.value = await reading
-    } catch (cause) {
-      loadingError.value = (cause as Error).message
-    }
-  }
-
-  // A save from a form dialog passes `formError`, so its failure shows in the dialog that stays open.
-  async function submit(save: () => Promise<void>, failure = error) {
-    if (saving.value) return
-    saving.value = true
-    failure.value = ''
-    try {
-      await save()
-      await load()
-    } catch (cause) {
-      failure.value = (cause as Error).message
-    } finally {
-      saving.value = false
-    }
-  }
-
-  onMounted(load)
-  return { data, loadingError, error, formError, saving, load, submit }
+  return request<MomentsData>('/api/moments', 'failed.load')
 }
 
 export function saveCollection(module: 'learning-directions' | 'hobbies', values: Omit<Collection, 'id'>, id?: number) {
@@ -127,6 +89,10 @@ export function moveLearningResource(id: number, directionId: number) {
 
 export function saveHobbyEntry(values: Omit<HobbyEntry, 'id' | 'attachmentId'> & { image?: { name: string; data: string } | null }, id?: number) {
   return saveRecord<HobbyEntry>('/api/hobby-entries', values, id)
+}
+
+export function setResourceStatus(id: number, status: LearningResource['status']) {
+  return saveRecord<LearningResource>('/api/learning-resources', { status }, id)
 }
 
 export function moveHobbyEntry(id: number, hobbyId: number) {
@@ -146,10 +112,10 @@ export function saveLibraryAction(source: { kind: 'learning'; resourceId: number
 }
 
 export function encodeImage(file: File): Promise<{ name: string; data: string }> {
-  if (file.size > 8 * 1024 * 1024) return Promise.reject(new Error('图片最大支持 8 MB。'))
+  if (file.size > 8 * 1024 * 1024) return Promise.reject(new Error(t('failed.imageSize')))
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onerror = () => reject(new Error('无法读取图片，请重新选择。'))
+    reader.onerror = () => reject(new Error(t('failed.image')))
     reader.onload = () => resolve({ name: file.name, data: String(reader.result).split(',')[1] ?? '' })
     reader.readAsDataURL(file)
   })

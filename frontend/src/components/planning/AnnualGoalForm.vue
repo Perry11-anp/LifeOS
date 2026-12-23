@@ -1,77 +1,63 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { saveAnnualGoal } from '../../planning'
-import type { AnnualGoal, Dream } from '../../planning'
-import FormDialog from '../FormDialog.vue'
+import { computed, ref } from 'vue'
+import { Checkbox } from '@/components/ui/checkbox'
+import { FormDialog } from '@/components/ui/dialog'
+import { Field } from '@/components/ui/field'
+import { Input, Textarea } from '@/components/ui/input'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Select } from '@/components/ui/select'
+import { useSaving } from '@/composables/records'
+import { t } from '@/i18n'
+import { saveAnnualGoal } from '@/planning'
+import type { AnnualGoal, Dream } from '@/planning'
 
-const props = defineProps<{ year: number; dreams: Dream[]; goal?: AnnualGoal; initialDreamId?: number }>()
-const emit = defineEmits<{ saved: [goal: AnnualGoal]; cancelled: [] }>()
-const draft = ref<Omit<AnnualGoal, 'id'>>({
-  year: props.year,
+const props = defineProps<{ year: number; dreams: Dream[]; goal?: AnnualGoal; dreamId?: number }>()
+const emit = defineEmits<{ saved: [goal: AnnualGoal]; close: [] }>()
+
+const draft = ref({
   title: props.goal?.title ?? '',
-  dreamId: props.goal?.dreamId ?? props.initialDreamId ?? null,
+  dreamId: props.goal?.dreamId ?? props.dreamId ?? null,
   criteria: props.goal?.criteria ?? '',
   priority: props.goal?.priority ?? '',
-  unit: props.goal?.unit ?? null,
-  target: props.goal?.target ?? null,
-  achieved: props.goal?.achieved ?? null,
+  unit: props.goal?.unit ?? '',
+  target: props.goal?.target ?? '' as number | '',
+  achieved: props.goal?.achieved ?? '' as number | '',
   progress: props.goal?.progress ?? '',
   completed: props.goal?.completed ?? false,
 })
-const quantitative = ref(props.goal?.target != null)
-const pending = ref(false)
-const errorMessage = ref('')
+const measure = ref<'completion' | 'number'>(props.goal?.target != null ? 'number' : 'completion')
+const measures = computed(() => [{ value: 'completion' as const, label: t('plan.byCompletion') }, { value: 'number' as const, label: t('plan.byNumber') }])
+const dreamOptions = computed(() => [{ value: null, label: t('common.none') }, ...props.dreams.map(({ id, title }) => ({ value: id, label: title }))])
+const { saving, formError, save } = useSaving()
 
-async function submit() {
-  if (pending.value || !draft.value.title.trim()) return
-  errorMessage.value = ''
-
-  const unit = quantitative.value ? draft.value.unit?.trim() || null : null
-  const target = quantitative.value ? Number(draft.value.target) : null
-  const achieved = quantitative.value ? Number(draft.value.achieved) : null
-  if (quantitative.value && (!unit || !target || target < 0)) {
-    errorMessage.value = '请填写单位和大于零的目标值。'
-    return
-  }
-
-  pending.value = true
-  try {
-    const saved = await saveAnnualGoal({
-      ...draft.value, unit, target, achieved, completed: !quantitative.value && draft.value.completed,
-    }, props.goal?.id)
-    emit('saved', saved)
-  } catch (error) {
-    errorMessage.value = (error as Error).message
-  } finally {
-    pending.value = false
-  }
+function submit() {
+  const { unit, target, achieved, completed, title, ...values } = draft.value
+  const counted = measure.value === 'number'
+  void save(async () => {
+    if (counted && (!unit.trim() || !(Number(target) > 0))) throw new Error(t('plan.numberMissing'))
+    emit('saved', await saveAnnualGoal({
+      ...values, title: title.trim(), year: props.year, unit: counted ? unit.trim() : null, target: counted ? Number(target) : null,
+      achieved: counted ? Number(achieved) : null, completed: !counted && completed,
+    }, props.goal?.id))
+  })
 }
 </script>
 
 <template>
-  <FormDialog
-    open :title="goal ? '编辑年度目标' : '新建年度目标'" submit-label="保存年度目标" :submit-disabled="!draft.title.trim()"
-    :busy="pending" :error="errorMessage" @submit="submit" @close="emit('cancelled')"
-  >
-    <label>年度目标名称<input v-model="draft.title" maxlength="200" :readonly="pending" required /></label>
-    <label>
-      关联理想
-      <select v-model="draft.dreamId" aria-label="关联理想" :disabled="pending">
-        <option :value="null">不关联理想</option>
-        <option v-for="dream in dreams" :key="dream.id" :value="dream.id">{{ dream.title }}</option>
-      </select>
-    </label>
-    <label>优先级<input v-model.trim="draft.priority" maxlength="50" :readonly="pending" /></label>
-    <label class="planning-check"><input v-model="quantitative" type="checkbox" :disabled="pending" /> 数量型目标</label>
-    <label>达成标准<textarea v-model="draft.criteria" rows="2" maxlength="2000" :readonly="pending"></textarea></label>
-    <template v-if="quantitative">
-      <label>单位<input v-model="draft.unit" maxlength="50" :readonly="pending" required /></label>
-      <label>目标值<input v-model.number="draft.target" type="number" min="0" step="any" :readonly="pending" required /></label>
-      <label>已达成值<input v-model.number="draft.achieved" type="number" min="0" step="any" :readonly="pending" placeholder="0" /></label>
-    </template>
-    <label>阶段成果<textarea v-model="draft.progress" rows="3" maxlength="2000" :readonly="pending"></textarea></label>
-    <label v-if="!quantitative" class="planning-check">
-      <input v-model="draft.completed" type="checkbox" :disabled="pending" /> 年度目标已完成
-    </label>
+  <FormDialog open :title="t(goal ? 'plan.editGoal' : 'plan.newGoal')" :submit-label="t('plan.saveGoal')" :busy="saving" :error="formError" @submit="submit" @close="emit('close')">
+    <Field :label="t('plan.goalName')"><Input v-model="draft.title" maxlength="200" required autofocus /></Field>
+    <Field :label="t('plan.measure')" group><SegmentedControl v-model="measure" :label="t('plan.measure')" :options="measures" /></Field>
+    <div v-if="measure === 'number'" class="grid grid-cols-2 gap-3 md:grid-cols-3">
+      <Field :label="t('plan.target')"><Input v-model="draft.target" type="number" min="0" step="any" required inputmode="decimal" /></Field>
+      <Field :label="t('plan.unit')" :hint="t('plan.unitHint')"><Input v-model="draft.unit" maxlength="50" required /></Field>
+      <Field :label="t('plan.achieved')" optional><Input v-model="draft.achieved" type="number" min="0" step="any" placeholder="0" inputmode="decimal" /></Field>
+    </div>
+    <Checkbox v-else-if="goal" v-model="draft.completed" :label="t('plan.markDone')" />
+    <Field :label="t('plan.criteria')" optional><Textarea v-model="draft.criteria" rows="2" maxlength="2000" /></Field>
+    <div class="grid gap-3 md:grid-cols-2">
+      <Field v-if="dreams.length" :label="t('plan.dream')" optional><Select v-model="draft.dreamId" :options="dreamOptions" /></Field>
+      <Field :label="t('plan.priority')" optional><Input v-model="draft.priority" maxlength="50" /></Field>
+    </div>
+    <Field v-if="goal" :label="t('plan.stage')" optional><Textarea v-model="draft.progress" rows="3" maxlength="2000" /></Field>
   </FormDialog>
 </template>

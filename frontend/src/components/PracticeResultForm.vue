@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { PracticeResult } from '../api'
-import FormDialog from './FormDialog.vue'
+import type { PracticeResult } from '@/api'
+import { FormDialog } from '@/components/ui/dialog'
+import { t } from '@/i18n'
 import PracticeResultFields from './PracticeResultFields.vue'
 import { practiceResultDraft, practiceResultFrom } from './practice-form'
 
@@ -36,18 +37,10 @@ async function submit() {
 
 <template>
   <FormDialog
-    open :title="result ? '更正练习结果' : '完成练习'" submit-label="保存练习" :submit-disabled="disabled"
+    open :title="t(result ? 'practice.correctResult' : 'practice.complete')" :submit-label="t('practice.save')" :submit-disabled="disabled"
     :busy="pending" :error="error" @submit="submit" @close="emit('cancel')"
   >
-    <p class="result-name">{{ name }}</p>
+    <p class="text-muted-foreground">{{ name }}</p>
     <PracticeResultFields v-model="draft" autofocus-minutes />
   </FormDialog>
 </template>
-
-<style scoped>
-.result-name {
-  margin: 0;
-  color: var(--muted);
-  overflow-wrap: anywhere;
-}
-</style>

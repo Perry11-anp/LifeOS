@@ -1,25 +1,39 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import AddButton from '../components/AddButton.vue'
-import AppIcon from '../components/AppIcon.vue'
-import DeleteRecordButton from '../components/DeleteRecordButton.vue'
-import FormDialog from '../components/FormDialog.vue'
-import RowActions from '../components/RowActions.vue'
-import { readMoments, saveMoment, useLibraryRecords } from '../library'
-import type { Moment } from '../library'
-import { useQuickCreate } from '../quick-create'
+import { useRoute, useRouter } from 'vue-router'
+import AddMenu from '@/components/AddMenu.vue'
+import { AsyncContent } from '@/components/ui/async-content'
+import { Button, TextLink } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
+import { FormDialog } from '@/components/ui/dialog'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Field } from '@/components/ui/field'
+import { Input, Textarea } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { Row, RowActions } from '@/components/ui/row'
+import { Select } from '@/components/ui/select'
+import { confirmDelete } from '@/composables/delete'
+import { useRecords } from '@/composables/records'
+import { t } from '@/i18n'
+import { formatDate, formatYear } from '@/i18n/format'
+import { readMoments, saveMoment } from '@/library'
+import type { Moment } from '@/library'
+import { useQuickCreate } from '@/quick-create'
+import { recordShortcuts } from '@/shortcuts'
 
 const route = useRoute()
 const router = useRouter()
-const { data, loadingError, formError, saving, load, submit } = useLibraryRecords(readMoments)
-const selectedYear = ref<number | ''>('')
-const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId: number | null }>()
-const originalGoalId = computed(() => data.value?.moments.find((record) => record.id === form.value?.id)?.goalId)
-const goalChoices = computed(() => data.value?.goals.filter((goal) => goal.completed || goal.id === originalGoalId.value) ?? [])
-const linkedMoment = computed(() => data.value?.moments.find((record) => String(record.id) === route.query.moment))
+const { data, loadError, formError, saving, load, save } = useRecords(readMoments)
+
+const selectedYear = ref<number | null>(null)
 const years = computed(() => [...new Set(data.value?.moments.map(({ year }) => year) ?? [])])
 const timeline = computed(() => years.value.filter((year) => !selectedYear.value || selectedYear.value === year))
+const yearOptions = computed(() => [
+  { value: null, label: t('moments.allYears') },
+  ...years.value.map((year) => ({ value: year, label: formatYear(year) })),
+])
+const linkedMoment = computed(() => data.value?.moments.find((record) => String(record.id) === route.query.moment))
 watch([years, () => route.query.year], ([available, query]) => {
   if (typeof query === 'string' && available.includes(Number(query))) selectedYear.value = Number(query)
 }, { immediate: true })
@@ -30,6 +44,15 @@ watch(linkedMoment, async (record) => {
   document.getElementById(`moment-${record.id}`)?.focus()
 }, { immediate: true })
 
+const form = ref<{ id?: number; title: string; year: number; date: string; significance: string; goalId: number | null }>()
+const originalGoalId = computed(() => data.value?.moments.find((record) => record.id === form.value?.id)?.goalId)
+const goalOptions = computed(() => [
+  { value: null, label: t('common.none') },
+  ...(data.value?.goals.filter((goal) => goal.completed || goal.id === originalGoalId.value) ?? []).map((goal) => ({
+    value: goal.id, group: formatYear(goal.year), label: goal.completed ? goal.title : t('moments.reopenedGoal', { title: goal.title }),
+  })),
+])
+
 function openMoment(record?: Moment) {
   const goal = data.value?.goals.find((item) => String(item.id) === route.query.goal && item.completed)
   form.value = {
@@ -39,124 +62,93 @@ function openMoment(record?: Moment) {
   }
   formError.value = ''
 }
-
 watch([data, () => route.query.goal], ([loaded, goal]) => {
   if (loaded && goal && !form.value) openMoment()
-})
-useQuickCreate('moments', () => Boolean(data.value && !loadingError.value && !saving.value), () => openMoment())
+}, { immediate: true })
+useQuickCreate('moments', () => Boolean(data.value && !loadError.value && !saving.value), () => openMoment())
 
 async function closeForm() {
   form.value = undefined
   if (route.query.goal) await router.replace({ name: 'moments' })
 }
 
-async function momentDeleted(id: number) {
-  if (form.value?.id === id) form.value = undefined
-  if (String(id) === route.query.moment) await router.replace({ name: 'moments' })
-  await load()
-  if (selectedYear.value && !years.value.includes(selectedYear.value)) selectedYear.value = ''
-}
-
 function submitMoment() {
-  const entry = form.value
-  if (!entry) return
-  void submit(async () => {
-    const { id, date, goalId, ...values } = entry
+  const { id, date, goalId, ...values } = form.value!
+  void save(async () => {
     const saved = await saveMoment({
-      ...values, date: date || null, goalId: id && goalId === originalGoalId.value ? undefined : goalId,
+      ...values, year: date ? Number(date.slice(0, 4)) : values.year, date: date || null,
+      goalId: id && goalId === originalGoalId.value ? undefined : goalId,
     }, id)
     if (selectedYear.value) selectedYear.value = saved.year
     await closeForm()
-  }, formError)
+  })
+}
+
+async function remove(record: Moment, anchor: HTMLElement) {
+  if (!await confirmDelete({ name: record.title, anchor, record: { resource: 'moments', id: record.id } })) return
+  if (String(record.id) === route.query.moment) await router.replace({ name: 'moments' })
+  await load()
+  if (selectedYear.value && !years.value.includes(selectedYear.value)) selectedYear.value = null
 }
 </script>
 
 <template>
-  <header class="page-header"><h1>重要时刻</h1></header>
-  <div v-if="loadingError" class="load-error">
-    <p class="error-message" role="alert">{{ loadingError }}</p>
-    <button class="secondary-button" type="button" @click="load">重新加载</button>
-  </div>
-  <p v-else-if="!data" class="loading" role="status">正在读取重要时刻…</p>
-  <div v-if="data" class="planning-view">
-    <section class="panel planning-panel" aria-labelledby="timeline-heading">
-      <div class="planning-header">
-        <h2 id="timeline-heading">成长时间线</h2>
-        <AddButton label="记录重要时刻" @click="openMoment()" />
-      </div>
-      <label v-if="years.length" class="planning-controls year-select">筛选年份
-        <select v-model="selectedYear">
-          <option value="">全部年份</option>
-          <option v-for="year in years" :key="year" :value="year">{{ year }} 年</option>
-        </select>
-      </label>
-      <p v-else class="planning-empty">暂无重要时刻。</p>
-      <div v-if="timeline.length" class="record-board" aria-label="重要时刻看板" role="group">
-        <section v-for="year in timeline" :key="year" class="record-board-column" :aria-label="`${year} 年`">
-          <h3>{{ year }} 年</h3>
-          <ul class="planning-action-list timeline">
-            <li
-              v-for="record in data.moments.filter((item) => item.year === year)" :id="`moment-${record.id}`"
-              :key="record.id" class="hover-row" :aria-current="record.id === linkedMoment?.id ? 'true' : undefined" tabindex="-1"
-            >
-              <div class="planning-header">
-                <h4>{{ record.title }}</h4>
-                <RowActions label="重要时刻操作">
-                  <button
-                    class="icon-button" type="button" aria-label="更正时刻" data-tooltip="更正时刻" @click="openMoment(record)"
-                  ><AppIcon name="edit" /></button>
-                  <DeleteRecordButton
-                    resource="moments" :id="record.id" label="删除重要时刻" :name="record.title" :disabled="saving"
-                    @deleted="momentDeleted(record.id)"
+  <PageHeader :title="t('nav.moments')" />
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+    <template v-if="data">
+      <Panel :title="t('moments.timeline')">
+        <template #actions>
+          <span v-if="years.length > 1" class="glass rounded-full"><Select v-model="selectedYear" plain :label="t('moments.filterYear')" :options="yearOptions" /></span>
+          <AddMenu :label="t('moments.new')" :items="[{ label: t('moments.new'), run: () => openMoment() }]" />
+        </template>
+        <EmptyState v-if="!years.length" icon="star" :title="t('moments.none')" :description="t('moments.noneHint')">
+          <Button variant="primary" icon="plus" @click="openMoment()">{{ t('moments.new') }}</Button>
+        </EmptyState>
+        <!-- The line of time runs through the dots of the moments, past every year. -->
+        <div v-else class="relative before:absolute before:inset-y-2 before:left-1 before:w-px before:bg-border-strong md:before:left-[126px]">
+          <section v-for="year in timeline" :key="year" class="grid gap-x-4 max-md:not-first:pt-2 md:grid-cols-[96px_minmax(0,1fr)]" :aria-label="formatYear(year)">
+            <h3 class="py-1 text-heading text-primary-ink tabular-nums max-md:pl-4">{{ year }}</h3>
+            <ul class="pl-4">
+              <Row
+                v-for="record in data.moments.filter((item) => item.year === year)" :id="`moment-${record.id}`" :key="record.id" :title="record.title" tabindex="-1"
+                :current="record.id === linkedMoment?.id"
+                class="before:absolute before:top-2.5 before:left-[calc(var(--row-bleed)-24px+1px)] before:size-2 before:rounded-full before:border-2 before:border-card before:bg-primary-ink before:content-['']"
+              >
+                <template #meta><time v-if="record.date" :datetime="record.date">{{ formatDate(record.date) }}</time><span v-else>{{ t('moments.onlyYear') }}</span></template>
+                <template #actions>
+                  <RowActions
+                    :name="record.title" :disabled="saving" :items="[
+                      { label: t('common.edit'), icon: 'edit', run: () => openMoment(record) },
+                      { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void remove(record, anchor) },
+                    ]"
                   />
-                </RowActions>
-              </div>
-              <p class="planning-meta">{{ record.date ?? `只记得 ${year} 年` }}</p>
-              <p v-if="record.significance" class="significance">{{ record.significance }}</p>
-              <RouterLink
-                v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id"
-                class="link-action" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
-              >查看年度目标 · {{ goal.title }}<AppIcon name="chevronRight" /></RouterLink>
-            </li>
-          </ul>
-        </section>
-      </div>
-    </section>
-    <FormDialog
-      :open="Boolean(form)" :title="form?.id ? '更正重要时刻' : '记录重要时刻'" submit-label="保存时刻"
-      :busy="saving" :error="formError" @submit="submitMoment" @close="closeForm"
-    >
-      <template v-if="form">
-        <label>时刻名称<input v-model="form.title" maxlength="200" required /></label>
-        <label>发生年份<input v-model.number="form.year" type="number" min="1" max="9999" required /></label>
-        <label>具体日期（可空）
-          <input v-model="form.date" type="date" @change="form.date && (form.year = Number(form.date.slice(0, 4)))" />
-        </label>
-        <label>意义<textarea v-model="form.significance" rows="4" maxlength="8000" /></label>
-        <label>
-          关联年度目标
-          <select v-model="form.goalId" :disabled="saving">
-            <option :value="null">不关联年度目标</option>
-            <option v-for="goal in goalChoices" :key="goal.id" :value="goal.id">
-              {{ goal.year }} 年 · {{ goal.title }}{{ goal.completed ? '' : '（已关联，目标已重新打开）' }}
-            </option>
-          </select>
-        </label>
-      </template>
-    </FormDialog>
-  </div>
+                </template>
+                <template v-if="record.significance || record.goalId" #default>
+                  <p v-if="record.significance" class="whitespace-pre-wrap text-muted-foreground">{{ record.significance }}</p>
+                  <TextLink
+                    v-for="goal in data.goals.filter((item) => item.id === record.goalId)" :key="goal.id" icon="target" :to="{ name: 'annual-plan', query: { year: goal.year, goal: goal.id } }"
+                  >{{ goal.title }}</TextLink>
+                </template>
+              </Row>
+            </ul>
+          </section>
+        </div>
+      </Panel>
+      <FormDialog
+        :open="Boolean(form)" :title="t(form?.id ? 'moments.edit' : 'moments.new')" :submit-label="t('moments.save')"
+        :busy="saving" :error="formError" @submit="submitMoment" @close="closeForm"
+      >
+        <template v-if="form">
+          <Field :label="t('moments.name')"><Input v-model="form.title" maxlength="200" required autofocus /></Field>
+          <div class="grid gap-3 md:grid-cols-2">
+            <Field :label="t('moments.date')" optional :hint="t('moments.dateHint')"><DatePicker v-model="form.date" :shortcuts="recordShortcuts()" /></Field>
+            <!-- The day knows its year; without a day the year alone is enough. -->
+            <Field v-if="!form.date" :label="t('moments.year')"><Input v-model="form.year" type="number" min="1" max="9999" required inputmode="numeric" /></Field>
+          </div>
+          <Field :label="t('moments.significance')" optional><Textarea v-model="form.significance" rows="4" maxlength="8000" /></Field>
+          <Field v-if="goalOptions.length > 1" :label="t('moments.goal')" optional><Select v-model="form.goalId" :options="goalOptions" /></Field>
+        </template>
+      </FormDialog>
+    </template>
+  </AsyncContent>
 </template>
-
-<style scoped>
-.year-select select {
-  min-height: 40px;
-  padding: 8px 36px 8px 12px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-control);
-  background-color: var(--field-surface);
-  color: inherit;
-  font: inherit;
-}
-.timeline { border-left: 2px solid var(--accent-soft); padding-left: 8px; }
-.significance { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
-</style>

@@ -1,14 +1,17 @@
 import { createApp } from 'vue'
 import App from './App.vue'
+import { initLocale } from './i18n'
 import { router } from './router'
 import { initTheme } from './theme'
-import './styles.css'
-import './planning.css'
+import './styles/index.css'
 
 initTheme()
 
-if (import.meta.env.VITE_LIFEOS_CLOUD === '1' && !__LIFEOS_PUBLIC__) {
-  void import('./CloudGate.vue').then(({ default: CloudGate }) => createApp(CloudGate).use(router).mount('#app'))
-} else {
-  createApp(App).use(router).mount('#app')
+async function start() {
+  const root = import.meta.env.VITE_LIFEOS_CLOUD === '1' && !__LIFEOS_PUBLIC__
+    ? (await import('./CloudGate.vue')).default
+    : App
+  await initLocale()
+  createApp(root).use(router).mount('#app')
 }
+void start()

@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 export const cloudMode = import.meta.env.VITE_LIFEOS_CLOUD === '1'
 const androidBuild = /\bLifeOSAndroid\/([0-9.]+)\+(\d+)\b/.exec(navigator.userAgent)
 export const androidApp = /\bLifeOSAndroid\//.test(navigator.userAgent)
@@ -21,7 +23,7 @@ export async function lifeosFetch(path: string, init?: RequestInit): Promise<Res
   const upload = content instanceof Blob ? content : typeof content === 'string' ? new Blob([content]) : undefined
   if (upload && upload.size > partSize) {
     if (upload.size > transferLimit) {
-      return new Response(JSON.stringify({ error: '此文件超过云端传输的 65 MiB 上限。' }), { status: 413 })
+      return new Response(JSON.stringify({ error: t('failed.fileSize') }), { status: 413 })
     }
     const transferId = crypto.randomUUID()
     const parts = Math.ceil(upload.size / partSize)
@@ -42,7 +44,7 @@ export async function lifeosFetch(path: string, init?: RequestInit): Promise<Res
   const manifest = await response.json() as { transferId: string; parts: number; mediaType: string; disposition?: string }
   if (!transferIdPattern.test(manifest.transferId) || !Number.isInteger(manifest.parts)
     || manifest.parts < 1 || manifest.parts > Math.ceil(transferLimit / partSize)) {
-    throw new Error('文件传输信息无效，请重试。')
+    throw new Error(t('failed.transfer'))
   }
   const chunks: Blob[] = []
   for (let index = 0; index < manifest.parts; index++) {

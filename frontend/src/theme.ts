@@ -1,24 +1,13 @@
 import { computed, ref } from 'vue'
+import { readStored, store } from './lib/storage'
 
-export type ThemePreference = 'system' | 'light' | 'dark'
+export const themes = ['system', 'light', 'dark'] as const
+export type ThemePreference = typeof themes[number]
 
-export const themeOptions = [
-  { value: 'system', label: '跟随系统' },
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-] as const
+// Accent presets; their colours live in styles/tokens.css under [data-accent]. Green is the default.
+export const accents = ['green', 'teal', 'blue', 'purple', 'amber', 'graphite'] as const
 
-// Accent presets; their colours live in styles.css under [data-accent]. Green is the default.
-export const accentOptions = [
-  { value: 'green', label: '墨绿' },
-  { value: 'teal', label: '青碧' },
-  { value: 'blue', label: '靛蓝' },
-  { value: 'purple', label: '暮紫' },
-  { value: 'amber', label: '琥珀' },
-  { value: 'graphite', label: '石墨' },
-] as const
-
-export type Accent = typeof accentOptions[number]['value']
+export type Accent = typeof accents[number]
 
 const themeKey = 'lifeos:theme'
 const accentKey = 'lifeos:accent'
@@ -33,32 +22,14 @@ export const resolvedTheme = computed(() =>
   themePreference.value === 'system' ? (systemDark.value ? 'dark' : 'light') : themePreference.value,
 )
 
-function read(key: string) {
-  try {
-    return window.localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-
 function readTheme(): ThemePreference {
-  const value = read(themeKey)
+  const value = readStored(themeKey)
   return value === 'light' || value === 'dark' ? value : 'system'
 }
 
 function readAccent(): Accent {
-  const value = read(accentKey)
-  return accentOptions.find((option) => option.value === value)?.value ?? 'green'
-}
-
-// A default choice is stored as no entry.
-function store(key: string, value: string | null) {
-  try {
-    if (value === null) window.localStorage.removeItem(key)
-    else window.localStorage.setItem(key, value)
-  } catch {
-    // The choice still applies to this visit when storage is unavailable.
-  }
+  const value = readStored(accentKey)
+  return accents.find((option) => option === value) ?? 'green'
 }
 
 function apply() {

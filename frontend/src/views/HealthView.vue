@@ -1,124 +1,135 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import AddButton from '../components/AddButton.vue'
-import AppIcon from '../components/AppIcon.vue'
-import DeleteRecordButton from '../components/DeleteRecordButton.vue'
-import FormDialog from '../components/FormDialog.vue'
-import HealthActivityRow from '../components/HealthActivityRow.vue'
-import HealthTrend from '../components/HealthTrend.vue'
-import RowActions from '../components/RowActions.vue'
-import SegmentedControl from '../components/SegmentedControl.vue'
-import TaskProgress from '../components/TaskProgress.vue'
-import { deleteOccurrence, healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '../health'
-import type { HealthRecord } from '../health'
-import { useQuickCreate } from '../quick-create'
+import AddMenu from '@/components/AddMenu.vue'
+import DatePopover from '@/components/DatePopover.vue'
+import HealthActivityRow from '@/components/HealthActivityRow.vue'
+import { AsyncContent } from '@/components/ui/async-content'
+import { Button } from '@/components/ui/button'
+import { DatePicker } from '@/components/ui/date-picker'
+import { FormDialog } from '@/components/ui/dialog'
+import { Disclosure } from '@/components/ui/disclosure'
+import type { MenuItem } from '@/components/ui/dropdown-menu'
+import { DurationInput } from '@/components/ui/duration-input'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Field } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { PageHeader } from '@/components/ui/page-header'
+import { Panel } from '@/components/ui/panel'
+import { PeriodNav } from '@/components/ui/period-nav'
+import { TaskProgress } from '@/components/ui/progress'
+import { Row, RowActions, RowList } from '@/components/ui/row'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Stat } from '@/components/ui/stat'
+import { TrendChart } from '@/components/ui/trend-chart'
+import { confirmDelete } from '@/composables/delete'
+import { useRecords } from '@/composables/records'
+import { deleteOccurrence, healthKinds, healthValue, intervals, readHealth, saveHealthRecord, saveOccurrence, saveSchedule } from '@/health'
+import type { HealthRecord, HealthSchedule } from '@/health'
+import { t } from '@/i18n'
+import { addDays, formatDate, formatFullDate, formatMinutes, formatNumber } from '@/i18n/format'
+import { useQuickCreate } from '@/quick-create'
+import { recordShortcuts, scheduleShortcuts } from '@/shortcuts'
 
 const route = useRoute()
 const router = useRouter()
-const data = ref<Awaited<ReturnType<typeof readHealth>>>()
-const busy = ref(false)
-const loadError = ref('')
-const error = ref('')
-const formError = ref('')
-const filter = ref<'all' | HealthRecord['kind']>('all')
-const filterOptions = [
-  { value: 'all', label: '全部' },
-  ...(Object.keys(healthKinds) as HealthRecord['kind'][]).map((kind) => ({ value: kind, label: healthKinds[kind] })),
-] as const
-const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; date: string; name: string; value: number | string }>()
-const scheduleForm = ref<{ name: string; startsOn: string; intervalDays: number; endsOn: string }>()
-const endForm = ref<{ id: number; endsOn: string; startsOn: string }>()
-let sequence = 0
-
 const selectedDate = computed(() => {
   const value = route.query.date
   return typeof value === 'string' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) ? value : undefined
 })
-const history = computed(() => data.value?.records.filter((record) => filter.value === 'all' || filter.value === record.kind))
-function daysBefore(date: string, days: number) {
-  const day = new Date(`${date}T00:00:00Z`)
-  day.setUTCDate(day.getUTCDate() - days)
-  return day.toISOString().slice(0, 10)
+const { data, loadError, formError, saving, load, save, change } = useRecords(() => readHealth(selectedDate.value))
+watch(selectedDate, load)
+const shownDate = computed(() => selectedDate.value ?? data.value?.today ?? '')
+
+function showDate(date?: string | null) {
+  void router.push({ name: 'health', query: date && date !== data.value?.today ? { date } : {} })
 }
 
-function signedWeight(delta: number) {
-  const value = Math.abs(delta) / 100
-  return `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${value} 公斤`
-}
-
-function duration(minutes: number) {
-  const hours = Math.floor(minutes / 60)
-  const rest = Math.round(minutes % 60)
-  return hours ? `${hours} 小时${rest ? ` ${rest} 分` : ''}` : `${rest} 分钟`
-}
-
-// The overview leads with the latest weight and compares it with the last weighing at least a week earlier,
-// falling back to the earliest one; sleep and exercise summarise the seven days up to today.
+// ---------- Overview ----------
+// It leads with the latest weight and compares it with the last weighing at least a week earlier, falling back to the
+// earliest one. Sleep and exercise summarise the seven days up to today.
 const overview = computed(() => {
   if (!data.value) return
   const { records, today } = data.value
-  const weights = records.filter((record) => record.kind === 'weight')
+  const weights = records.filter(({ kind }) => kind === 'weight')
   const latest = weights[0]
-  const weekBefore = latest && daysBefore(latest.date, 7)
-  const reference = latest && (weights.find((record) => record.date <= weekBefore!) ?? weights[weights.length - 1])
-  const since = daysBefore(today, 6)
-  const recent = records.filter((record) => record.date >= since && record.date <= today)
-  const sleep = recent.filter((record) => record.kind === 'sleep')
-  const exercise = recent.filter((record) => record.kind === 'exercise')
-  if (!latest && !sleep.length && !exercise.length) return
-  return {
-    weight: latest && {
-      value: latest.value / 100,
-      date: latest.date,
-      change: reference && reference !== latest
-        ? { text: signedWeight(latest.value - reference.value), since: reference.date }
-        : undefined,
-    },
-    sleep: sleep.length ? duration(sleep.reduce((sum, record) => sum + record.value, 0) / sleep.length) : undefined,
-    sleepNights: sleep.length,
-    exercise: exercise.length ? exercise.reduce((sum, record) => sum + record.value, 0) : undefined,
-    exerciseCount: exercise.length,
+  const reference = latest && (weights.find(({ date }) => date <= addDays(latest.date, -7)) ?? weights[weights.length - 1])
+  const recent = records.filter(({ date }) => date > addDays(today, -7) && date <= today)
+  const summary = (kind: HealthRecord['kind']) => {
+    const items = recent.filter((record) => record.kind === kind)
+    return { count: items.length, total: items.reduce((sum, { value }) => sum + value, 0) }
   }
+  const sleep = summary('sleep')
+  const exercise = summary('exercise')
+  if (!latest && !sleep.count && !exercise.count) return
+  const change = latest && reference && latest !== reference ? { value: latest.value - reference.value, since: reference.date } : undefined
+  return { latest, change, sleep, exercise }
 })
-const completedActivities = computed(() => (data.value?.activities ?? []).filter((activity) => activity.performedOn))
 
-const activityColumns = computed(() => {
-  const activities = data.value?.activities ?? []
+function signedWeight(delta: number) {
+  return `${delta > 0 ? '+' : delta < 0 ? '−' : '±'}${formatNumber(Math.abs(delta) / 100)} ${t('unit.kilograms')}`
+}
+
+function trend(kind: HealthRecord['kind']) {
+  return (data.value?.records ?? []).filter((record) => record.kind === kind).slice(0, 30).reverse()
+}
+const valueText = (kind: HealthRecord['kind']) => (value: number) => {
+  const { value: figure, label } = healthValue({ kind, value })
+  return label ? `${figure} ${label}` : figure
+}
+
+// ---------- Activities ----------
+const activities = computed(() => {
+  const all = data.value?.activities ?? []
+  return [...all.filter(({ performedOn }) => !performedOn), ...all.filter(({ performedOn }) => performedOn)]
+})
+const completed = computed(() => activities.value.filter(({ performedOn }) => performedOn).length)
+const intervalOptions = computed(() => intervals.map((value) => ({ value, label: t(`health.interval.${value}`) })))
+const scheduleForm = ref<{ name: string; startsOn: string; intervalDays: number; endsOn: string }>()
+const ending = ref<HTMLElement>()
+const endingSchedule = ref<HealthSchedule>()
+
+function openSchedule() {
+  scheduleForm.value = { name: '', startsOn: shownDate.value, intervalDays: 0, endsOn: '' }
+  formError.value = ''
+}
+
+function submitSchedule() {
+  const form = scheduleForm.value!
+  void save(async () => {
+    await saveSchedule({ ...form, endsOn: form.intervalDays ? form.endsOn || null : null })
+    scheduleForm.value = undefined
+  })
+}
+
+function scheduleActions(schedule: HealthSchedule): MenuItem[] {
   return [
-    { label: '待完成运动', items: activities.filter((activity) => !activity.performedOn) },
-    { label: '已完成运动', items: completedActivities.value },
+    ...(schedule.intervalDays ? [{
+      label: t('health.setEnd'), icon: 'reschedule' as const,
+      run: (button: HTMLElement) => { endingSchedule.value = schedule; ending.value = button },
+    }] : []),
+    {
+      label: t('common.delete'), icon: 'trash', destructive: true,
+      run: async (anchor) => {
+        if (await confirmDelete({
+          name: schedule.name, description: t('health.deleteScheduleNote'), anchor, record: { resource: 'health-schedules', id: schedule.id },
+        })) await load()
+      },
+    },
   ]
-})
-
-async function load() {
-  const request = ++sequence
-  loadError.value = ''
-  const reading = readHealth(selectedDate.value)
-  // Reopening the page shows what it showed before at once; the latest replaces it when it arrives.
-  data.value ??= reading.last
-  try {
-    const latest = await reading
-    if (request === sequence) data.value = latest
-  } catch (cause) {
-    if (request === sequence) loadError.value = (cause as Error).message
-  }
 }
 
-// A save from a form dialog passes `formError`, so its failure shows in the dialog that stays open.
-async function submit(operation: () => Promise<void>, failure = error) {
-  if (busy.value) return
-  busy.value = true
-  failure.value = ''
-  try {
-    await operation()
-    await load()
-  } catch (cause) {
-    failure.value = (cause as Error).message
-  } finally {
-    busy.value = false
-  }
-}
+// ---------- Records ----------
+const pageSize = 20
+const filter = ref<'all' | HealthRecord['kind']>('all')
+const filterOptions = computed(() => (['all', ...healthKinds] as const).map((value) => ({ value, label: value === 'all' ? t('health.all') : t(`health.kind.${value}`) })))
+const kindOptions = computed(() => healthKinds.map((value) => ({ value, label: t(`health.kind.${value}`) })))
+const history = computed(() => data.value?.records.filter(({ kind }) => filter.value === 'all' || filter.value === kind) ?? [])
+const limit = ref(pageSize)
+watch(filter, () => { limit.value = pageSize })
+const recordName = (record: HealthRecord) => record.name || t(`health.kind.${record.kind}`)
+
+const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; date: string; name: string; value: number | '' }>()
 
 function openRecord(record?: HealthRecord) {
   recordForm.value = {
@@ -128,262 +139,168 @@ function openRecord(record?: HealthRecord) {
   formError.value = ''
 }
 
+function setKind(kind: HealthRecord['kind']) {
+  Object.assign(recordForm.value!, { kind, value: '' })
+}
+
 function submitRecord() {
-  const form = recordForm.value
-  if (!form) return
-  void submit(async () => {
-    const original = form.original
-    const value = Math.round(Number(form.value) * (form.kind === 'weight' ? 100 : 1))
+  const { original, kind, date, name, value: entered } = recordForm.value!
+  const value = Math.round(Number(entered) * (kind === 'weight' ? 100 : 1))
+  void save(async () => {
     if (original?.scheduleId && original.originalDate) {
-      await saveOccurrence({ scheduleId: original.scheduleId, originalDate: original.originalDate }, {
-        performedOn: form.date, minutes: value,
-      })
+      await saveOccurrence({ scheduleId: original.scheduleId, originalDate: original.originalDate }, { performedOn: date, minutes: value })
     } else {
-      await saveHealthRecord({
-        date: form.date, kind: original ? undefined : form.kind, value,
-        name: form.kind === 'exercise' ? form.name : undefined,
-      }, original?.id ?? undefined)
+      await saveHealthRecord({ date, value, kind: original ? undefined : kind, name: kind === 'exercise' ? name : undefined }, original?.id ?? undefined)
     }
     recordForm.value = undefined
-  }, formError)
-}
-
-function openSchedule() {
-  scheduleForm.value = { name: '', startsOn: data.value?.date ?? '', intervalDays: 0, endsOn: '' }
-  formError.value = ''
-}
-
-function submitSchedule() {
-  const form = scheduleForm.value
-  if (!form) return
-  void submit(async () => {
-    await saveSchedule({ ...form, endsOn: form.intervalDays ? form.endsOn || null : null })
-    scheduleForm.value = undefined
-  }, formError)
-}
-
-function submitEndDate() {
-  const form = endForm.value
-  if (!form) return
-  void submit(async () => {
-    await saveSchedule({ endsOn: form.endsOn || null }, form.id)
-    endForm.value = undefined
   })
 }
 
-function changeDate(event: Event) {
-  const date = (event.target as HTMLInputElement).value
-  void router.push({ name: 'health', query: date ? { date } : {} })
+async function removeRecord(record: HealthRecord, anchor: HTMLElement) {
+  const { id, scheduleId, originalDate } = record
+  const name = t('health.recordOf', { name: recordName(record), date: formatDate(record.date) })
+  const removed = await confirmDelete(id !== null
+    ? { name, anchor, record: { resource: 'health-records', id } }
+    : {
+        name, description: t('health.deleteResultNote'), anchor,
+        remove: () => deleteOccurrence({ scheduleId: scheduleId!, originalDate: originalDate! }, 'delete-result'),
+      })
+  if (removed) await load()
 }
 
-function scheduleDeleted(id: number) {
-  if (endForm.value?.id === id) endForm.value = undefined
-  if (recordForm.value?.original?.scheduleId === id) recordForm.value = undefined
-  void load()
-}
-
-function removeResult(record: HealthRecord) {
-  if (!record.scheduleId || !record.originalDate) return Promise.reject(new Error('找不到该次运动。'))
-  return deleteOccurrence({ scheduleId: record.scheduleId, originalDate: record.originalDate }, 'delete-result')
-}
-
-function recordDeleted(record: HealthRecord) {
-  const original = recordForm.value?.original
-  if (original?.id === record.id && original.scheduleId === record.scheduleId && original.originalDate === record.originalDate) {
-    recordForm.value = undefined
-  }
-  void load()
-}
-
-watch(selectedDate, load, { immediate: true })
-// Immediate, because a page reopened with its earlier data is loaded before this watcher starts.
 watch([data, () => route.query.record], ([loaded, query]) => {
-  if (loaded && query === 'new' && !recordForm.value) {
-    openRecord()
-    void router.replace({ name: 'health', query: { date: selectedDate.value } })
-  }
+  if (!loaded || query !== 'new' || recordForm.value) return
+  openRecord()
+  void router.replace({ name: 'health', query: { date: selectedDate.value } })
 }, { immediate: true })
-useQuickCreate('health', () => Boolean(data.value && !loadError.value && !busy.value), () => openRecord())
+useQuickCreate('health', () => Boolean(data.value && !loadError.value && !saving.value), () => openRecord())
 </script>
 
 <template>
-  <header class="page-header"><h1>健康管理</h1></header>
-  <div v-if="loadError" class="load-error">
-    <p class="error-message" role="alert">{{ loadError }}</p>
-    <button class="secondary-button" type="button" @click="load">重新加载</button>
-  </div>
-  <p v-else-if="!data" class="loading" role="status">正在读取健康记录…</p>
-  <div v-if="data" class="planning-view">
-    <section v-if="overview" class="panel planning-panel stat-panel" aria-label="健康概览">
-      <div class="stat-row" style="--stat-count: 2">
-        <div v-if="overview.weight" class="stat stat-primary">
-          <p class="stat-label">当前体重</p>
-          <p class="stat-hero">{{ overview.weight.value }}<span>公斤</span></p>
-          <p class="stat-meta">
-            <span v-if="overview.weight.change">
-              较 <time :datetime="overview.weight.change.since">{{ overview.weight.change.since }}</time>&nbsp;<strong
-                class="stat-delta">{{ overview.weight.change.text }}</strong> ·
-            </span>
-            <span>记录于 <time :datetime="overview.weight.date">{{ overview.weight.date }}</time></span>
-          </p>
-        </div>
-        <div class="stat">
-          <p class="stat-label">近 7 天平均睡眠</p>
-          <p v-if="overview.sleep" class="stat-value">{{ overview.sleep }}</p>
-          <p v-else class="stat-value stat-empty">暂无记录</p>
-          <p v-if="overview.sleep" class="stat-meta">{{ overview.sleepNights }} 晚记录</p>
-        </div>
-        <div class="stat">
-          <p class="stat-label">近 7 天运动</p>
-          <p v-if="overview.exercise" class="stat-value">{{ overview.exercise }}<span>分钟</span></p>
-          <p v-else class="stat-value stat-empty">暂无记录</p>
-          <p v-if="overview.exercise" class="stat-meta">{{ overview.exerciseCount }} 次</p>
-        </div>
-      </div>
-      <HealthTrend :records="data.records" kind="weight" />
-    </section>
-    <section class="panel planning-panel" aria-labelledby="activities">
-      <div class="planning-header">
-        <h2 id="activities">活动安排</h2>
-        <AddButton label="安排运动" @click="openSchedule" />
-      </div>
-      <div class="planning-controls planning-year">
-        <label for="health-date">查看安排日期</label>
-        <input id="health-date" type="date" :value="data.date" @change="changeDate" />
-      </div>
-      <TaskProgress
-        label="当日运动完成进度" :completed="completedActivities.length" :total="data.activities.length"
-        unit="次" empty="所选日期没有运动安排。"
-      />
-      <div v-if="data.activities.length" class="record-board health-board" aria-label="当日运动看板" role="group">
-        <section v-for="column in activityColumns" :key="column.label" class="record-board-column" :aria-label="column.label">
-          <h3>{{ column.label }}</h3>
-          <p v-if="!column.items.length" class="planning-meta">暂无运动</p>
-          <ul v-else class="planning-action-list" :aria-label="column.label">
-            <HealthActivityRow
-              v-for="activity in column.items" :key="`${activity.scheduleId}-${activity.originalDate}`"
-              :activity="activity" :selected="String(activity.scheduleId) === route.query.activity && activity.originalDate === route.query.occurrence"
-              @updated="load"
-            />
-          </ul>
-        </section>
-      </div>
-      <details v-if="data.schedules.length" class="planning-subsection">
-        <summary>全部运动安排</summary>
-        <ul class="planning-action-list">
-          <li v-for="schedule in data.schedules" :key="schedule.id" class="hover-row">
-            <div class="planning-header">
-              <div>
-                <strong>{{ schedule.name }}</strong>
-                <p class="planning-meta">
-                  {{ schedule.startsOn }} · {{ intervals[schedule.intervalDays] }}
-                  <span v-if="schedule.endsOn"> · 至 {{ schedule.endsOn }}</span>
-                </p>
-              </div>
-              <RowActions label="运动安排操作">
-                <button
-                  v-if="schedule.intervalDays" class="icon-button" type="button" aria-label="设置结束日期" data-tooltip="设置结束日期"
-                  @click="endForm = { id: schedule.id, startsOn: schedule.startsOn, endsOn: schedule.endsOn ?? '' }"
-                ><AppIcon name="flag" /></button>
-                <DeleteRecordButton
-                  resource="health-schedules" :id="schedule.id" label="删除运动安排" :name="schedule.name"
-                  details="这项安排会从每日计划中移除。已经完成的运动结果会作为独立健康记录保留。"
-                  :disabled="busy" @deleted="scheduleDeleted(schedule.id)"
-                />
-              </RowActions>
-            </div>
-            <form v-if="endForm?.id === schedule.id" class="planning-form" @submit.prevent="submitEndDate">
-              <label>结束日期<input v-model="endForm.endsOn" type="date" :min="endForm.startsOn" /></label>
-              <div class="planning-actions planning-wide">
-                <button class="primary-button" type="submit" :disabled="busy">保存结束日期</button>
-                <button class="secondary-button" type="button" @click="endForm = undefined">取消</button>
-              </div>
-            </form>
-          </li>
-        </ul>
-      </details>
-    </section>
-
-    <section class="panel planning-panel" aria-labelledby="records">
-      <div class="planning-header">
-        <h2 id="records">健康记录</h2>
-        <AddButton label="记录健康数据" @click="openRecord()" />
-      </div>
-      <HealthTrend :records="data.records" kind="sleep" />
-      <SegmentedControl v-model="filter" class="health-filter" label="筛选记录" :options="filterOptions" />
-      <ul v-if="history?.length" class="planning-action-list" aria-label="健康记录历史">
-        <li
-          v-for="record in history" :key="record.id ?? `${record.scheduleId}-${record.originalDate}`"
-          class="planning-header hover-row"
-        >
-          <div>
-            <strong>{{ record.name || healthKinds[record.kind] }}</strong>
-            <p class="planning-meta"><time :datetime="record.date">{{ record.date }}</time> · {{ healthValue(record) }}</p>
-          </div>
-          <RowActions label="健康记录操作">
-            <button
-              class="icon-button" type="button" aria-label="更正记录" data-tooltip="更正记录" @click="openRecord(record)"
-            ><AppIcon name="edit" /></button>
-            <DeleteRecordButton
-              v-if="record.id !== null" resource="health-records" :id="record.id" label="删除健康记录"
-              :name="`${record.date} ${record.name || healthKinds[record.kind]}`" :disabled="busy"
-              @deleted="recordDeleted(record)"
-            />
-            <DeleteRecordButton
-              v-else label="删除运动结果" details="本次运动会恢复为待完成。" :disabled="busy"
-              :remove="() => removeResult(record)" @deleted="recordDeleted(record)"
-            />
-          </RowActions>
-        </li>
-      </ul>
-      <p v-else class="planning-empty">暂无符合筛选条件的记录。</p>
-    </section>
-    <p v-if="error" class="error-message" role="alert">{{ error }}</p>
-    <FormDialog
-      :open="Boolean(scheduleForm)" title="安排运动" submit-label="保存运动安排"
-      :busy="busy" :error="formError" @submit="submitSchedule" @close="scheduleForm = undefined"
-    >
-      <template v-if="scheduleForm">
-        <label>安排的运动项目<input v-model="scheduleForm.name" maxlength="200" required /></label>
-        <label>开始日期<input v-model="scheduleForm.startsOn" type="date" required /></label>
-        <label>重复频率
-          <select v-model.number="scheduleForm.intervalDays">
-            <option :value="0">单次</option><option :value="1">每天</option><option :value="7">每周</option>
-          </select>
-        </label>
-        <label v-if="scheduleForm.intervalDays">
-          重复结束日期<input v-model="scheduleForm.endsOn" type="date" :min="scheduleForm.startsOn" />
-        </label>
-      </template>
-    </FormDialog>
-    <FormDialog
-      :open="Boolean(recordForm)" :title="recordForm?.original ? '更正健康记录' : '记录健康数据'" submit-label="保存健康记录"
-      :busy="busy" :error="formError" @submit="submitRecord" @close="recordForm = undefined"
-    >
-      <template v-if="recordForm">
-        <label>记录类型
-          <select v-model="recordForm.kind" :disabled="Boolean(recordForm.original)" @change="recordForm.value = ''">
-            <option v-for="(kind, key) in healthKinds" :key="key" :value="key">{{ kind }}</option>
-          </select>
-        </label>
-        <label>记录日期<input v-model="recordForm.date" type="date" required /></label>
-        <label v-if="recordForm.kind === 'exercise'">运动项目
-          <input v-model="recordForm.name" maxlength="200" :readonly="Boolean(recordForm.original?.scheduleId)" required />
-        </label>
-        <label>
-          {{ { weight: '体重（公斤）', sleep: '睡眠时长（分钟）', exercise: '运动时长（分钟）' }[recordForm.kind] }}
-          <input
-            v-model.number="recordForm.value" type="number" :min="recordForm.kind === 'weight' ? 0.01 : 1"
-            :max="recordForm.kind === 'weight' ? 1000 : 1440" :step="recordForm.kind === 'weight' ? 0.01 : 1" required
+  <PageHeader :title="t('nav.health')" />
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+    <template v-if="data">
+      <Panel v-if="overview" :aria-label="t('health.overview')">
+        <div class="grid grid-cols-2 gap-x-3 gap-y-3 md:grid-cols-[2fr_1fr_1fr]">
+          <Stat
+            large class="max-md:col-span-2" :label="t('health.currentWeight')" :value="overview.latest && formatNumber(overview.latest.value / 100)" :unit="t('unit.kilograms')" :empty="t('health.noRecord')"
+          >
+            <template v-if="overview.latest" #default>
+              <template v-if="overview.change">{{ t('health.since', { date: formatDate(overview.change.since) }) }} <strong class="font-semibold text-foreground tabular-nums">{{ signedWeight(overview.change.value) }}</strong> · </template>{{ t('health.recordedOn', { date: formatDate(overview.latest.date) }) }}
+            </template>
+          </Stat>
+          <Stat
+            :label="t('health.averageSleep')" :value="overview.sleep.count ? formatMinutes(overview.sleep.total / overview.sleep.count) : undefined" :empty="t('health.noRecord')"
+            :note="overview.sleep.count ? t('health.nights', { n: overview.sleep.count }) : undefined"
           />
-        </label>
-      </template>
-    </FormDialog>
-  </div>
-</template>
+          <Stat
+            :label="t('health.weekExercise')" :value="overview.exercise.count ? formatMinutes(overview.exercise.total) : undefined" :empty="t('health.noRecord')"
+            :note="overview.exercise.count ? t('health.times', { n: overview.exercise.count }) : undefined"
+          />
+        </div>
+        <TrendChart :label="t('health.weightTrend')" :points="trend('weight')" :format-value="valueText('weight')" :format-date="formatDate" />
+      </Panel>
 
-<style scoped>
-.health-board { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
-.planning-year input { width: 10rem; }
-.health-filter { margin-top: var(--space-4); }
-</style>
+      <Panel :title="t('health.activities')" :aria-busy="data.date !== shownDate">
+        <template #actions><AddMenu :label="t('health.planExercise')" :items="[{ label: t('health.planExercise'), run: openSchedule }]" /></template>
+        <div class="flex flex-wrap items-center gap-1">
+          <PeriodNav
+            :label="t('health.shownDate')" :previous-label="t('date.previousDay')" :next-label="t('date.nextDay')" class="max-md:w-full max-md:justify-between"
+            @previous="showDate(addDays(shownDate, -1))" @next="showDate(addDays(shownDate, 1))"
+          ><DatePicker :model-value="shownDate" plain required :label="t('health.shownDate')" @update:model-value="showDate" /></PeriodNav>
+          <Button v-if="shownDate !== data.today" variant="ghost" @click="showDate()">{{ t('home.backToToday') }}</Button>
+        </div>
+        <div class="grid gap-3 transition-opacity" :class="{ 'pointer-events-none opacity-50': data.date !== shownDate }">
+          <TaskProgress :label="t('health.dayProgress')" :completed="completed" :total="activities.length" />
+          <RowList v-if="activities.length" :aria-label="formatFullDate(data.date)">
+            <HealthActivityRow
+              v-for="activity in activities" :key="`${activity.scheduleId}-${activity.originalDate}`" :activity="activity"
+              :current="String(activity.scheduleId) === route.query.activity && activity.originalDate === route.query.occurrence" @updated="load"
+            />
+          </RowList>
+          <EmptyState v-else size="sm" :title="t('health.nothingPlanned')" />
+        </div>
+        <Disclosure v-if="data.schedules.length" :title="t('health.schedules')" :note="String(data.schedules.length)">
+          <RowList>
+            <Row v-for="schedule in data.schedules" :key="schedule.id" :title="schedule.name">
+              <template #meta>
+                <span>{{ t(`health.interval.${schedule.intervalDays}`) }}</span>
+                <span>{{ schedule.endsOn
+                  ? t('health.fromTo', { from: formatDate(schedule.startsOn), to: formatDate(schedule.endsOn) })
+                  : schedule.intervalDays ? t('health.from', { date: formatDate(schedule.startsOn) }) : formatDate(schedule.startsOn) }}</span>
+              </template>
+              <template #actions><RowActions :name="schedule.name" :items="scheduleActions(schedule)" :disabled="saving" /></template>
+            </Row>
+          </RowList>
+        </Disclosure>
+        <DatePopover
+          v-if="endingSchedule" v-model:anchor="ending" clearable :label="t('health.setEnd')" :date="endingSchedule.endsOn" :min="endingSchedule.startsOn"
+          @pick="change(() => saveSchedule({ endsOn: $event || null }, endingSchedule!.id))"
+        />
+      </Panel>
+
+      <Panel :title="t('health.records')">
+        <template #actions><AddMenu :label="t('health.newRecord')" :items="[{ label: t('health.newRecord'), run: () => openRecord() }]" /></template>
+        <EmptyState v-if="!data.records.length" icon="health" :title="t('health.none')" :description="t('health.noneHint')">
+          <Button variant="primary" icon="plus" @click="openRecord()">{{ t('health.newRecord') }}</Button>
+        </EmptyState>
+        <template v-else>
+          <div><SegmentedControl v-model="filter" :label="t('health.filter')" :options="filterOptions" /></div>
+          <TrendChart
+            v-if="filter === 'all' || filter === 'sleep'" :label="t('health.sleepTrend')" :points="trend('sleep')" :format-value="valueText('sleep')" :format-date="formatDate"
+          />
+          <RowList v-if="history.length" :aria-label="t('health.records')">
+            <Row v-for="record in history.slice(0, limit)" :key="record.id ?? `${record.scheduleId}-${record.originalDate}`" :title="recordName(record)">
+              <template #meta><time :datetime="record.date">{{ formatDate(record.date) }}</time></template>
+              <template #trailing><span class="font-medium tabular-nums">{{ valueText(record.kind)(record.value) }}</span></template>
+              <template #actions>
+                <RowActions
+                  :name="t('health.recordOf', { name: recordName(record), date: formatDate(record.date) })" :disabled="saving" :items="[
+                    { label: t('health.editRecord'), icon: 'edit', run: () => openRecord(record) },
+                    { label: t(record.id === null ? 'health.deleteResult' : 'common.delete'), icon: 'trash', destructive: true, run: (anchor) => void removeRecord(record, anchor) },
+                  ]"
+                />
+              </template>
+            </Row>
+          </RowList>
+          <EmptyState v-else size="sm" :title="t('health.noneOfKind')" />
+          <div v-if="history.length > limit" class="flex justify-center"><Button variant="ghost" @click="limit += pageSize">{{ t('health.showMore', { n: history.length - limit }) }}</Button></div>
+        </template>
+      </Panel>
+
+      <FormDialog
+        :open="Boolean(scheduleForm)" :title="t('health.planExercise')" :submit-label="t('health.saveSchedule')" :busy="saving" :error="formError"
+        @submit="submitSchedule" @close="scheduleForm = undefined"
+      >
+        <template v-if="scheduleForm">
+          <Field :label="t('health.exerciseName')"><Input v-model="scheduleForm.name" maxlength="200" required autofocus /></Field>
+          <Field :label="t('health.repeat')" group><SegmentedControl v-model="scheduleForm.intervalDays" :label="t('health.repeat')" :options="intervalOptions" /></Field>
+          <div class="grid gap-3 md:grid-cols-2">
+            <Field :label="t(scheduleForm.intervalDays ? 'health.startsOn' : 'health.onDate')"><DatePicker v-model="scheduleForm.startsOn" required :shortcuts="scheduleShortcuts()" /></Field>
+            <Field v-if="scheduleForm.intervalDays" :label="t('health.endsOn')" optional><DatePicker v-model="scheduleForm.endsOn" :min="scheduleForm.startsOn" /></Field>
+          </div>
+        </template>
+      </FormDialog>
+      <FormDialog
+        :open="Boolean(recordForm)" :title="t(recordForm?.original ? 'health.editRecord' : 'health.newRecord')" :submit-label="t('health.saveRecord')"
+        :busy="saving" :error="formError" @submit="submitRecord" @close="recordForm = undefined"
+      >
+        <template v-if="recordForm">
+          <!-- What a record measures cannot change afterwards. -->
+          <Field v-if="!recordForm.original" :label="t('health.kindLabel')" group>
+            <SegmentedControl :model-value="recordForm.kind" :label="t('health.kindLabel')" :options="kindOptions" @update:model-value="setKind" />
+          </Field>
+          <Field v-if="recordForm.kind === 'exercise'" :label="t('health.exerciseName')">
+            <Input v-model="recordForm.name" maxlength="200" :readonly="Boolean(recordForm.original?.scheduleId)" required />
+          </Field>
+          <div class="grid gap-3 md:grid-cols-2">
+            <Field v-if="recordForm.kind === 'weight'" key="weight" :label="t('health.weight')"><Input v-model="recordForm.value" type="number" min="0.01" max="1000" step="0.01" required autofocus inputmode="decimal" /></Field>
+            <Field v-else-if="recordForm.kind === 'sleep'" key="sleep" :label="t('health.sleepTime')" group><DurationInput v-model="recordForm.value" required /></Field>
+            <Field v-else key="exercise" :label="t('health.minutes')"><Input v-model="recordForm.value" type="number" min="1" max="1440" step="1" required inputmode="numeric" /></Field>
+            <Field :label="t('health.date')"><DatePicker v-model="recordForm.date" required :shortcuts="recordShortcuts()" /></Field>
+          </div>
+        </template>
+      </FormDialog>
+    </template>
+  </AsyncContent>
+</template>
