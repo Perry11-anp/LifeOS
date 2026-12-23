@@ -2,16 +2,11 @@ import unittest
 
 from playwright.sync_api import expect
 
-from e2e_support import BrowserTest
+from e2e_support import App, BrowserTest
 from test_backup import seed_records
 
 
 class BackupBrowserTest(BrowserTest):
-    def add_action(self, page, title):
-        page.get_by_role("textbox", name="事项名称").fill(title)
-        page.get_by_role("textbox", name="事项名称").press("Enter")
-        expect(page.get_by_role("listitem").filter(has_text=title)).to_be_visible()
-
     def test_export_preview_cancel_restore_and_reload_open_home(self):
         page = self.page
         archive = self.directory / "export.lifeos"
@@ -24,7 +19,7 @@ class BackupBrowserTest(BrowserTest):
 
         self.origin = self.serve(self.directory / "target")
         page = self.page = self.open_page("/")
-        self.add_action(page, "保留至确认")
+        self.add_action("保留至确认")
         home = page.context.new_page()
         home.goto(self.origin)
         original = home.get_by_role("listitem").filter(has_text="保留至确认")
@@ -56,7 +51,7 @@ class BackupBrowserTest(BrowserTest):
         home.get_by_role("navigation").get_by_role("link", name="人生理想", exact=True).click()
         expect(home.get_by_role("heading", name="音乐理想", exact=True)).to_be_visible()
         home.get_by_role("navigation").get_by_role("link", name="首页总览", exact=True).click()
-        self.add_action(home, "恢复后继续添加")
+        App(home, self.origin).add_action("恢复后继续添加")
 
     def test_summary_choices_are_saved_at_once(self):
         page = self.page

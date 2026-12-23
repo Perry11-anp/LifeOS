@@ -66,30 +66,12 @@ def serving(server):
             worker.join()
 
 
-class BrowserTest(unittest.TestCase):
-    """An empty LifeOS on its own port with one open page. No page may ask another host for anything."""
+class App:
+    """An open LifeOS window and what a person does in it."""
 
-    today = date(2026, 11, 22)
-    page_options = {}
-
-    def setUp(self):
-        self.directory = Path(self.enterContext(TemporaryDirectory()))
-        self.database_path = self.directory / "profile" / DATABASE_FILENAME
-        self.origin = self.serve(self.directory / "profile")
-        self.browser = self.enterContext(isolated_browser())
-        self.page = self.open_page(**self.page_options)
-
-    def serve(self, data_dir):
-        return self.enterContext(serving(create_server(
-            "127.0.0.1", 0, data_dir=data_dir, static_dir=STATIC_DIR, today=lambda: self.today,
-        )))
-
-    def open_page(self, path=None, **options):
-        page, external = local_page(self.browser, self.origin, **options)
-        self.addCleanup(self.assertEqual, external, [])
-        if path is not None:
-            page.goto(f"{self.origin}/#{path}")
-        return page
+    def __init__(self, page, origin):
+        self.page = page
+        self.origin = origin
 
     def go(self, path):
         self.page.goto(f"{self.origin}/#{path}")
@@ -99,7 +81,8 @@ class BrowserTest(unittest.TestCase):
 
     def send(self, method, resource, **fields):
         response = getattr(self.page.request, method)(f"{self.origin}/api/{resource}", data=fields)
-        self.assertTrue(response.ok, response.text())
+        if not response.ok:
+            raise AssertionError(f"{method} {resource} failed ({response.status}): {response.text()}")
         return response.json()
 
     def create(self, resource, **fields):
@@ -131,6 +114,50 @@ class BrowserTest(unittest.TestCase):
         expect(bar).to_have_attribute("aria-valuenow", str(value))
         expect(bar).to_have_attribute("aria-valuemax", str(maximum))
 
+    def menu(self, opener, item):
+        opener.click()
+        self.page.get_by_role("menuitem", name=item, exact=True).click()
+
+    def delete(self, button, name, large=False):
+        """Presses a delete button and answers its question. Records that take others with them ask in a large dialog."""
+        button.click()
+        question = self.page.get_by_role("alertdialog" if large else "dialog", name=f"删除「{name}」？", exact=True)
+        question.get_by_role("button", name="删除", exact=True).click()
+        expect(question).to_have_count(0)
+
+    def add_action(self, title):
+        """Adds a to-do to the daily plan and waits until it is saved."""
+        entry = self.page.get_by_role("textbox", name="事项名称", exact=True)
+        entry.fill(title)
+        entry.press("Enter")
+        expect(self.page.get_by_role("checkbox", name=f"为「{title}」标记完成")).to_be_enabled()
+
+
+class BrowserTest(unittest.TestCase, App):
+    """An empty LifeOS on its own port with one open page. No page may ask another host for anything."""
+
+    today = date(2026, 11, 22)
+    page_options = {}
+
+    def setUp(self):
+        self.directory = Path(self.enterContext(TemporaryDirectory()))
+        self.database_path = self.directory / "profile" / DATABASE_FILENAME
+        self.origin = self.serve(self.directory / "profile")
+        self.browser = self.enterContext(isolated_browser())
+        self.page = self.open_page(**self.page_options)
+
+    def serve(self, data_dir):
+        return self.enterContext(serving(create_server(
+            "127.0.0.1", 0, data_dir=data_dir, static_dir=STATIC_DIR, today=lambda: self.today,
+        )))
+
+    def open_page(self, path=None, **options):
+        page, external = local_page(self.browser, self.origin, **options)
+        self.addCleanup(self.assertEqual, external, [])
+        if path is not None:
+            page.goto(f"{self.origin}/#{path}")
+        return page
+
     def expect_reach(self, control, size=48):
         """A finger within `size` px around the middle of a control presses it, however small it looks."""
         control.scroll_into_view_if_needed()
@@ -145,17 +172,6 @@ class BrowserTest(unittest.TestCase):
             if (!reached()) element.scrollIntoView({ block: 'center', behavior: 'instant' })
             return reached()
         }""", size / 2 - 1), control)
-
-    def menu(self, opener, item):
-        opener.click()
-        self.page.get_by_role("menuitem", name=item, exact=True).click()
-
-    def delete(self, button, name, large=False):
-        """Presses a delete button and answers its question. Records that take others with them ask in a large dialog."""
-        button.click()
-        question = self.page.get_by_role("alertdialog" if large else "dialog", name=f"删除「{name}」？", exact=True)
-        question.get_by_role("button", name="删除", exact=True).click()
-        expect(question).to_have_count(0)
 
 
 def choose(scope, label, option):
