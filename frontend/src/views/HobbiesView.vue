@@ -22,18 +22,20 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select } from '@/components/ui/select'
 import { confirmDelete } from '@/composables/delete'
 import { isCompact } from '@/composables/media'
-import { useRecords } from '@/composables/records'
+import { drop, put, useForm, useRecords, watchRecords } from '@/composables/records'
 import { t } from '@/i18n'
 import { formatDate } from '@/i18n/format'
 import { encodeImage, moveHobbyEntry, readHobbies, saveCollection, saveHobbyEntry } from '@/library'
 import type { Collection, HobbyEntry } from '@/library'
+import { newId, recordKey, sameRecord } from '@/new-records'
 import { recordShortcuts } from '@/shortcuts'
 
 const route = useRoute()
 const router = useRouter()
-const { data, loadError, formError, saving, load, save } = useRecords(readHobbies)
+const records = useRecords(readHobbies)
+const { data, loadError, load, apply, change } = records
 
-const chosen = computed(() => data.value?.hobbies.find((item) => String(item.id) === route.query.hobby))
+const chosen = computed(() => data.value?.hobbies.find((item) => sameRecord(item.id, route.query.hobby)))
 // Beside the list there is always a hobby to look at; alone on a narrow screen the list comes first.
 const hobby = computed(() => chosen.value ?? (isCompact.value ? undefined : data.value?.hobbies[0]))
 const inHobby = (id: number) => data.value?.entries.filter((item) => item.hobbyId === id) ?? []
@@ -44,59 +46,59 @@ const movable = computed(() => data.value?.entries.filter((item) => item.hobbyId
 const kinds = ['activity', 'work'] as const
 const kindOptions = computed(() => kinds.map((value) => ({ value, label: t(`hobbies.kind.${value}`) })))
 
-const hobbyForm = ref<Omit<Collection, 'id'> & { id?: number }>()
-const entryForm = ref<Omit<HobbyEntry, 'id' | 'rating'> & { id?: number; rating: number | string }>()
+const hobbyForm = useForm<Omit<Collection, 'id'> & { id?: number }>()
+const entryForm = useForm<Omit<HobbyEntry, 'id' | 'rating'> & { id?: number; rating: number | string }>()
 const image = ref<File>()
 const moving = ref(false)
-watch(() => route.query.hobby, () => {
-  hobbyForm.value = undefined
-  entryForm.value = undefined
+watchRecords(['hobby'], () => {
+  hobbyForm.close()
+  entryForm.close()
   moving.value = false
 })
 
+const newestEntry = ({ date }: HobbyEntry) => date
+
 function openHobby(item?: Collection) {
-  hobbyForm.value = { id: item?.id, name: item?.name ?? '', description: item?.description ?? '' }
-  formError.value = ''
+  hobbyForm.open({ id: item?.id, name: item?.name ?? '', description: item?.description ?? '' })
 }
 
 function openEntry(kind: HobbyEntry['kind'], item?: HobbyEntry) {
   if (!hobby.value) return
-  entryForm.value = {
+  entryForm.open({
     id: item?.id, hobbyId: hobby.value.id, name: item?.name ?? '', kind,
     date: item?.date ?? data.value?.today ?? '', notes: item?.notes ?? '', location: item?.location ?? '',
     rating: item?.rating ?? '', attachmentId: item?.attachmentId ?? null,
-  }
+  })
   image.value = undefined
-  formError.value = ''
 }
 
 function submitHobby() {
-  const { id, ...values } = hobbyForm.value!
-  void save(async () => {
-    const item = await saveCollection('hobbies', values, id)
-    hobbyForm.value = undefined
-    await router.replace({ name: 'hobbies', query: { hobby: item.id } })
-  })
+  const { id = newId(), ...values } = hobbyForm.draft!
+  void hobbyForm.send(() => apply(() => saveCollection('hobbies', values, id), ({ hobbies }) => put(hobbies, { id, ...values })))
+  void router.replace({ name: 'hobbies', query: { hobby: id } })
 }
 
 function submitEntry() {
-  const { id, attachmentId: _kept, rating, ...values } = entryForm.value!
-  void save(async () => {
-    const entry = await saveHobbyEntry({
-      ...values, rating: rating === '' ? null : Number(rating),
-      image: image.value ? await encodeImage(image.value) : undefined,
-    }, id)
-    entryForm.value = undefined
-    if (entry.hobbyId !== hobby.value?.id) await router.replace({ name: 'hobbies', query: { hobby: entry.hobbyId } })
-  })
+  const { id = newId(), rating, attachmentId, ...rest } = entryForm.draft!
+  const values = { ...rest, rating: rating === '' ? null : Number(rating) }
+  const file = image.value
+  const show = async (work: () => Promise<unknown>) => {
+    const saving = apply(work, ({ entries: all }) => put(all, { id, attachmentId, ...values }, newestEntry))
+    if (values.hobbyId !== hobby.value?.id) await router.replace({ name: 'hobbies', query: { hobby: values.hobbyId } })
+    await saving
+  }
+  // An image takes a while to send and cannot be shown before, so the form waits for it.
+  void entryForm.send(async () => {
+    if (!file) return show(() => saveHobbyEntry(values, id))
+    await saveHobbyEntry({ ...values, image: await encodeImage(file) }, id)
+    void show(async () => undefined)
+  }, { wait: Boolean(file) })
 }
 
 function moveHere(id: number) {
   const hobbyId = hobby.value!.id
-  void save(async () => {
-    await moveHobbyEntry(id, hobbyId)
-    moving.value = false
-  })
+  moving.value = false
+  void change(() => moveHobbyEntry(id, hobbyId), ({ entries: all }) => put(all, { id, hobbyId }))
 }
 
 async function removeHobby(item: Collection, anchor: HTMLElement) {
@@ -106,30 +108,34 @@ async function removeHobby(item: Collection, anchor: HTMLElement) {
     details: along ? [t('hobbies.entryCount', { n: along })] : undefined,
   })) return
   if (chosen.value?.id === item.id) await router.replace({ name: 'hobbies' })
-  await load()
+  await load(({ hobbies }) => drop(hobbies, item.id))
 }
 
 function entryActions(entry: HobbyEntry): MenuItem[] {
-  const remove = async (name: string, description: string | undefined, anchor: HTMLElement, record: { resource: string; id: number }) => {
-    if (await confirmDelete({ name, description, anchor, record })) await load()
+  const removeImage = async (anchor: HTMLElement, id: number) => {
+    if (await confirmDelete({ name: t('hobbies.imageOf', { name: entry.name }), description: t('hobbies.deleteImageNote'), anchor, record: { resource: 'attachments', id } })) {
+      await load(({ entries: all }) => put(all, { id: entry.id, attachmentId: null }))
+    }
+  }
+  const remove = async (anchor: HTMLElement) => {
+    if (await confirmDelete({
+      name: entry.name, description: entry.attachmentId ? t('hobbies.deleteEntryNote') : undefined, anchor, record: { resource: 'hobby-entries', id: entry.id },
+    })) await load(({ entries: all }) => drop(all, entry.id))
   }
   return [
     { label: t('hobbies.editEntry'), icon: 'edit', run: () => openEntry(entry.kind, entry) },
     ...(entry.attachmentId ? [{
       label: t('hobbies.deleteImage'), icon: 'image' as const, destructive: true,
-      run: (anchor: HTMLElement) => void remove(t('hobbies.imageOf', { name: entry.name }), t('hobbies.deleteImageNote'), anchor, { resource: 'attachments', id: entry.attachmentId! }),
+      run: (anchor: HTMLElement) => void removeImage(anchor, entry.attachmentId!),
     }] : []),
-    {
-      label: t('common.delete'), icon: 'trash', destructive: true,
-      run: (anchor) => void remove(entry.name, entry.attachmentId ? t('hobbies.deleteEntryNote') : undefined, anchor, { resource: 'hobby-entries', id: entry.id }),
-    },
+    { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void remove(anchor) },
   ]
 }
 </script>
 
 <template>
   <PageHeader :title="t('nav.hobbies')" />
-  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load()">
     <template v-if="data">
       <Panel v-if="!data.hobbies.length">
         <EmptyState icon="palette" :title="t('hobbies.none')" :description="t('hobbies.noneHint')">
@@ -142,7 +148,7 @@ function entryActions(entry: HobbyEntry): MenuItem[] {
             <template #actions><AddMenu :label="t('hobbies.new')" :items="[{ label: t('hobbies.new'), run: () => openHobby() }]" /></template>
             <RowList>
               <Row
-                v-for="item in data.hobbies" :key="item.id" :title="item.name" :to="{ name: 'hobbies', query: { hobby: item.id } }" :current="item.id === hobby?.id && !isCompact"
+                v-for="item in data.hobbies" :key="recordKey('hobbies', item.id)" :title="item.name" :to="{ name: 'hobbies', query: { hobby: item.id } }" :current="item.id === hobby?.id && !isCompact"
               ><template #meta><span>{{ t('hobbies.entryCount', { n: inHobby(item.id).length }) }}</span></template></Row>
             </RowList>
           </Panel>
@@ -151,7 +157,7 @@ function entryActions(entry: HobbyEntry): MenuItem[] {
           <Panel :title="hobby.name">
             <template #actions>
               <RowActions
-                visible :name="hobby.name" :disabled="saving" :items="[
+                visible :name="hobby.name" :items="[
                   { label: t('hobbies.edit'), icon: 'edit', run: () => openHobby(hobby) },
                   { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void removeHobby(hobby!, anchor) },
                 ]"
@@ -169,13 +175,13 @@ function entryActions(entry: HobbyEntry): MenuItem[] {
               <section v-for="kind in kinds" :key="kind" :aria-label="t(`hobbies.kind.${kind}`)" :class="{ 'max-md:hidden': !entries.some((entry) => entry.kind === kind) }">
                 <h3 class="mb-1 text-caption text-muted-foreground">{{ t(`hobbies.kind.${kind}`) }}</h3>
                 <RowList>
-                  <Row v-for="entry in entries.filter((item) => item.kind === kind)" :key="entry.id" :title="entry.name">
+                  <Row v-for="entry in entries.filter((item) => item.kind === kind)" :key="recordKey('hobby-entries', entry.id)" :title="entry.name">
                     <template #meta>
                       <time :datetime="entry.date">{{ formatDate(entry.date) }}</time>
                       <span v-if="entry.location">{{ entry.location }}</span>
                       <span v-if="entry.rating" class="tabular-nums">{{ t('hobbies.rated', { rating: entry.rating }) }}</span>
                     </template>
-                    <template #actions><RowActions :name="entry.name" :items="entryActions(entry)" :disabled="saving" /></template>
+                    <template #actions><RowActions :name="entry.name" :items="entryActions(entry)" /></template>
                     <template v-if="entry.notes || entry.attachmentId" #default>
                       <p v-if="entry.notes" class="whitespace-pre-wrap text-muted-foreground">{{ entry.notes }}</p>
                       <WorkImage v-if="entry.attachmentId" :key="entry.attachmentId" :attachment-id="entry.attachmentId" :name="entry.name" />
@@ -190,41 +196,41 @@ function entryActions(entry: HobbyEntry): MenuItem[] {
             </EmptyState>
           </Panel>
           <LibraryActions
-            :key="hobby.id" :today="data.today" :source="{ kind: 'hobby', hobbyId: hobby.id }"
-            :actions="data.actions.filter((action) => action.hobbyId === hobby?.id)" :add-label="t('hobbies.planNext')" @updated="load"
+            :key="recordKey('hobbies', hobby.id)" :records="records" :today="data.today" :source="{ kind: 'hobby', hobbyId: hobby.id }"
+            :actions="data.actions.filter((action) => action.hobbyId === hobby?.id)" :add-label="t('hobbies.planNext')"
           />
         </template>
       </MasterDetail>
 
-      <RecordPicker :open="moving" :title="t('hobbies.moveIn')" :items="movable" :empty="t('hobbies.nothingToMove')" :busy="saving" :error="formError" @pick="moveHere" @close="moving = false" />
+      <RecordPicker :open="moving" :title="t('hobbies.moveIn')" :items="movable" :empty="t('hobbies.nothingToMove')" @pick="moveHere" @close="moving = false" />
       <FormDialog
-        :open="Boolean(hobbyForm)" :title="t(hobbyForm?.id ? 'hobbies.edit' : 'hobbies.new')" :submit-label="t('hobbies.save')"
-        :busy="saving" :error="formError" @submit="submitHobby" @close="hobbyForm = undefined"
+        :open="Boolean(hobbyForm.draft)" :title="t(hobbyForm.draft?.id ? 'hobbies.edit' : 'hobbies.new')" :submit-label="t('hobbies.save')"
+        :error="hobbyForm.error" @submit="submitHobby" @close="hobbyForm.close()"
       >
-        <template v-if="hobbyForm">
-          <Field :label="t('hobbies.name')"><Input v-model="hobbyForm.name" maxlength="200" required autofocus /></Field>
-          <Field :label="t('hobbies.description')" optional><Textarea v-model="hobbyForm.description" rows="2" maxlength="2000" /></Field>
+        <template v-if="hobbyForm.draft">
+          <Field :label="t('hobbies.name')"><Input v-model="hobbyForm.draft.name" maxlength="200" required autofocus /></Field>
+          <Field :label="t('hobbies.description')" optional><Textarea v-model="hobbyForm.draft.description" rows="2" maxlength="2000" /></Field>
         </template>
       </FormDialog>
       <FormDialog
-        :open="Boolean(entryForm)" :title="t(entryForm?.id ? 'hobbies.editEntry' : 'hobbies.addEntry')" :submit-label="t('hobbies.saveEntry')"
-        :busy="saving" :error="formError" @submit="submitEntry" @close="entryForm = undefined"
+        :open="Boolean(entryForm.draft)" :title="t(entryForm.draft?.id ? 'hobbies.editEntry' : 'hobbies.addEntry')" :submit-label="t('hobbies.saveEntry')"
+        :busy="entryForm.busy" :error="entryForm.error" @submit="submitEntry" @close="entryForm.close()"
       >
-        <template v-if="entryForm">
-          <Field :label="t('hobbies.kindLabel')" group><SegmentedControl v-model="entryForm.kind" :label="t('hobbies.kindLabel')" :options="kindOptions" /></Field>
-          <Field :label="t('hobbies.entryName')"><Input v-model="entryForm.name" maxlength="200" required autofocus /></Field>
+        <template v-if="entryForm.draft">
+          <Field :label="t('hobbies.kindLabel')" group><SegmentedControl v-model="entryForm.draft.kind" :label="t('hobbies.kindLabel')" :options="kindOptions" /></Field>
+          <Field :label="t('hobbies.entryName')"><Input v-model="entryForm.draft.name" maxlength="200" required autofocus /></Field>
           <div class="grid gap-3 md:grid-cols-2">
-            <Field :label="t('hobbies.entryDate')"><DatePicker v-model="entryForm.date" required :shortcuts="recordShortcuts()" /></Field>
-            <Field :label="t('hobbies.location')" optional><Input v-model="entryForm.location" maxlength="200" /></Field>
-            <Field :label="t('hobbies.rating')" optional><Input v-model="entryForm.rating" type="number" min="1" max="10" step="1" inputmode="numeric" /></Field>
+            <Field :label="t('hobbies.entryDate')"><DatePicker v-model="entryForm.draft.date" required :shortcuts="recordShortcuts()" /></Field>
+            <Field :label="t('hobbies.location')" optional><Input v-model="entryForm.draft.location" maxlength="200" /></Field>
+            <Field :label="t('hobbies.rating')" optional><Input v-model="entryForm.draft.rating" type="number" min="1" max="10" step="1" inputmode="numeric" /></Field>
             <Field v-if="data.hobbies.length > 1" :label="t('hobbies.hobby')">
-              <Select v-model="entryForm.hobbyId" :options="data.hobbies.map(({ id, name }) => ({ value: id, label: name }))" />
+              <Select v-model="entryForm.draft.hobbyId" :options="data.hobbies.map(({ id, name }) => ({ value: id, label: name }))" />
             </Field>
           </div>
-          <Field :label="t('hobbies.image')" optional :hint="entryForm.attachmentId ? t('hobbies.replaceImageHint') : undefined">
+          <Field :label="t('hobbies.image')" optional :hint="entryForm.draft.attachmentId ? t('hobbies.replaceImageHint') : undefined">
             <FileInput v-model="image" accept="image/png,image/jpeg,image/webp" icon="image" :label="t('hobbies.chooseImage')" />
           </Field>
-          <Field :label="t('hobbies.notes')" optional><Textarea v-model="entryForm.notes" rows="4" maxlength="8000" /></Field>
+          <Field :label="t('hobbies.notes')" optional><Textarea v-model="entryForm.draft.notes" rows="4" maxlength="8000" /></Field>
         </template>
       </FormDialog>
     </template>

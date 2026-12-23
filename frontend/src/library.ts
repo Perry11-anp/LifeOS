@@ -75,40 +75,40 @@ export function readMoments() {
   return request<MomentsData>('/api/moments', 'failed.load')
 }
 
-export function saveCollection(module: 'learning-directions' | 'hobbies', values: Omit<Collection, 'id'>, id?: number) {
-  return saveRecord<Collection>(`/api/${module}`, values, id)
+export function saveCollection(module: 'learning-directions' | 'hobbies', values: Omit<Collection, 'id'>, id: number) {
+  return saveRecord<Collection>(module, values, id)
 }
 
-export function saveResource(values: Omit<LearningResource, 'id'>, id?: number) {
-  return saveRecord<LearningResource>('/api/learning-resources', values, id)
+export function saveResource(values: Omit<LearningResource, 'id'>, id: number) {
+  return saveRecord<LearningResource>('learning-resources', values, id)
 }
 
 export function moveLearningResource(id: number, directionId: number) {
-  return saveRecord<LearningResource>('/api/learning-resources', { directionId }, id)
+  return saveRecord<LearningResource>('learning-resources', { directionId }, id)
 }
 
-export function saveHobbyEntry(values: Omit<HobbyEntry, 'id' | 'attachmentId'> & { image?: { name: string; data: string } | null }, id?: number) {
-  return saveRecord<HobbyEntry>('/api/hobby-entries', values, id)
+export function saveHobbyEntry(values: Omit<HobbyEntry, 'id' | 'attachmentId'> & { image?: { name: string; data: string } | null }, id: number) {
+  return saveRecord<HobbyEntry>('hobby-entries', values, id)
 }
 
 export function setResourceStatus(id: number, status: LearningResource['status']) {
-  return saveRecord<LearningResource>('/api/learning-resources', { status }, id)
+  return saveRecord<LearningResource>('learning-resources', { status }, id)
 }
 
 export function moveHobbyEntry(id: number, hobbyId: number) {
-  return saveRecord<HobbyEntry>('/api/hobby-entries', { hobbyId }, id)
+  return saveRecord<HobbyEntry>('hobby-entries', { hobbyId }, id)
 }
 
-export function saveMoment(values: Omit<Moment, 'id' | 'goalId'> & { goalId?: number | null }, id?: number) {
-  return saveRecord<Moment>('/api/moments', values, id)
+export function saveMoment(values: Omit<Moment, 'id' | 'goalId'> & { goalId?: number | null }, id: number) {
+  return saveRecord<Moment>('moments', values, id)
 }
 
 export function setMomentGoal(id: number, goalId: number | null) {
-  return saveRecord<Moment>('/api/moments', { goalId }, id)
+  return saveRecord<Moment>('moments', { goalId }, id)
 }
 
-export function saveLibraryAction(source: { kind: 'learning'; resourceId: number } | { kind: 'hobby'; hobbyId: number }, title: string, date: string) {
-  return saveRecord<Action>('/api/actions', { ...source, title, date })
+export function saveLibraryAction(source: { kind: 'learning'; resourceId: number } | { kind: 'hobby'; hobbyId: number }, title: string, date: string, id: number) {
+  return saveRecord<Action>('actions', { ...source, title, date }, id)
 }
 
 export function encodeImage(file: File): Promise<{ name: string; data: string }> {

@@ -70,7 +70,7 @@ class LocalServerTests(unittest.TestCase):
         day_actions = "/api/actions"
         with self.run_server() as server:
             port = server.server_port
-            self.assertEqual(self.request_json("GET", day_actions), (200, {"date": "2026-11-22", "actions": []}))
+            self.assertEqual(self.request_json("GET", day_actions), (200, {"today": "2026-11-22", "date": "2026-11-22", "actions": []}))
             status, created = self.request_json("POST", day_actions, {"title": " 取快递 "})
             self.assertEqual(status, 201)
             self.assertEqual(created, {"id": created["id"], "title": "取快递", "date": "2026-11-22", "completed": False})
@@ -79,7 +79,7 @@ class LocalServerTests(unittest.TestCase):
             self.assertEqual(self.request_json("PATCH", action_path, {"completed": True}), (200, completed))
 
             self.today = date(2026, 11, 23)
-            self.assertEqual(self.request_json("GET", day_actions), (200, {"date": "2026-11-23", "actions": []}))
+            self.assertEqual(self.request_json("GET", day_actions), (200, {"today": "2026-11-23", "date": "2026-11-23", "actions": []}))
             status, next_day = self.request_json("POST", day_actions, {"title": "收邮件"})
             self.assertEqual((status, next_day["date"]), (201, "2026-11-23"))
             with self.assertRaises(OSError):
@@ -87,7 +87,7 @@ class LocalServerTests(unittest.TestCase):
 
         with self.run_server(port):
             yesterday = day_actions + "?date=2026-11-22"
-            self.assertEqual(self.request_json("GET", yesterday), (200, {"date": "2026-11-22", "actions": [completed]}))
+            self.assertEqual(self.request_json("GET", yesterday), (200, {"today": "2026-11-23", "date": "2026-11-22", "actions": [completed]}))
             corrected = dict(completed, title="去驿站取快递", completed=False)
             self.assertEqual(
                 self.request_json("PATCH", action_path, {"title": corrected["title"], "completed": False}),

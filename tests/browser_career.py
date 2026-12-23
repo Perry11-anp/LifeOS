@@ -125,7 +125,7 @@ class CareerBrowserTest(BrowserTest):
         self.create("career-todos", projectId=project, title="整理图表")
         self.go(f"/career?project={project}")
         planned, active = (page.get_by_role("radio", name=name) for name in ("待开始", "进行中"))
-        todo = page.get_by_role("checkbox", name="为「整理图表」标记完成")
+        todo = self.row("整理图表").get_by_role("checkbox")
         waiting = []
         for resource, control in (("career-projects", active), ("career-todos", todo)):
             page.route(f"{self.origin}/api/{resource}/*", lambda route: waiting.append(route))

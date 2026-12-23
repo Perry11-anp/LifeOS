@@ -42,7 +42,6 @@ export default {
     nonePlanned: '还没有安排行动。',
     unlink: '解除关联',
     unlinked: '已解除「{title}」的关联',
-    adding: '正在添加…',
     complete: '为「{title}」标记完成',
     completed: '「{title}」已完成',
     reopen: '将「{title}」恢复为待完成',

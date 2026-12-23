@@ -53,12 +53,12 @@ export function readHealth(date?: string) {
   return request<HealthData>(`/api/health-records${date ? `?date=${encodeURIComponent(date)}` : ''}`, 'failed.load')
 }
 
-export function saveHealthRecord(draft: { date: string; value: number; kind?: HealthRecord['kind']; name?: string }, id?: number) {
-  return saveRecord<HealthRecord>('/api/health-records', draft, id)
+export function saveHealthRecord(draft: { date: string; value: number; kind?: HealthRecord['kind']; name?: string }, id: number) {
+  return saveRecord<HealthRecord & { id: number }>('health-records', draft, id)
 }
 
-export function saveSchedule(draft: (Omit<HealthSchedule, 'id' | 'intervalDays'> & { intervalDays: number }) | Pick<HealthSchedule, 'endsOn'>, id?: number) {
-  return saveRecord<HealthSchedule>('/api/health-schedules', draft, id)
+export function saveSchedule(draft: (Omit<HealthSchedule, 'id' | 'intervalDays'> & { intervalDays: number }) | Pick<HealthSchedule, 'endsOn'>, id: number) {
+  return saveRecord<HealthSchedule>('health-schedules', draft, id)
 }
 
 type OccurrenceKey = Pick<HealthActivity, 'scheduleId' | 'originalDate'>
@@ -79,6 +79,33 @@ export function saveOccurrence(activity: OccurrenceKey, changes: {
 
 export function deleteOccurrence(activity: OccurrenceKey, operation: 'delete-result' | 'delete-occurrence') {
   return writeOccurrence(activity, { operation }, 'failed.delete')
+}
+
+/** Whether a schedule plans something for the day, by the rule of the server. */
+export function occursOn({ startsOn, intervalDays, endsOn }: Pick<HealthSchedule, 'startsOn' | 'endsOn'> & { intervalDays: number }, day: string) {
+  if (day < startsOn || (endsOn && day > endsOn)) return false
+  return intervalDays ? (Date.parse(day) - Date.parse(startsOn)) / 86_400_000 % intervalDays === 0 : day === startsOn
+}
+
+const sameOccurrence = (first: Partial<OccurrenceKey>) => (second: Partial<OccurrenceKey>) => (
+  first.scheduleId === second.scheduleId && first.originalDate === second.originalDate
+)
+
+/** Shows a changed activity among those of a day, which it may have left. */
+export function putActivity(activities: HealthActivity[], changed: HealthActivity, day: string) {
+  const index = activities.findIndex(sameOccurrence(changed))
+  const stays = !changed.cancelled && changed.date === day
+  if (index !== -1) activities.splice(index, 1, ...(stays ? [changed] : []))
+  else if (stays) activities.push(changed)
+}
+
+/** Shows what came of an activity among the records, which run from the newest to the oldest. */
+export function putResult(records: HealthRecord[], { scheduleId, originalDate, name, date: scheduledDate, performedOn, minutes }: HealthActivity) {
+  const index = records.findIndex(sameOccurrence({ scheduleId, originalDate }))
+  if (index !== -1) records.splice(index, 1)
+  if (!performedOn || minutes === null) return
+  const before = records.findIndex(({ date }) => date < performedOn)
+  records.splice(before === -1 ? records.length : before, 0, { id: null, date: performedOn, kind: 'exercise', name, value: minutes, scheduleId, originalDate, scheduledDate })
 }
 
 export function activityLink(activity: HealthActivity) {

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Row, RowActions } from '@/components/ui/row'
 import { toast } from '@/components/ui/toast'
 import { confirmDelete } from '@/composables/delete'
+import { useForm } from '@/composables/records'
 import { activityLink, deleteOccurrence, saveOccurrence } from '@/health'
 import type { HealthActivity } from '@/health'
 import { t } from '@/i18n'
@@ -23,16 +24,12 @@ const props = defineProps<{
   current?: boolean
   returnToPlan?: boolean
   planDate?: string
-  // As a prop, so undoing from a toast still reaches the page after the row has moved to another day.
-  onUpdated?: (activity: HealthActivity) => void
+  /** Shows the activity as it becomes and saves that behind it. The page does it, so undoing from a toast still works when the row has left. */
+  change: (work: () => Promise<unknown>, after: HealthActivity) => Promise<unknown>
 }>()
 
-const recording = ref(false)
+const form = useForm<{ date: string; minutes: number | '' }>()
 const rescheduling = ref<HTMLElement>()
-const date = ref('')
-const minutes = ref<number | string>('')
-const error = ref('')
-const saving = ref(false)
 const done = computed(() => props.activity.minutes !== null)
 
 const items = computed<MenuItem[]>(() => [
@@ -42,46 +39,34 @@ const items = computed<MenuItem[]>(() => [
 ])
 
 function record() {
-  date.value = props.activity.performedOn ?? props.activity.date
-  minutes.value = props.activity.minutes ?? ''
-  error.value = ''
-  recording.value = true
+  const { performedOn, date, minutes } = props.activity
+  form.open({ date: performedOn ?? date, minutes: minutes ?? '' })
 }
 
-async function submit() {
-  saving.value = true
-  error.value = ''
-  try {
-    props.onUpdated?.(await saveOccurrence(props.activity, { performedOn: date.value, minutes: Number(minutes.value) }))
-    recording.value = false
-  } catch (cause) {
-    error.value = (cause as Error).message
-  } finally {
-    saving.value = false
-  }
+function submit() {
+  const { activity, change } = props
+  const { date: performedOn, minutes: entered } = form.draft!
+  const minutes = Number(entered)
+  void form.send(() => change(() => saveOccurrence(activity, { performedOn, minutes }), { ...activity, performedOn, minutes }))
 }
 
-async function reschedule(to: string) {
-  const { activity, onUpdated: notify } = props
-  const move = async (day: string) => notify?.(await saveOccurrence(activity, { date: day }))
-  const failed = (cause: Error) => toast(cause.message, { error: true })
-  saving.value = true
-  await move(to).then(() => toast(t('action.rescheduled', { date: formatDate(to) }), {
-    action: { label: t('common.undo'), run: () => void move(activity.date).catch(failed) },
-  }), failed)
-  saving.value = false
+function reschedule(date: string) {
+  const { activity, change } = props
+  const move = (to: string) => change(() => saveOccurrence(activity, { date: to }), { ...activity, date: to })
+    .catch((cause: Error) => toast(cause.message, { error: true }))
+  toast(t('action.rescheduled', { date: formatDate(date) }), { action: { label: t('common.undo'), run: () => void move(activity.date) } })
+  void move(date)
 }
 
 async function remove(anchor: HTMLElement) {
-  const { activity, onUpdated: notify } = props
-  let updated: HealthActivity | undefined
+  const { activity, change } = props
   const removed = await confirmDelete({
     name: t(done.value ? 'health.resultOf' : 'health.occurrenceOf', { name: activity.name, date: formatDate(activity.date) }),
     description: t(done.value ? 'health.deleteResultNote' : 'health.deleteOccurrenceNote'),
     anchor,
-    remove: async () => { updated = await deleteOccurrence(activity, done.value ? 'delete-result' : 'delete-occurrence') },
+    remove: () => deleteOccurrence(activity, done.value ? 'delete-result' : 'delete-occurrence'),
   })
-  if (removed && updated) notify?.(updated)
+  if (removed) await change(async () => undefined, done.value ? { ...activity, performedOn: null, minutes: null } : { ...activity, cancelled: true })
 }
 </script>
 
@@ -89,7 +74,7 @@ async function remove(anchor: HTMLElement) {
   <Row :title="activity.name" :done="done" :current="current">
     <!-- Ticking it asks how long it took, like a practice. -->
     <template #leading>
-      <Checkbox :model-value="done" :aria-label="t(done ? 'action.completed' : 'action.complete', { title: activity.name })" :disabled="done || saving" @click.prevent="record" />
+      <Checkbox :model-value="done" :aria-label="t(done ? 'action.completed' : 'action.complete', { title: activity.name })" :disabled="done" @click.prevent="record" />
     </template>
     <template #meta>
       <HomeSourceLink
@@ -100,15 +85,17 @@ async function remove(anchor: HTMLElement) {
       <span v-if="activity.originalDate !== activity.date">{{ t('health.plannedFor', { date: formatDate(activity.originalDate) }) }}</span>
     </template>
     <template #actions>
-      <RowActions :name="activity.name" :items="items" :disabled="saving" />
+      <RowActions :name="activity.name" :items="items" />
       <DatePopover v-model:anchor="rescheduling" :label="t('action.reschedule')" :shortcuts="scheduleShortcuts()" :date="activity.date" @pick="reschedule" />
       <FormDialog
-        :open="recording" :title="t(done ? 'health.correctResult' : 'health.completeExercise')" :submit-label="t('health.saveResult')" :busy="saving" :error="error"
-        @submit="submit" @close="recording = false"
+        :open="Boolean(form.draft)" :title="t(done ? 'health.correctResult' : 'health.completeExercise')" :submit-label="t('health.saveResult')" :error="form.error"
+        @submit="submit" @close="form.close()"
       >
-        <p class="text-muted-foreground">{{ activity.name }}</p>
-        <Field :label="t('health.minutes')"><Input v-model="minutes" type="number" min="1" max="1440" step="1" required autofocus inputmode="numeric" /></Field>
-        <Field :label="t('health.performedOn')"><DatePicker v-model="date" required :shortcuts="recordShortcuts()" /></Field>
+        <template v-if="form.draft">
+          <p class="text-muted-foreground">{{ activity.name }}</p>
+          <Field :label="t('health.minutes')"><Input v-model="form.draft.minutes" type="number" min="1" max="1440" step="1" required autofocus inputmode="numeric" /></Field>
+          <Field :label="t('health.performedOn')"><DatePicker v-model="form.draft.date" required :shortcuts="recordShortcuts()" /></Field>
+        </template>
       </FormDialog>
     </template>
   </Row>

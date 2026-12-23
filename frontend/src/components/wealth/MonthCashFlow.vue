@@ -7,14 +7,15 @@ import { RowActions } from '@/components/ui/row'
 import { toast } from '@/components/ui/toast'
 import { confirmDelete } from '@/composables/delete'
 import { useSaving } from '@/composables/records'
+import type { Records } from '@/composables/records'
 import { t } from '@/i18n'
 import { formatMonth } from '@/i18n/format'
 import { money, moneyInput, parseAmount, saveCashFlow } from '@/wealth'
-import type { CashFlow, WealthMonth } from '@/wealth'
+import type { CashFlow, WealthMonth, WealthYear } from '@/wealth'
 import AmountInput from './AmountInput.vue'
 
-const props = defineProps<{ record: WealthMonth; refresh: () => Promise<void> }>()
-const { saving, formError, save } = useSaving(props.refresh)
+const props = defineProps<{ record: WealthMonth; records: Records<WealthYear> }>()
+const { saving, formError, save } = useSaving(() => props.records.load())
 const fields = ['income', 'expenses'] as const
 // Only what was typed is kept here and sent; the rest shows what is saved.
 const draft = ref<Partial<Record<keyof CashFlow, string>>>({})
@@ -23,9 +24,10 @@ const changed = computed(() => fields.some((field) => draft.value[field] !== und
 async function submit() {
   const saved = await save(async () => {
     await saveCashFlow(props.record.month, Object.fromEntries(Object.entries(draft.value).map(([field, value]) => [field, parseAmount(value)])))
-    draft.value = {}
   })
-  if (saved) toast(t('wealth.cashFlowSaved', { month: formatMonth(props.record.month) }))
+  if (!saved) return
+  draft.value = {}
+  toast(t('wealth.cashFlowSaved', { month: formatMonth(props.record.month) }))
 }
 
 async function remove(anchor: HTMLElement) {
@@ -33,7 +35,7 @@ async function remove(anchor: HTMLElement) {
   const name = t('wealth.cashFlowOf', { month: formatMonth(month) })
   if (!await confirmDelete({ name, anchor, remove: () => saveCashFlow(month, { income: null, expenses: null }) })) return
   draft.value = {}
-  await props.refresh()
+  await props.records.load()
 }
 </script>
 

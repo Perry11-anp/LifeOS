@@ -49,6 +49,7 @@ export default {
     followUps: 'Follow-ups',
     noFollowUps: 'No follow-up planned.',
     planFollowUp: 'Plan a follow-up',
+    followUpOf: 'Contact {name}',
     nextFollowUp: 'Next follow-up',
     byFrequency: 'In {n} day | In {n} days',
     talks: 'Conversations',

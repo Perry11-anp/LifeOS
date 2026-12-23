@@ -28,8 +28,9 @@ const requestedYear = computed(() => {
   const value = route.query.year
   if (typeof value === 'string' && /^[0-9]{1,4}$/.test(value) && Number(value) > 0) return Number(value)
 })
-const { data, loadError, load } = useRecords(() => readWealth(requestedYear.value))
-watch(requestedYear, load)
+const records = useRecords(() => readWealth(requestedYear.value))
+const { data, loadError, load } = records
+watch(requestedYear, () => load())
 
 const year = computed(() => requestedYear.value ?? (data.value ? Number(data.value.today.slice(0, 4)) : 0))
 const yearOptions = computed(() => {
@@ -82,7 +83,7 @@ function signedMoney(cents: number) {
       :previous-disabled="year <= 1" :next-disabled="year >= 9999" @previous="showYear(year - 1)" @next="showYear(year + 1)"
     ><Select :model-value="year" plain :label="t('wealth.year')" :options="yearOptions" @update:model-value="showYear" /></PeriodNav>
   </PageHeader>
-  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load()">
     <div v-if="data && selected" class="grid gap-4 transition-opacity max-md:gap-3" :class="{ 'pointer-events-none opacity-50': data.year !== year }">
       <Panel :title="t('wealth.summary', { year: formatYear(data.year) })">
         <div class="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-[2fr_1fr_1fr_1fr]">
@@ -120,8 +121,8 @@ function signedMoney(cents: number) {
           @previous="showMonth(-1)" @next="showMonth(1)"
         ><Select :model-value="selected.month" plain :label="t('wealth.month')" :options="monthOptions" @update:model-value="$event && router.push(wealthMonthLink($event))" /></PeriodNav>
       </div>
-      <MonthCashFlow :key="`cash-${selected.month}`" :record="selected" :refresh="load" />
-      <MonthReview :key="`review-${selected.month}`" :record="selected" :items="data.items" :refresh="load" />
+      <MonthCashFlow :key="`cash-${selected.month}`" :record="selected" :records="records" />
+      <MonthReview :key="`review-${selected.month}`" :record="selected" :items="data.items" :records="records" />
 
       <Panel :title="t('wealth.yearTable')"><YearTable :key="data.year" :label="t('wealth.yearTable')" :months="data.months" :items="data.items" :selected="selected.month" /></Panel>
     </div>

@@ -36,7 +36,7 @@ function fieldValues() {
 watch(() => props.open, async (open) => {
   if (!open) return
   await nextTick()
-  openedValues = fieldValues()
+  openedValues = props.error ? '' : fieldValues() // It opens again when a save fails, and what it holds is not saved then.
 }, { immediate: true, flush: 'post' })
 
 async function requestClose() {

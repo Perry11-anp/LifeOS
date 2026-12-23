@@ -13,20 +13,22 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Stat } from '@/components/ui/stat'
 import { toast } from '@/components/ui/toast'
 import { confirmDelete } from '@/composables/delete'
-import { useSaving } from '@/composables/records'
+import { drop, put, useForm, useSaving } from '@/composables/records'
+import type { Records } from '@/composables/records'
 import { t } from '@/i18n'
 import { formatMonth } from '@/i18n/format'
-import { createWealthItem, deleteWealthReview, money, moneyInput, parseAmount, renameWealthItem, saveReview, wealthKinds } from '@/wealth'
-import type { ReviewOperation, WealthItem, WealthMonth } from '@/wealth'
+import { newId, recordKey, withRealIds } from '@/new-records'
+import { deleteWealthReview, money, moneyInput, parseAmount, saveReview, saveWealthItem, wealthKinds } from '@/wealth'
+import type { ReviewOperation, WealthItem, WealthMonth, WealthYear } from '@/wealth'
 import AmountInput from './AmountInput.vue'
 
-const props = defineProps<{ record: WealthMonth; items: WealthItem[]; refresh: () => Promise<void> }>()
-const { saving, formError, save } = useSaving(props.refresh)
-const { saving: savingItem, formError: itemError, save: saveItem } = useSaving(props.refresh)
+const props = defineProps<{ record: WealthMonth; items: WealthItem[]; records: Records<WealthYear> }>()
+const { saving, formError, save } = useSaving(() => props.records.load())
 
+// By the key of an item, which stays the same when a new one gets its id.
 const draft = ref<Record<number, string>>({})
 const saved = computed(() => props.record.draft ?? props.record.confirmed?.balances ?? {})
-const edited = computed(() => Object.entries(draft.value).some(([id, value]) => value !== moneyInput(saved.value[Number(id)])))
+const edited = computed(() => Object.entries(draft.value).some(([id, value]) => value !== moneyInput(saved.value[Number(withRealIds(id))])))
 const sections = computed(() => wealthKinds.map((kind) => ({ kind, items: props.items.filter((item) => item.kind === kind) })).filter(({ items }) => items.length))
 const state = computed(() => {
   if (props.record.draft) return t(props.record.confirmed ? 'wealth.state.correcting' : 'wealth.state.draft')
@@ -38,9 +40,10 @@ async function submit(operation: ReviewOperation) {
   const done = await save(async () => {
     const balances = operation === 'carry' ? {} : Object.fromEntries(Object.entries(draft.value).map(([id, value]) => [id, parseAmount(value)]))
     await saveReview(props.record.month, operation, balances)
-    draft.value = {}
   })
-  if (done) toast(t(`wealth.reviewSaved.${operation}`, { month }))
+  if (!done) return
+  draft.value = {}
+  toast(t(`wealth.reviewSaved.${operation}`, { month }))
 }
 
 const reviewActions = computed<MenuItem[]>(() => {
@@ -51,7 +54,7 @@ const reviewActions = computed<MenuItem[]>(() => {
       description: stage === 'confirmed' ? t('wealth.deleteReviewNote') : undefined, remove: () => deleteWealthReview(month, stage),
     })) return
     draft.value = {}
-    await props.refresh()
+    await props.records.load()
   }
   return [
     ...(started ? [{ label: t('wealth.deleteDraft'), icon: 'undo' as const, destructive: true, run: (anchor: HTMLElement) => void remove('draft', anchor) }] : []),
@@ -60,27 +63,25 @@ const reviewActions = computed<MenuItem[]>(() => {
 })
 
 // ---------- The accounts and debts that are counted ----------
-const form = ref<{ id?: number; name: string; kind: WealthItem['kind'] }>()
+const form = useForm<{ id?: number; name: string; kind: WealthItem['kind'] }>()
 const kindOptions = computed(() => wealthKinds.map((value) => ({ value, label: t(`wealth.kind.${value}`) })))
 
 function openItem(item?: WealthItem) {
-  form.value = { id: item?.id, name: item?.name ?? '', kind: item?.kind ?? 'asset' }
-  itemError.value = ''
+  form.open({ id: item?.id, name: item?.name ?? '', kind: item?.kind ?? 'asset' })
 }
 
 function submitItem() {
-  const { id, name, kind } = form.value!
-  void saveItem(async () => {
-    if (id) await renameWealthItem(id, name.trim())
-    else await createWealthItem(name.trim(), kind)
-    form.value = undefined
-  })
+  const { id = newId(), name: entered, kind } = form.draft!
+  const name = entered.trim()
+  // The kind of an item is fixed once it is counted.
+  const values = form.draft!.id ? { name } : { name, kind }
+  void form.send(() => props.records.apply(() => saveWealthItem(values, id), ({ items }) => put(items, { id, name, kind })))
 }
 
 async function removeItem({ id, name }: WealthItem, anchor: HTMLElement) {
   if (!await confirmDelete({ name, description: t('wealth.deleteItemNote'), anchor, record: { resource: 'wealth-items', id } })) return
-  delete draft.value[id]
-  await props.refresh()
+  delete draft.value[recordKey('wealth-items', id)]
+  await props.records.load(({ items }) => drop(items, id))
 }
 </script>
 
@@ -104,9 +105,9 @@ async function removeItem({ id, name }: WealthItem, anchor: HTMLElement) {
         <legend class="mb-1 text-caption text-muted-foreground">{{ t(`wealth.kind.${section.kind}`) }}</legend>
         <ul class="grid gap-1">
           <!-- The name and its amount side by side, like on a paper form. -->
-          <li v-for="item in section.items" :key="item.id" class="group/row grid grid-cols-[minmax(0,1fr)_minmax(0,150px)_auto] items-center gap-x-2">
+          <li v-for="item in section.items" :key="recordKey('wealth-items', item.id)" class="group/row grid grid-cols-[minmax(0,1fr)_minmax(0,150px)_auto] items-center gap-x-2">
             <label :for="`balance-${item.id}`" class="font-medium wrap-anywhere">{{ item.name }}</label>
-            <AmountInput :id="`balance-${item.id}`" :model-value="draft[item.id] ?? moneyInput(saved[item.id])" :disabled="saving" @update:model-value="draft[item.id] = $event" />
+            <AmountInput :id="`balance-${item.id}`" :model-value="draft[recordKey('wealth-items', item.id)] ?? moneyInput(saved[item.id])" :disabled="saving" @update:model-value="draft[recordKey('wealth-items', item.id)] = $event" />
             <RowActions
               :name="item.name" :disabled="saving" :items="[
                 { label: t('wealth.renameItem'), icon: 'edit', run: () => openItem(item) },
@@ -123,12 +124,12 @@ async function removeItem({ id, name }: WealthItem, anchor: HTMLElement) {
       </div>
     </form>
     <FormDialog
-      :open="Boolean(form)" :title="t(form?.id ? 'wealth.renameItem' : 'wealth.addItem')" :submit-label="t('wealth.saveItem')" :busy="savingItem" :error="itemError"
-      @submit="submitItem" @close="form = undefined"
+      :open="Boolean(form.draft)" :title="t(form.draft?.id ? 'wealth.renameItem' : 'wealth.addItem')" :submit-label="t('wealth.saveItem')" :error="form.error"
+      @submit="submitItem" @close="form.close()"
     >
-      <template v-if="form">
-        <Field v-if="!form.id" :label="t('wealth.itemKind')" group><SegmentedControl v-model="form.kind" :label="t('wealth.itemKind')" :options="kindOptions" /></Field>
-        <Field :label="t('wealth.itemName')"><Input v-model="form.name" maxlength="200" required autofocus /></Field>
+      <template v-if="form.draft">
+        <Field v-if="!form.draft.id" :label="t('wealth.itemKind')" group><SegmentedControl v-model="form.draft.kind" :label="t('wealth.itemKind')" :options="kindOptions" /></Field>
+        <Field :label="t('wealth.itemName')"><Input v-model="form.draft.name" maxlength="200" required autofocus /></Field>
       </template>
     </FormDialog>
   </Panel>

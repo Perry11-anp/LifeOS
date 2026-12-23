@@ -20,22 +20,30 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Select } from '@/components/ui/select'
 import { confirmDelete } from '@/composables/delete'
 import { isCompact } from '@/composables/media'
-import { useChoice, useRecords } from '@/composables/records'
+import { drop, put, useForm, useRecords, watchRecords } from '@/composables/records'
 import { focusInitialDashboardRecord } from '@/home-source'
 import { t } from '@/i18n'
 import { moveLearningResource, readLearning, resourceKinds, resourceStates, saveCollection, saveResource, setResourceStatus } from '@/library'
 import type { Collection, LearningResource } from '@/library'
+import { newId, recordKey, sameRecord } from '@/new-records'
 
 const route = useRoute()
 const router = useRouter()
 const resourcePanel = useTemplateRef<{ $el: HTMLElement }>('resource-panel')
 focusInitialDashboardRecord(() => resourcePanel.value?.$el.querySelector('h2') ?? null)
-const { data, loadError, formError, saving, load, save, change } = useRecords(readLearning)
+const records = useRecords(readLearning)
+const { data, loadError, load, apply, change } = records
 
-const resource = computed(() => data.value?.resources.find((item) => String(item.id) === route.query.resource))
-const resourceStatus = useChoice(() => resource.value, 'status', (id, status) => change(() => setResourceStatus(id, status)))
+const resource = computed(() => data.value?.resources.find((item) => sameRecord(item.id, route.query.resource)))
+const resourceStatus = computed({
+  get: () => resource.value!.status,
+  set: (status) => {
+    const { id } = resource.value!
+    void change(() => setResourceStatus(id, status), ({ resources: all }) => put(all, { id, status }))
+  },
+})
 const chosen = computed(() => data.value?.directions.find((item) =>
-  resource.value ? item.id === resource.value.directionId : String(item.id) === route.query.direction))
+  resource.value ? item.id === resource.value.directionId : sameRecord(item.id, route.query.direction)))
 // Beside the list there is always a subject to look at; alone on a narrow screen the list comes first.
 const direction = computed(() => chosen.value ?? (isCompact.value ? undefined : data.value?.directions[0]))
 const inDirection = (id: number) => data.value?.resources.filter((item) => item.directionId === id) ?? []
@@ -47,53 +55,44 @@ const movable = computed(() => data.value?.resources.filter((item) => item.direc
 const stateOptions = computed(() => resourceStates.map((value) => ({ value, label: t(`learning.state.${value}`) })))
 const kindOptions = computed(() => resourceKinds.map((value) => ({ value, label: t(`learning.kind.${value}`) })))
 
-const directionForm = ref<Omit<Collection, 'id'> & { id?: number }>()
-const resourceForm = ref<Omit<LearningResource, 'id'> & { id?: number }>()
+const directionForm = useForm<Omit<Collection, 'id'> & { id?: number }>()
+const resourceForm = useForm<Omit<LearningResource, 'id'> & { id?: number }>()
 const moving = ref(false)
-watch(() => route.query, () => {
-  directionForm.value = undefined
-  resourceForm.value = undefined
+watchRecords(['direction', 'resource'], () => {
+  directionForm.close()
+  resourceForm.close()
   moving.value = false
 })
 
 function openDirection(item?: Collection) {
-  directionForm.value = { id: item?.id, name: item?.name ?? '', description: item?.description ?? '' }
-  formError.value = ''
+  directionForm.open({ id: item?.id, name: item?.name ?? '', description: item?.description ?? '' })
 }
 
 function openResource(item?: LearningResource) {
   if (!direction.value) return
-  resourceForm.value = {
+  resourceForm.open({
     id: item?.id, directionId: direction.value.id, name: item?.name ?? '', kind: item?.kind ?? 'book',
     status: item?.status ?? 'planned', notes: item?.notes ?? '', application: item?.application ?? '',
-  }
-  formError.value = ''
+  })
 }
 
 function submitDirection() {
-  const { id, ...values } = directionForm.value!
-  void save(async () => {
-    const item = await saveCollection('learning-directions', values, id)
-    directionForm.value = undefined
-    await router.replace({ name: 'learning', query: { direction: item.id } })
-  })
+  const { id = newId(), ...values } = directionForm.draft!
+  void directionForm.send(() => apply(() => saveCollection('learning-directions', values, id), ({ directions }) => put(directions, { id, ...values })))
+  void router.replace({ name: 'learning', query: { direction: id } })
 }
 
 function submitResource() {
-  const { id, ...values } = resourceForm.value!
-  void save(async () => {
-    const item = await saveResource(values, id)
-    resourceForm.value = undefined
-    await router.replace({ name: 'learning', query: id ? { resource: item.id } : { direction: item.directionId } })
-  })
+  const { id: existing, ...values } = resourceForm.draft!
+  const id = existing ?? newId()
+  void resourceForm.send(() => apply(() => saveResource(values, id), ({ resources: all }) => put(all, { id, ...values })))
+  void router.replace({ name: 'learning', query: existing ? { resource: id } : { direction: values.directionId } })
 }
 
 function moveHere(id: number) {
   const directionId = direction.value!.id
-  void save(async () => {
-    await moveLearningResource(id, directionId)
-    moving.value = false
-  })
+  moving.value = false
+  void change(() => moveLearningResource(id, directionId), ({ resources: all }) => put(all, { id, directionId }))
 }
 
 async function removeDirection(item: Collection, anchor: HTMLElement) {
@@ -103,7 +102,7 @@ async function removeDirection(item: Collection, anchor: HTMLElement) {
     details: along ? [t('learning.resourceCount', { n: along })] : undefined,
   })) return
   if (chosen.value?.id === item.id) await router.replace({ name: 'learning' })
-  await load()
+  await load(({ directions }) => drop(directions, item.id))
 }
 
 async function removeResource(item: LearningResource, anchor: HTMLElement) {
@@ -111,13 +110,13 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
     name: item.name, description: t('learning.deleteResourceNote'), anchor, record: { resource: 'learning-resources', id: item.id },
   })) return
   if (resource.value?.id === item.id) await router.replace({ name: 'learning', query: { direction: item.directionId } })
-  await load()
+  await load(({ resources: all }) => drop(all, item.id))
 }
 </script>
 
 <template>
   <PageHeader :title="t('nav.learning')" />
-  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load">
+  <AsyncContent :ready="Boolean(data)" :error="loadError" @retry="load()">
     <template v-if="data">
       <Panel v-if="!data.directions.length">
         <EmptyState icon="book" :title="t('learning.noDirections')" :description="t('learning.noDirectionsHint')">
@@ -134,7 +133,7 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
             <TaskProgress v-if="isCompact" :label="t('learning.allProgress')" :completed="learned(data.resources)" :total="data.resources.length" />
             <RowList>
               <Row
-                v-for="item in data.directions" :key="item.id" :title="item.name" :to="{ name: 'learning', query: { direction: item.id } }" :current="item.id === direction?.id && !isCompact"
+                v-for="item in data.directions" :key="recordKey('learning-directions', item.id)" :title="item.name" :to="{ name: 'learning', query: { direction: item.id } }" :current="item.id === direction?.id && !isCompact"
               ><template #meta><span>{{ t('learning.resourceCount', { n: inDirection(item.id).length }) }}</span></template></Row>
             </RowList>
           </Panel>
@@ -144,7 +143,7 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
           <Panel ref="resource-panel" :title="resource.name" :note="t(`learning.kind.${resource.kind}`)">
             <template #actions>
               <RowActions
-                visible :name="resource.name" :disabled="saving" :items="[
+                visible :name="resource.name" :items="[
                   { label: t('learning.editResource'), icon: 'edit', run: () => openResource(resource) },
                   { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void removeResource(resource!, anchor) },
                 ]"
@@ -154,15 +153,15 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
             <Facts :items="[{ label: t('learning.notes'), value: resource.notes }, { label: t('learning.application'), value: resource.application }]" />
           </Panel>
           <LibraryActions
-            :key="resource.id" :today="data.today" :source="{ kind: 'learning', resourceId: resource.id }"
-            :actions="data.actions.filter((action) => action.resourceId === resource?.id)" :add-label="t('learning.planAction')" @updated="load"
+            :key="recordKey('learning-resources', resource.id)" :records="records" :today="data.today" :source="{ kind: 'learning', resourceId: resource.id }"
+            :actions="data.actions.filter((action) => action.resourceId === resource?.id)" :add-label="t('learning.planAction')"
           />
         </template>
 
         <Panel v-else-if="direction" :title="direction.name">
           <template #actions>
             <RowActions
-              visible :name="direction.name" :disabled="saving" :items="[
+              visible :name="direction.name" :items="[
                 { label: t('learning.editDirection'), icon: 'edit', run: () => openDirection(direction) },
                 { label: t('common.delete'), icon: 'trash', destructive: true, run: (anchor) => void removeDirection(direction!, anchor) },
               ]"
@@ -184,7 +183,7 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
               <h3 class="mb-1 text-caption text-muted-foreground">{{ t(`learning.state.${state}`) }}</h3>
               <RowList>
                 <Row
-                  v-for="item in resources.filter(({ status }) => status === state)" :key="item.id" :title="item.name" :done="state === 'completed'"
+                  v-for="item in resources.filter(({ status }) => status === state)" :key="recordKey('learning-resources', item.id)" :title="item.name" :done="state === 'completed'"
                   :to="{ name: 'learning', query: { resource: item.id } }"
                 ><template #meta><span>{{ t(`learning.kind.${item.kind}`) }}</span></template></Row>
               </RowList>
@@ -197,29 +196,29 @@ async function removeResource(item: LearningResource, anchor: HTMLElement) {
         </Panel>
       </MasterDetail>
 
-      <RecordPicker :open="moving" :title="t('learning.moveIn')" :items="movable" :empty="t('learning.nothingToMove')" :busy="saving" :error="formError" @pick="moveHere" @close="moving = false" />
+      <RecordPicker :open="moving" :title="t('learning.moveIn')" :items="movable" :empty="t('learning.nothingToMove')" @pick="moveHere" @close="moving = false" />
       <FormDialog
-        :open="Boolean(directionForm)" :title="t(directionForm?.id ? 'learning.editDirection' : 'learning.newDirection')" :submit-label="t('learning.saveDirection')"
-        :busy="saving" :error="formError" @submit="submitDirection" @close="directionForm = undefined"
+        :open="Boolean(directionForm.draft)" :title="t(directionForm.draft?.id ? 'learning.editDirection' : 'learning.newDirection')" :submit-label="t('learning.saveDirection')"
+        :error="directionForm.error" @submit="submitDirection" @close="directionForm.close()"
       >
-        <template v-if="directionForm">
-          <Field :label="t('learning.directionName')"><Input v-model="directionForm.name" maxlength="200" required autofocus /></Field>
-          <Field :label="t('learning.directionNote')" optional><Textarea v-model="directionForm.description" rows="2" maxlength="2000" /></Field>
+        <template v-if="directionForm.draft">
+          <Field :label="t('learning.directionName')"><Input v-model="directionForm.draft.name" maxlength="200" required autofocus /></Field>
+          <Field :label="t('learning.directionNote')" optional><Textarea v-model="directionForm.draft.description" rows="2" maxlength="2000" /></Field>
         </template>
       </FormDialog>
       <FormDialog
-        :open="Boolean(resourceForm)" :title="t(resourceForm?.id ? 'learning.editResource' : 'learning.newResource')" :submit-label="t('learning.saveResource')"
-        :busy="saving" :error="formError" @submit="submitResource" @close="resourceForm = undefined"
+        :open="Boolean(resourceForm.draft)" :title="t(resourceForm.draft?.id ? 'learning.editResource' : 'learning.newResource')" :submit-label="t('learning.saveResource')"
+        :error="resourceForm.error" @submit="submitResource" @close="resourceForm.close()"
       >
-        <template v-if="resourceForm">
-          <Field :label="t('learning.resourceName')"><Input v-model="resourceForm.name" maxlength="200" required autofocus /></Field>
-          <Field :label="t('learning.kindLabel')" group><SegmentedControl v-model="resourceForm.kind" :label="t('learning.kindLabel')" :options="kindOptions" /></Field>
-          <Field :label="t('learning.stateLabel')" group><SegmentedControl v-model="resourceForm.status" :label="t('learning.stateLabel')" :options="stateOptions" /></Field>
+        <template v-if="resourceForm.draft">
+          <Field :label="t('learning.resourceName')"><Input v-model="resourceForm.draft.name" maxlength="200" required autofocus /></Field>
+          <Field :label="t('learning.kindLabel')" group><SegmentedControl v-model="resourceForm.draft.kind" :label="t('learning.kindLabel')" :options="kindOptions" /></Field>
+          <Field :label="t('learning.stateLabel')" group><SegmentedControl v-model="resourceForm.draft.status" :label="t('learning.stateLabel')" :options="stateOptions" /></Field>
           <Field v-if="data.directions.length > 1" :label="t('learning.direction')">
-            <Select v-model="resourceForm.directionId" :options="data.directions.map(({ id, name }) => ({ value: id, label: name }))" />
+            <Select v-model="resourceForm.draft.directionId" :options="data.directions.map(({ id, name }) => ({ value: id, label: name }))" />
           </Field>
-          <Field :label="t('learning.notes')" optional><Textarea v-model="resourceForm.notes" rows="4" maxlength="8000" /></Field>
-          <Field :label="t('learning.application')" optional><Textarea v-model="resourceForm.application" rows="3" maxlength="8000" /></Field>
+          <Field :label="t('learning.notes')" optional><Textarea v-model="resourceForm.draft.notes" rows="4" maxlength="8000" /></Field>
+          <Field :label="t('learning.application')" optional><Textarea v-model="resourceForm.draft.application" rows="3" maxlength="8000" /></Field>
         </template>
       </FormDialog>
     </template>

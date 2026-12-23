@@ -19,7 +19,7 @@ const field = useField()
       />
       <svg
         viewBox="0 0 24 24" aria-hidden="true"
-        class="pointer-events-none z-2 col-start-1 row-start-1 size-4 fill-none stroke-primary-foreground stroke-2 [stroke-dasharray:14] [stroke-dashoffset:14] transition-[stroke-dashoffset] duration-(--duration) ease-out peer-checked:[stroke-dashoffset:0]"
+        class="pointer-events-none z-2 col-start-1 row-start-1 size-4 fill-none stroke-primary-foreground stroke-2 [stroke-dasharray:14] [stroke-dashoffset:14] transition-[stroke-dashoffset] duration-(--duration-fast) ease-out peer-checked:[stroke-dashoffset:0]"
         stroke-linecap="round" stroke-linejoin="round"
       ><path d="M7.5 12.5l3 3 6-6.5" /></svg>
     </span>

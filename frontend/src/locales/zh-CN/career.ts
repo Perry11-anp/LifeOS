@@ -49,6 +49,7 @@ export default {
     followUps: '跟进事项',
     noFollowUps: '还没有安排跟进。',
     planFollowUp: '安排跟进',
+    followUpOf: '联系{name}',
     nextFollowUp: '下次跟进日期',
     byFrequency: '{n} 天后',
     talks: '沟通历史',
