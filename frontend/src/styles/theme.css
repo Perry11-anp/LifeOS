@@ -6,9 +6,7 @@
   --breakpoint-*: initial;
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
-  --breakpoint-xl: 1280px;
   --container-*: initial;
-  --container-xs: 300px;
   --container-sm: 420px;
   --container-md: 540px;
   --container-lg: 720px;
@@ -65,7 +63,6 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-ink: var(--primary-ink);
   --color-primary-soft: var(--primary-soft);
-  --color-primary-line: var(--primary-line);
   --color-positive: var(--positive);
   --color-destructive: var(--destructive);
   --color-destructive-fill: var(--destructive-fill);

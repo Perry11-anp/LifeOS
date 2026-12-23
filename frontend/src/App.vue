@@ -66,8 +66,8 @@ onBeforeUnmount(() => {
       <AppSidebar v-if="!isPhone" :open="sidebarOpen"><slot name="account" :compact="!sidebarOpen" /></AppSidebar>
       <main
         id="main" tabindex="-1"
-        class="pt-[calc(var(--header-height)+var(--safe-top))] pb-[calc(var(--tab-bar-height)+var(--safe-bottom)+24px)] transition-[padding] duration-(--duration-slow) ease-glide md:pb-0"
-        :class="sidebarOpen ? 'md:pl-(--sidebar-width)' : 'md:pl-(--sidebar-rail)'"
+        class="pt-[calc(var(--header-height)+var(--safe-top))] pb-[calc(var(--tab-bar-height)+var(--safe-bottom)+24px)] transition-[padding] duration-(--duration-slow) ease-glide md:pr-(--safe-right) md:pb-0"
+        :class="sidebarOpen ? 'md:pl-[calc(var(--sidebar-width)+var(--safe-left))]' : 'md:pl-[calc(var(--sidebar-rail)+var(--safe-left))]'"
       >
         <div class="mx-auto grid max-w-(--content-width) gap-4 px-(--page-gutter) py-6 max-md:gap-3 max-md:py-3">
           <RouterView v-slot="{ Component }">

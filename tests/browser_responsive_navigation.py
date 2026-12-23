@@ -112,6 +112,23 @@ class ResponsiveNavigationBrowserTest(BrowserTest):
         page.reload()
         self.expect_sidebar(True)
 
+    def test_a_phone_on_its_side_keeps_clear_of_the_camera(self):
+        page = self.page
+        page.set_viewport_size({"width": 844, "height": 390})
+        self.go("/")
+        home = page.locator("aside").get_by_role("link", name="首页总览")
+        parts = [self.button("展开侧栏"), home, page.get_by_role("heading", name="今日计划")]
+        before = [part.bounding_box()["x"] for part in parts]
+        plus = self.button("新建")
+        right = plus.bounding_box()["x"]
+        page.evaluate("""() => {
+            document.documentElement.style.setProperty('--safe-left', '48px')
+            document.documentElement.style.setProperty('--safe-right', '48px')
+        }""")
+        expect(page.locator("aside")).to_have_css("width", "108px")
+        self.assertEqual([part.bounding_box()["x"] - x for part, x in zip(parts, before)], [48, 48, 48])
+        self.assertEqual(plus.bounding_box()["x"], right - 48)
+
     def test_turning_a_tablet_swaps_the_sidebar_for_tabs_and_keeps_the_focus(self):
         self.resize(768, 1024)
         self.go("/")
@@ -177,9 +194,9 @@ class PhoneNavigationBrowserTest(BrowserTest):
         box = plus.bounding_box()
         self.assertAlmostEqual(box["x"] + box["width"] / 2, 195, delta=1)
 
-        bar = self.tabs.bounding_box()
+        expect(self.tabs).to_have_css("bottom", "12px")
         page.evaluate("document.documentElement.style.setProperty('--safe-bottom', '34px')")
-        self.assertAlmostEqual(self.tabs.bounding_box()["y"], bar["y"] - 34, delta=1)
+        expect(self.tabs).to_have_css("bottom", "46px")
         page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
         last = page.locator("[data-module]").last.bounding_box()
         self.assertLessEqual(last["y"] + last["height"], self.tabs.bounding_box()["y"])
