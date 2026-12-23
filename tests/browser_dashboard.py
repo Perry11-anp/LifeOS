@@ -88,7 +88,8 @@ class DashboardBrowserTest(BrowserTest):
                     "(columns) => getComputedStyle(document.querySelector('[data-module]').parentElement).gridTemplateColumns.split(' ').length === columns",
                     arg=columns,
                 )
-                boxes = [card.bounding_box() for card in self.cards.all()]
+                # All at once: the page may still be gliding to its new width.
+                boxes = self.cards.evaluate_all("cards => cards.map((card) => card.getBoundingClientRect().toJSON())")
                 self.assertEqual(len({round(box["width"]) for box in boxes}), 1)
                 for start in range(0, 9, columns):
                     row = boxes[start:start + columns]
