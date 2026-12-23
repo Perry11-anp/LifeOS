@@ -1,0 +1,100 @@
+/* Bare elements. Everything with a look of its own is a component in components/ui. */
+
+@font-face {
+  font-family: "Geist";
+  src: url("../assets/fonts/Geist-Variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@layer base {
+  html {
+    background: var(--background);
+    font-family: var(--font-family);
+    scroll-padding-top: calc(var(--header-height) + var(--safe-top) + 4 * var(--unit));
+    scrollbar-gutter: stable;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-width: 320px;
+    background: var(--background);
+    color: var(--foreground);
+    font-size: 14px;
+    line-height: 24px;
+  }
+
+  h1, h2, h3, h4 {
+    font-weight: 600;
+    text-wrap: balance;
+  }
+
+  p, dd {
+    text-wrap: pretty;
+  }
+
+  p, dd, h1, h2, h3, h4 {
+    overflow-wrap: anywhere;
+  }
+
+  :lang(zh) {
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+  }
+
+  a, button, summary, [role="button"], label:has(input) {
+    touch-action: manipulation;
+  }
+
+  button:not(:disabled), summary, label:has(input:enabled) {
+    cursor: pointer;
+  }
+
+  time, output, td, progress {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background: var(--primary-soft);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Headings and rows that only take focus when a link jumps to them. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  /* Continuous corners: rounded rectangles follow a superellipse where the browser can draw one. Pills and circles
+     (rounded-full) stay true arcs. */
+  @supports (corner-shape: superellipse(1.25)) {
+    *, ::before, ::after {
+      corner-shape: superellipse(1.25);
+    }
+  }
+}
+
+@layer utilities {
+  @supports (corner-shape: round) {
+    .rounded-full, .rounded-full::before, .rounded-full::after {
+      corner-shape: round;
+    }
+  }
+}
+
+/* Reduced motion keeps every change of state and drops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}

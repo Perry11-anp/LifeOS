@@ -1,0 +1,213 @@
+/* Hands the tokens to Tailwind. Its own colours, radii, type sizes, shadows and easings are switched off, so a class such
+   as `text-blue-500` or `rounded-xl` does not exist and only the design system can be used. */
+
+@theme {
+  --spacing: 6px;
+  --breakpoint-*: initial;
+  --breakpoint-md: 768px;
+  --breakpoint-xl: 1280px;
+  --container-*: initial;
+  --container-xs: 300px;
+  --container-sm: 420px;
+  --container-md: 540px;
+  --container-lg: 720px;
+}
+
+@theme inline {
+  --font-sans: var(--font-family);
+
+  --text-*: initial;
+  --text-micro: 12px;
+  --text-micro--line-height: 18px;
+  --text-caption: 13px;
+  --text-caption--line-height: 18px;
+  --text-body: 14px;
+  --text-body--line-height: 24px;
+  --text-field: var(--text-field-size);
+  --text-field--line-height: 24px;
+  --text-lead: 16px;
+  --text-lead--line-height: 24px;
+  --text-heading: 20px;
+  --text-heading--line-height: 30px;
+  --text-heading--letter-spacing: -0.02em;
+  --text-display: var(--text-display-size);
+  --text-display--line-height: 42px;
+  --text-display--letter-spacing: -0.035em;
+  --text-figure: var(--text-figure-size);
+  --text-figure--line-height: 48px;
+  --text-figure--letter-spacing: -0.04em;
+
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-faint-foreground: var(--faint-foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-popover: var(--popover);
+  --color-field: var(--field);
+  --color-accent: var(--accent);
+  --color-accent-selected: var(--accent-selected);
+  --color-accent-pressed: var(--accent-pressed);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-control-border: var(--control-border);
+  --color-track: var(--track);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-ring: var(--ring);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-ink: var(--primary-ink);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-line: var(--primary-line);
+  --color-positive: var(--positive);
+  --color-destructive: var(--destructive);
+  --color-destructive-fill: var(--destructive-fill);
+  --color-destructive-fill-hover: var(--destructive-fill-hover);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-backdrop: var(--backdrop);
+
+  --radius-*: initial;
+  --radius-control: var(--radius-control);
+  --radius-popover: var(--radius-popover);
+  --radius-card: var(--radius-card);
+  --radius-panel: var(--radius-panel);
+  --radius-full: var(--radius-full);
+
+  --shadow-*: initial;
+  --shadow-control: var(--shadow-control);
+  --shadow-panel: var(--shadow-panel);
+  --shadow-card: var(--shadow-card);
+  --shadow-popover: var(--shadow-popover);
+  --shadow-dialog: var(--shadow-dialog);
+
+  --ease-*: initial;
+  --ease-out: var(--ease-out);
+  --ease-in: var(--ease-in);
+  --ease-glide: var(--ease-glide);
+  --ease-spring: var(--ease-spring);
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-out);
+
+  --animate-*: initial;
+  --animate-spin: spin 900ms linear infinite;
+  --animate-pulse: pulse 1600ms ease-in-out infinite;
+  --animate-fade-in: fade-in var(--duration) var(--ease-out);
+  --animate-fade-out: fade-out var(--duration-out) var(--ease-in) forwards;
+  --animate-pop-in: pop-in var(--duration-pop) var(--ease-spring), fade-in var(--duration-fast) var(--ease-out);
+  --animate-pop-out: pop-out var(--duration-out) var(--ease-in) forwards;
+  --animate-dialog-in: dialog-in var(--duration-pop) var(--ease-out);
+  --animate-dialog-out: dialog-out var(--duration-out) var(--ease-in) forwards;
+  --animate-sheet-in: sheet-in var(--duration-slow) var(--ease-glide);
+  --animate-sheet-out: sheet-out var(--duration) var(--ease-in) forwards;
+  --animate-toast-in: toast-in var(--duration-pop) var(--ease-out);
+  --animate-toast-out: toast-out var(--duration-out) var(--ease-in) forwards;
+  --animate-countdown: countdown 6s linear forwards;
+  --animate-row-in: row-in var(--duration-pop) var(--ease-out);
+}
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/* No hover to rely on: touch screens. Tailwind's own `hover:` already applies only where hovering exists. */
+@custom-variant touch (@media (hover: none));
+
+@keyframes spin { to { rotate: 360deg; } }
+@keyframes pulse { 50% { opacity: 0.45; } }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+/* Menus and popovers grow out of the corner next to their trigger. */
+@keyframes pop-in { from { scale: 0.96 0.88; translate: 0 -6px; } }
+@keyframes pop-out { to { opacity: 0; scale: 0.98; } }
+@keyframes dialog-in { from { opacity: 0; scale: 0.96; translate: 0 6px; } }
+@keyframes dialog-out { to { opacity: 0; scale: 0.98; } }
+/* The sheet's last 48px hang below the screen edge, see Dialog.vue. */
+@keyframes sheet-in { from { translate: 0 calc(100% - 48px); } }
+@keyframes sheet-out { to { translate: 0 calc(100% - 48px); } }
+@keyframes toast-in { from { opacity: 0; scale: 0.96; translate: 0 -12px; } }
+@keyframes toast-out { to { opacity: 0; translate: 0 -6px; } }
+@keyframes countdown { to { stroke-dashoffset: 1; } }
+@keyframes row-in { from { opacity: 0; translate: 0 6px; } }
+
+/* Clear glass: secondary buttons, the selected thumb of a switch or a segmented control. */
+@utility glass {
+  background-image: var(--glass-fill);
+  box-shadow: var(--glass-rim), var(--shadow-control);
+}
+
+@utility glass-raised {
+  box-shadow: var(--glass-rim), var(--shadow-control-raised);
+}
+
+/* Glass tinted with the theme colour: the one main action. */
+@utility glass-primary {
+  background-color: var(--primary);
+  background-image: var(--tint-sheen);
+  box-shadow: var(--tint-rim), 0 1px 2px var(--primary-shadow), 0 6px 16px -6px var(--primary-glow);
+}
+
+/* Frosted surfaces. Without backdrop blur they stay opaque, so text on them is always readable. */
+@utility frost-popover {
+  background-color: var(--popover);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--popover-glass);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
+}
+
+@utility frost-chrome {
+  background-color: var(--chrome);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--chrome-glass);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
+}
+
+@utility frost-bar {
+  background-color: var(--chrome);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--bar-glass);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
+}
+
+@utility frost-card {
+  background-color: var(--card);
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    background-color: var(--card-glass);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
+  }
+}
+
+@utility paused {
+  animation-play-state: paused;
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* A small control keeps its look and answers a finger within 48px. */
+@utility hit-area {
+  position: relative;
+  @media (pointer: coarse) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 50% auto auto 50%;
+      width: max(100%, var(--touch-target));
+      height: max(100%, var(--touch-target));
+      translate: -50% -50%;
+    }
+  }
+}

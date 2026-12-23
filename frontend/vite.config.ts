@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
 import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
@@ -9,8 +11,12 @@ const appVersion = (JSON.parse(readFileSync(new URL('./package.json', import.met
 }).version
 
 export default defineConfig({
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
   plugins: [
     vue(),
+    tailwindcss(),
     {
       // version.json tells which build a deployment serves.
       name: 'lifeos-build-version',
