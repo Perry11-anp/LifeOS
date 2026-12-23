@@ -100,8 +100,6 @@
   --chrome: #f7f7f9;
   --chrome-glass: rgb(247 247 249 / 72%);
   --popover-glass: rgb(252 252 253 / 88%);
-  --card-glass: rgb(255 255 255 / 68%);
-  --card-glass-hover: rgb(255 255 255 / 86%);
   --bar-glass: rgb(250 250 252 / 70%);
   --backdrop: rgb(24 24 28 / 28%);
 
@@ -151,7 +149,7 @@
   --background: #111113;
   --foreground: #f2f2f4;
   --muted-foreground: #a5a5ad;
-  --faint-foreground: #8b8b93;
+  --faint-foreground: #919199;
   --card: #1c1c1f;
   --muted: #242428;
   --popover: #242428;
@@ -189,8 +187,6 @@
   --chrome: #161618;
   --chrome-glass: rgb(22 22 24 / 72%);
   --popover-glass: rgb(36 36 40 / 86%);
-  --card-glass: rgb(36 36 40 / 62%);
-  --card-glass-hover: rgb(44 44 48 / 80%);
   --bar-glass: rgb(38 38 42 / 72%);
   --backdrop: rgb(0 0 0 / 50%);
 
@@ -232,6 +228,16 @@
   --primary-ink: #e5e5ea;
   --primary-foreground: #111113;
   --primary-glow: rgb(0 0 0 / 45%);
+}
+
+/* People who ask their system for less transparency get the same surfaces without glass. */
+@media (prefers-reduced-transparency: reduce) {
+  :root, :root[data-theme] {
+    --frost: none;
+    --chrome-glass: var(--chrome);
+    --bar-glass: var(--chrome);
+    --popover-glass: var(--popover);
+  }
 }
 
 /* Until the app script settles the appearance, a dark system already paints a dark page instead of a white flash. */
