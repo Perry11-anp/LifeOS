@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from playwright.sync_api import expect
 
-from windows_release import ROOT, add_home_action, available_port, navigate, release_page
+from windows_release import ROOT, available_port, release_app
 
 
 SETUP_NAME = "LifeOS-Windows-x64-Setup.exe"
@@ -40,7 +40,7 @@ class WindowsInstallerTest(unittest.TestCase):
         with TemporaryDirectory(prefix="lifeos-installer-") as directory:
             root = Path(directory).resolve()
             install_dir = root / "LifeOS Desktop"
-            app = install_dir / "LifeOS.exe"
+            executable = install_dir / "LifeOS.exe"
             uninstall = install_dir / "unins000.exe"
             shortcut = programs / installer_id / "LifeOS.lnk"
             local_appdata = root / "Local AppData"
@@ -64,21 +64,21 @@ class WindowsInstallerTest(unittest.TestCase):
 
                 guide = install_dir / "USER_GUIDE.txt"
                 self.assertEqual(guide.read_bytes(), (ROOT / guide.name).read_bytes())
-                with release_page(None, port, executable=app, env=env) as (page, origin):
-                    health = page.request.get(f"{origin}/api/health").json()
+                with release_app(None, port, executable=executable, env=env) as app:
+                    health = app.page.request.get(f"{app.origin}/api/health").json()
                     self.assertEqual(Path(health["dataDirectory"]), database.parent)
                     self.assertEqual(health["windowsVersion"], VERSION)
-                    add_home_action(page, "安装后保存的事项")
-                    navigate(page, "数据与设置")
-                    update = page.get_by_role("region", name="应用更新", exact=True)
-                    expect(update.get_by_role("button", name="检查更新", exact=True)).to_be_enabled()
+                    app.add_action("安装后保存的事项")
+                    app.navigate("数据与设置")
+                    update = app.region("应用更新")
+                    expect(app.button("检查更新", update)).to_be_enabled()
                     expect(update.get_by_text(VERSION, exact=True)).to_be_visible()
 
                 guide.write_text("Old installed guide", encoding="utf-8")
                 run_setup(setup, root / "reinstall.log", install_argument)
                 self.assertEqual(guide.read_bytes(), (ROOT / guide.name).read_bytes())
-                with release_page(None, port, executable=app, env=env) as (page, _):
-                    expect(page.get_by_role("checkbox", name="为「安装后保存的事项」标记完成")).to_be_visible()
+                with release_app(None, port, executable=executable, env=env) as app:
+                    expect(app.page.get_by_role("checkbox", name="为「安装后保存的事项」标记完成")).to_be_visible()
 
                 with database.open("rb") as file:
                     checksum = hashlib.file_digest(file, "sha256").hexdigest()
