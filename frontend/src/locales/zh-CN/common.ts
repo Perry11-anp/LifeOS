@@ -70,6 +70,7 @@ export default {
   },
   date: {
     choose: '选择日期',
+    calendar: '日历',
     clear: '清除日期',
     today: '今天',
     tomorrow: '明天',

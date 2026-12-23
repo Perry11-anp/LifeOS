@@ -60,6 +60,23 @@ class LanguageBrowserTest(BrowserTest):
                         expect(page.locator(".animate-pulse")).to_have_count(0)
                         self.assert_english(page)
 
+    def test_a_browser_in_chinese_never_hears_english(self):
+        # The labels the component library brings along are the ones that slip through.
+        labels = """() => [...document.querySelectorAll('[aria-label], [aria-roledescription], [title]')]
+            .flatMap((element) => ['aria-label', 'aria-roledescription', 'title'].map((name) => element.getAttribute(name)))
+            .filter((label) => /[A-Za-z]{3,}/.test(label?.replace(/LifeOS|English/g, '') ?? ''))"""
+        self.go("/")
+        page = self.page
+        page.get_by_role("button", name="查看日期").click()
+        expect(self.button("下个月")).to_be_visible()
+        self.assertEqual(page.evaluate(labels), [])
+        page.keyboard.press("Escape")
+        for path in PAGES:
+            with self.subTest(path=path):
+                self.go(path)
+                expect(page.get_by_role("main").get_by_role("heading").first).to_be_visible()
+                self.assertEqual(page.evaluate(labels), [])
+
     def test_the_language_changes_at_once_and_stays(self):
         self.go("/settings")
         page = self.page
