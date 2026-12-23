@@ -8,9 +8,10 @@ const model = defineModel<boolean>()
 const field = useField()
 </script>
 
-<!-- A native checkbox with our drawing. `label` puts text beside it; without one, give it an aria-label. -->
+<!-- A native checkbox with our drawing. `label` puts text beside it; without one, give it an aria-label. It always stands
+     in a <label>, so a finger anywhere in the area around it ticks it. -->
 <template>
-  <component :is="label ? 'label' : 'span'" class="inline-flex min-w-0 items-center gap-2 text-body" :class="{ 'min-h-(--control)': label }">
+  <label class="inline-flex min-w-0 items-center gap-2 text-body" :class="{ 'min-h-(--control)': label }">
     <span class="hit-area grid size-4 shrink-0 place-items-center">
       <input
         :id="field?.id" v-bind="$attrs" v-model="model" type="checkbox" :disabled="disabled"
@@ -23,5 +24,5 @@ const field = useField()
       ><path d="M7.5 12.5l3 3 6-6.5" /></svg>
     </span>
     <span v-if="label" class="min-w-0">{{ label }}</span>
-  </component>
+  </label>
 </template>
