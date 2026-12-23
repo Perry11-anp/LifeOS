@@ -44,7 +44,7 @@ export const router = createRouter({
   scrollBehavior: (to) => to.name === 'home' && readDailyPlanOrigin() ? false : { top: 0 },
 })
 
-router.onError(codeMissing)
+router.onError((_error, to) => codeMissing(to.fullPath))
 
 router.beforeEach((to, from) => {
   // Back first closes what is open above the page: a sheet, a dialog, a menu.

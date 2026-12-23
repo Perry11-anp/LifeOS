@@ -21,9 +21,19 @@ export function lazyComponent<T extends Component>(load: () => Promise<{ default
   })
 }
 
-/** After a new release the files an open page still asks for are gone. Reloading fetches the new ones; when is up to the person. */
-export function codeMissing() {
-  toast(t('shell.codeMissing'), { error: true, action: { label: t('shell.reload'), run: () => window.location.reload() } })
+/** After a new release the files an open page still asks for are gone. Reloading fetches the new ones, on the page that was
+    asked for; when is up to the person. */
+export function codeMissing(path?: string) {
+  toast(t('shell.codeMissing'), {
+    error: true,
+    action: {
+      label: t('shell.reload'),
+      run: () => {
+        if (path) window.history.replaceState(null, '', `#${path}`)
+        window.location.reload()
+      },
+    },
+  })
 }
 
 /** Fetches all of it once the browser is idle, so that the first use waits only for its data. */
