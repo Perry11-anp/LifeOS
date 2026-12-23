@@ -16,7 +16,8 @@ withDefaults(defineProps<{
 </script>
 
 <!-- One record in a list: #leading, the title with #meta below (a dot between its parts), #trailing, and #actions that wait for the pointer.
-     Its highlight stops 12px from the panel's edge, with a corner concentric to the panel's. -->
+     Its highlight stops 12px from the panel's edge, with a corner concentric to the panel's. The actions lie over the
+     text below them, so a finger reaches all of their 48px. -->
 <template>
   <li
     v-bind="$attrs" :aria-current="current || undefined"
@@ -28,13 +29,10 @@ withDefaults(defineProps<{
         <RouterLink v-if="to" :to="to" data-row-link :aria-expanded="expanded" class="focus-visible:outline-none after:absolute after:inset-0 after:rounded-row focus-visible:after:outline-2 focus-visible:after:outline-ring">{{ title }}</RouterLink>
         <template v-else>{{ title }}</template>
       </p>
-      <!-- Every part brings the dot before it. The ones at the start of a line hang over the edge, where they are cut off. -->
-      <div v-if="$slots.meta" class="text-caption text-muted-foreground [clip-path:inset(-6px_-6px_-6px_-4px)]">
-        <div class="-ml-2 flex flex-wrap items-center *:before:inline-block *:before:w-2 *:before:text-center *:before:content-['·']"><slot name="meta" /></div>
-      </div>
+      <div v-if="$slots.meta" class="dotted text-caption text-muted-foreground"><div><slot name="meta" /></div></div>
     </div>
-    <div v-if="$slots.trailing" class="relative z-1 col-start-3 ml-2 flex items-center gap-1"><slot name="trailing" /></div>
-    <div v-if="$slots.actions" class="relative z-1 col-start-4 ml-1"><slot name="actions" /></div>
+    <div v-if="$slots.trailing" class="relative z-2 col-start-3 ml-2 flex items-center gap-1"><slot name="trailing" /></div>
+    <div v-if="$slots.actions" class="relative z-2 col-start-4 ml-1"><slot name="actions" /></div>
     <div v-if="$slots.default" class="relative z-1 col-start-2 -col-end-1 grid gap-1 pt-1 pb-0.5"><slot /></div>
   </li>
 </template>
