@@ -34,8 +34,8 @@ const yearOptions = computed(() => [
   ...years.value.map((year) => ({ value: year, label: formatYear(year) })),
 ])
 const linkedMoment = computed(() => data.value?.moments.find((record) => String(record.id) === route.query.moment))
-watch([years, () => route.query.year], ([available, query]) => {
-  if (typeof query === 'string' && available.includes(Number(query))) selectedYear.value = Number(query)
+watch([() => Boolean(data.value), () => route.query.year], ([, query]) => {
+  if (typeof query === 'string' && years.value.includes(Number(query))) selectedYear.value = Number(query)
 }, { immediate: true })
 watch(linkedMoment, async (record) => {
   if (!record) return
@@ -62,7 +62,7 @@ function openMoment(record?: Moment) {
   }
   formError.value = ''
 }
-watch([data, () => route.query.goal], ([loaded, goal]) => {
+watch([() => data.value, () => route.query.goal], ([loaded, goal]) => {
   if (loaded && goal && !form.value) openMoment()
 }, { immediate: true })
 useQuickCreate('moments', () => Boolean(data.value && !loadError.value && !saving.value), () => openMoment())

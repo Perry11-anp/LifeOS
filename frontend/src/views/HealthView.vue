@@ -133,7 +133,8 @@ const recordForm = ref<{ original?: HealthRecord; kind: HealthRecord['kind']; da
 
 function openRecord(record?: HealthRecord) {
   recordForm.value = {
-    original: record, kind: record?.kind ?? 'weight', date: record?.date ?? data.value?.today ?? '',
+    // Looking at one kind, a new record is most likely of that kind too.
+    original: record, kind: record?.kind ?? (filter.value === 'all' ? 'weight' : filter.value), date: record?.date ?? data.value?.today ?? '',
     name: record?.name ?? '', value: record ? record.value / (record.kind === 'weight' ? 100 : 1) : '',
   }
   formError.value = ''
@@ -168,7 +169,7 @@ async function removeRecord(record: HealthRecord, anchor: HTMLElement) {
   if (removed) await load()
 }
 
-watch([data, () => route.query.record], ([loaded, query]) => {
+watch([() => data.value, () => route.query.record], ([loaded, query]) => {
   if (!loaded || query !== 'new' || recordForm.value) return
   openRecord()
   void router.replace({ name: 'health', query: { date: selectedDate.value } })

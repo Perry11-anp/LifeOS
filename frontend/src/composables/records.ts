@@ -36,7 +36,10 @@ export function useSaving(after?: () => Promise<unknown>) {
   return { formError, saving, save, change }
 }
 
-/** The data of one page: reading it, saving from a form and changing it directly. `immediate: false` waits for `load`. */
+/**
+ * The data of one page: reading it, saving from a form and changing it directly. `immediate: false` waits for `load`.
+ * Watch it as `() => data.value`: together with other sources, a shallow ref would run the watcher when nothing changed.
+ */
 export function useRecords<T>(read: () => Read<T>, { immediate = true } = {}) {
   const data = shallowRef<T>()
   const loadError = ref('')
