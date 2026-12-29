@@ -5,9 +5,9 @@ from playwright.sync_api import expect
 from e2e_support import BrowserTest, PHONE
 
 
-PAGES = ["/", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments", "/settings"]
+PAGES = ["/", "/journal", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments", "/settings"]
 MORE = {
-    "人生理想": "/dreams", "事业发展": "/career", "财富管理": "/wealth", "刻意练习": "/practice",
+    "成功日记": "/journal", "人生理想": "/dreams", "事业发展": "/career", "财富管理": "/wealth", "刻意练习": "/practice",
     "终身学习": "/learning", "兴趣爱好": "/hobbies", "重要时刻": "/moments", "数据与设置": "/settings",
 }
 OPEN, RAIL = 216, 60
@@ -33,7 +33,7 @@ class ResponsiveNavigationBrowserTest(BrowserTest):
     def test_pages_load_their_code_in_the_background(self):
         page = self.page
         self.go("/")
-        views = ["DreamsView", "AnnualPlanView", "CareerView", "HealthView", "WealthView", "PracticeView",
+        views = ["JournalView", "DreamsView", "AnnualPlanView", "CareerView", "HealthView", "WealthView", "PracticeView",
                  "LearningView", "HobbiesView", "MomentsView"]
         page.wait_for_function(
             """(views) => views.every((view) => performance.getEntriesByType('resource')
@@ -95,7 +95,7 @@ class ResponsiveNavigationBrowserTest(BrowserTest):
             return [x + width / 2, y]
         }).filter(([x]) => x < 60)"""
         before = page.evaluate(icons)
-        self.assertEqual(len(before), 12)
+        self.assertEqual(len(before), 13)
         self.assertEqual({center for center, _ in before}, {RAIL / 2})
         page.keyboard.press("Control+b")
         self.expect_sidebar(False)
@@ -160,6 +160,7 @@ class ResponsiveNavigationBrowserTest(BrowserTest):
         self.create("learning-resources", directionId=direction, name=long, kind="book", status="active")
         self.create("hobby-entries", hobbyId=self.create("hobbies", name=long), name=long, kind="work", date=day)
         self.create("moments", title=long, year=2026)
+        self.create("journal-entries", date=day, feeling=long, wins=long, other=long)
         page = self.page
         for locale in ("zh-CN", "en"):
             self.go("/")
@@ -243,7 +244,7 @@ class PhoneNavigationBrowserTest(BrowserTest):
         sheet = self.dialog("新建")
         self.go("/annual-plan")
         plus.tap()
-        expect(sheet.get_by_role("link")).to_have_text(["新增事项", "新建年度目标", "添加健康记录", "记录重要时刻"])
+        expect(sheet.get_by_role("link")).to_have_text(["新增事项", "写成功日记", "新建年度目标", "添加健康记录", "记录重要时刻"])
         for link in sheet.get_by_role("link").all():
             self.expect_reach(link)
         self.button("关闭", sheet).tap()
@@ -263,6 +264,18 @@ class PhoneNavigationBrowserTest(BrowserTest):
         self.expect_reach(checkbox)
         checkbox.tap()
         expect(page.get_by_role("checkbox", name="将「手机事项」恢复为待完成")).to_be_checked()
+
+        create("写成功日记")
+        form = self.dialog("写成功日记")
+        form.get_by_label("今日核心感受").fill("踏实")
+        self.submit(form, "保存日记")
+        expect(self.region("2026年11月22日星期日")).to_contain_text("踏实")
+        # Written already, the entry of today opens to be added to.
+        create("写成功日记")
+        form = self.dialog("编辑成功日记")
+        expect(form.get_by_label("今日核心感受")).to_have_value("踏实")
+        self.button("取消", form).tap()
+        expect(form).to_have_count(0)
 
         create("新建年度目标")
         form = self.dialog("新建年度目标")

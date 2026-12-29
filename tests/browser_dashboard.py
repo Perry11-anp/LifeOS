@@ -5,7 +5,7 @@ from playwright.sync_api import expect
 from e2e_support import BrowserTest, PHONE, pick_date
 
 
-MODULES = ["dreams", "annual-plan", "career", "health", "wealth", "practice", "learning", "hobbies", "moments"]
+MODULES = ["journal", "dreams", "annual-plan", "career", "health", "wealth", "practice", "learning", "hobbies", "moments"]
 
 
 class DashboardBrowserTest(BrowserTest):
@@ -78,7 +78,7 @@ class DashboardBrowserTest(BrowserTest):
         self.create("career-contacts", name="田老师", nextDate="2026-11-30")
         self.create("health-records", kind="weight", date=str(self.today), value=7030)
         self.go("/")
-        expect(self.cards).to_have_count(9)
+        expect(self.cards).to_have_count(len(MODULES))
         self.assertEqual(self.cards.evaluate_all("cards => cards.map((card) => card.dataset.module)"), MODULES)
         expect(self.board("wealth")).to_contain_text("暂无月度盘点")
         for width, columns in ((1440, 3), (768, 2), (390, 2), (320, 1)):
@@ -91,7 +91,7 @@ class DashboardBrowserTest(BrowserTest):
                 # All at once: the page may still be gliding to its new width.
                 boxes = self.cards.evaluate_all("cards => cards.map((card) => card.getBoundingClientRect().toJSON())")
                 self.assertEqual(len({round(box["width"]) for box in boxes}), 1)
-                for start in range(0, 9, columns):
+                for start in range(0, len(MODULES), columns):
                     row = boxes[start:start + columns]
                     self.assertEqual({(box["y"], box["height"]) for box in row}, {(row[0]["y"], row[0]["height"])})
         self.board("practice").click()
@@ -170,7 +170,7 @@ class DashboardBrowserTest(BrowserTest):
     def test_a_board_choice_is_saved_at_once_and_replaces_the_one_from_before(self):
         page = self.page
         self.go("/")
-        expect(self.cards).to_have_count(9)
+        expect(self.cards).to_have_count(len(MODULES))
         self.navigate("数据与设置")
         with page.expect_response(lambda response: response.request.method == "PATCH"):
             page.get_by_role("switch", name="在首页显示健康管理").click()
@@ -182,7 +182,7 @@ class DashboardBrowserTest(BrowserTest):
         expect(page.get_by_role("heading", name="今日计划")).to_be_visible()
         expect(self.board("health")).to_have_count(0)
         held[0].continue_()
-        expect(self.cards).to_have_count(8)
+        expect(self.cards).to_have_count(len(MODULES) - 1)
         expect(self.board("health")).to_have_count(0)
 
         page.unroute("**/api/settings")

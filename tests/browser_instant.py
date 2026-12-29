@@ -153,6 +153,12 @@ class InstantSaveBrowserTest(BrowserTest):
             self.make(self.button("记录重要时刻").first, "记录重要时刻", "保存时刻", 时刻名称="第一次看画展")
             expect(self.row("第一次看画展")).to_be_visible()
 
+        self.go("/journal")
+        with self.held(saves=1):
+            self.make(self.button("写成功日记").first, "写成功日记", "保存日记", 今日核心感受="踏实")
+            expect(self.row("踏实")).to_be_visible()
+        self.expect_saved_address()
+
         self.go("/health")
         with self.held(saves=2):
             self.make(self.button("记录健康数据").first, "记录健康数据", "保存健康记录", **{"体重（公斤）": "60"})

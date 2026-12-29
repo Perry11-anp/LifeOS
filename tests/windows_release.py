@@ -172,7 +172,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 self.assertIn(payload, resources[RT_ICON][embedded[-1]].values())
 
     def test_reset_warning_cancel_and_confirm_reopen_empty_profile(self):
-        endpoints = ("actions", "settings", "planning", "practice", "career", "health-records", "wealth", "learning", "hobbies", "moments")
+        endpoints = ("actions", "settings", "planning", "practice", "career", "health-records", "wealth", "learning", "hobbies", "moments", "journal")
 
         def snapshot(app):
             state = {}
@@ -195,6 +195,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 direction = app.create("learning-directions", name="需要清空的学习方向")
                 app.create("learning-resources", directionId=direction, name="需要清空的资料", kind="book", status="planned")
                 app.create("moments", title="需要清空的时刻", year=sample["year"])
+                app.create("journal-entries", date=sample["date"], other="需要清空的日记")
                 png = page.get_by_role("heading", name="今日计划").screenshot()
                 artwork = app.send(
                     "post", "hobby-entries", hobbyId=app.create("hobbies", name="需要清空的爱好"), name="需要清空的图片", kind="work",
@@ -247,7 +248,7 @@ class WindowsReleaseTest(unittest.TestCase):
 
     def test_navigation_at_desktop_and_phone_widths(self):
         routes = {
-            "首页总览": "/", "人生理想": "/dreams", "年度计划": "/annual-plan",
+            "首页总览": "/", "成功日记": "/journal", "人生理想": "/dreams", "年度计划": "/annual-plan",
             "事业发展": "/career", "健康管理": "/health", "财富管理": "/wealth",
             "刻意练习": "/practice", "终身学习": "/learning", "兴趣爱好": "/hobbies",
             "重要时刻": "/moments", "数据与设置": "/settings",
@@ -322,6 +323,7 @@ class WindowsReleaseTest(unittest.TestCase):
                     "learning-resources", directionId=direction, name="色彩基础", kind="book", status="active", notes="用灰纸对比颜色",
                 )
                 app.create("moments", title="第一次写生", year=sample["year"])
+                app.create("journal-entries", date=sample["date"], feeling="踏实", wins="画完第一张水彩")
                 app.create("career-projects", name="整理画册", status="active", delivery="初稿")
                 app.navigate("事业发展")
                 page.get_by_role("link", name="整理画册").click()
@@ -343,7 +345,7 @@ class WindowsReleaseTest(unittest.TestCase):
                 self.assertEqual(page.request.get(f"{app.origin}{picture.get_attribute('src')}").body(), image.read_bytes())
                 endpoints = (
                     f"actions?date={sample['date']}", "settings", "planning", "practice",
-                    "career", "health-records", "wealth", "learning", "hobbies", "moments",
+                    "career", "health-records", "wealth", "learning", "hobbies", "moments", "journal",
                 )
                 expected = {path: page.request.get(f"{app.origin}/api/{path}").json() for path in endpoints}
                 self.assertEqual(expected["hobbies"]["entries"][0]["hobbyId"], hobby)
@@ -394,6 +396,8 @@ class WindowsReleaseTest(unittest.TestCase):
                 expect(app.region("配色")).to_contain_text("色彩基础")
                 app.navigate("重要时刻")
                 expect(app.region("成长时间线")).to_contain_text("第一次写生")
+                app.navigate("成功日记")
+                expect(page.get_by_role("main")).to_contain_text("画完第一张水彩")
                 app.navigate("兴趣爱好")
                 page.get_by_role("link", name="水彩", exact=True).click()
                 picture = page.get_by_role("img", name="练习作品")
@@ -426,6 +430,7 @@ class WindowsReleaseTest(unittest.TestCase):
                         "font-family", 'Geist, "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif',
                     )
                     for label, control in (
+                        ("成功日记", "写成功日记"),
                         ("人生理想", "新建理想"),
                         ("年度计划", "新建年度目标"),
                         ("事业发展", "新建项目"),

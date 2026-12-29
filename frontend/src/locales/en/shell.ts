@@ -1,6 +1,7 @@
 export default {
   nav: {
     home: 'Home',
+    journal: 'Journal',
     dreams: 'Dreams',
     'annual-plan': 'Annual plan',
     career: 'Career',
@@ -35,6 +36,7 @@ export default {
   quickCreate: {
     title: 'New',
     action: 'New to-do',
+    journal: 'Write in the journal',
     annualGoal: 'New annual goal',
     health: 'Add health record',
     moment: 'Record a moment',

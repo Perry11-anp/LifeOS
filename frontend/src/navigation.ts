@@ -3,6 +3,7 @@ import type { IconName } from './components/ui/icon'
 // Every page once, in the order of the sidebar. Its name is also the key of its label: nav.<name>.
 const pages = [
   { name: 'home', path: '/', icon: 'home' },
+  { name: 'journal', path: '/journal', icon: 'journal' },
   { name: 'dreams', path: '/dreams', icon: 'sparkles' },
   { name: 'annual-plan', path: '/annual-plan', icon: 'target' },
   { name: 'career', path: '/career', icon: 'briefcase' },

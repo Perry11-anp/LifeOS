@@ -67,6 +67,13 @@ export default {
     },
   },
   summary: {
+    journal: {
+      written: '今天已写',
+      month: '本月 {n} 篇',
+      none: '今天还没写',
+      start: '写今天的日记',
+      unavailable: '日记暂不可用',
+    },
     dreams: {
       count: '项理想',
       none: '暂无人生理想',

@@ -20,6 +20,7 @@
 | 事业发展 | [CareerView.vue](frontend/src/views/CareerView.vue)、[career.ts](frontend/src/career.ts) | [career.py](backend/career.py) |
 | 健康管理 | [HealthView.vue](frontend/src/views/HealthView.vue)、[health.ts](frontend/src/health.ts) | [health.py](backend/health.py) |
 | 财富管理 | [WealthView.vue](frontend/src/views/WealthView.vue)、[wealth.ts](frontend/src/wealth.ts) | [wealth.py](backend/wealth.py) |
+| 成功日记 | [JournalView.vue](frontend/src/views/JournalView.vue)、[JournalForm.vue](frontend/src/components/JournalForm.vue)、[journal.ts](frontend/src/journal.ts)、[journal-drafts.ts](frontend/src/journal-drafts.ts) | [library.py](backend/library.py) |
 | 终身学习、兴趣爱好、重要时刻 | [LearningView.vue](frontend/src/views/LearningView.vue)、[HobbiesView.vue](frontend/src/views/HobbiesView.vue)、[MomentsView.vue](frontend/src/views/MomentsView.vue)、[library.ts](frontend/src/library.ts) | [library.py](backend/library.py) |
 | 数据迁移、备份、重置、首页偏好、外观与语言 | [SettingsView.vue](frontend/src/views/SettingsView.vue)、[settings.ts](frontend/src/settings.ts)、[theme.ts](frontend/src/theme.ts)、[i18n](frontend/src/i18n) | [database.py](backend/database.py)、[backup.py](backend/backup.py)、[settings.py](backend/settings.py) |
 
@@ -31,6 +32,7 @@ Python 单元和接口测试位于 `tests/test_*.py`，Playwright 流程位于 `
 - 月度和年度任务进度按有关联的已安排事项统计。年度目标是否达成由实际数量或手动完成状态决定。在测试中分别覆盖任务进度和目标成果。
 - 月度收支区分空值与零。资产负债草稿和已确认盘点独立保存，年末净资产与同比使用已确认的十二月余额。
 - 应用仅监听本机回环地址，页面和静态资源随发布包提供。SQLite 保存数据、设置与作品图片。恢复先校验备份，再经确认以事务替换数据。改动涉及迁移、关联或事务时，覆盖相应的旧库升级、关联一致性或失败回滚场景。界面已从 Notion 式改版回退到毛玻璃版，但后端保留第 11 次迁移和 [pages.py](backend/pages.py) 的页面与视图设置接口，让改版期间升级过的数据库仍能打开；不要删除这次迁移。
+- 成功日记一天一篇。首页只读 `/api/journal-summary`，不取也不显示日记内容；复制整篇时不带「其他」。没保存的内容按日期留在当前设备（`lifeos:journal-drafts`），保存、放弃、退出登录、重置或恢复备份后清除；草稿期间那一天在别处保存过，打开时合并两边。撤下这个功能时保留第 12 次迁移，否则升级过的数据库无法打开。
 
 ## 界面与共享组件
 

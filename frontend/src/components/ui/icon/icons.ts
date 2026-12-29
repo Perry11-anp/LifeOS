@@ -12,6 +12,7 @@ import ChevronRight from 'kubai-icons-vue/line/icons/chevron-right'
 import CircleAlert from 'kubai-icons-vue/line/icons/circle-alert'
 import CircleCheck from 'kubai-icons-vue/line/icons/circle-check'
 import ClipboardCheck from 'kubai-icons-vue/line/icons/clipboard-check'
+import Copy from 'kubai-icons-vue/line/icons/copy'
 import Download from 'kubai-icons-vue/line/icons/download'
 import Dumbbell from 'kubai-icons-vue/line/icons/dumbbell'
 import Flag from 'kubai-icons-vue/line/icons/flag'
@@ -24,6 +25,7 @@ import ListTodo from 'kubai-icons-vue/line/icons/list-todo'
 import LoaderCircle from 'kubai-icons-vue/line/icons/loader-circle'
 import LogOut from 'kubai-icons-vue/line/icons/log-out'
 import MoreHorizontal from 'kubai-icons-vue/line/icons/more-horizontal'
+import NotebookPen from 'kubai-icons-vue/line/icons/notebook-pen'
 import Palette from 'kubai-icons-vue/line/icons/palette'
 import Pencil from 'kubai-icons-vue/line/icons/pencil'
 import Plus from 'kubai-icons-vue/line/icons/plus'
@@ -52,6 +54,7 @@ export const icons = {
   chevronDown: ChevronDown,
   chevronLeft: ChevronLeft,
   chevronRight: ChevronRight,
+  copy: Copy,
   done: CircleCheck,
   download: Download,
   dumbbell: Dumbbell,
@@ -60,6 +63,7 @@ export const icons = {
   health: HeartPulse,
   home: Home,
   image: Image,
+  journal: NotebookPen,
   link: Link,
   loader: LoaderCircle,
   logOut: LogOut,

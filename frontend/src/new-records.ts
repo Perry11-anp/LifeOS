@@ -6,7 +6,7 @@ import { shallowReactive } from 'vue'
 
 /** What the server keeps records of, as in /api/actions. Ids are only unique within one of these. */
 export type Resource = 'actions' | 'annual-goals' | 'career-communications' | 'career-contacts' | 'career-projects' | 'career-todos' | 'dreams'
-  | 'health-records' | 'health-schedules' | 'hobbies' | 'hobby-entries' | 'learning-directions' | 'learning-resources' | 'moments' | 'month-goals'
+  | 'health-records' | 'health-schedules' | 'hobbies' | 'hobby-entries' | 'journal-entries' | 'learning-directions' | 'learning-resources' | 'moments' | 'month-goals'
   | 'skills' | 'wealth-items'
 
 const lastRealId = -9_000_000_000_000

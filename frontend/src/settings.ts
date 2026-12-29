@@ -1,4 +1,5 @@
 import { forgetResponses, request } from './api'
+import { forgetJournalDrafts } from './journal-drafts'
 import { store } from './lib/storage'
 import { navigation } from './navigation'
 import type { PageName } from './navigation'
@@ -64,8 +65,9 @@ export function restoreBackup(file: File, confirmation: string) {
 
 export const restoreEventKey = 'lifeos:last-restore'
 
-/** Drops the responses this tab kept and has other tabs reload, after a reset or restore replaced the data. */
+/** Drops the responses and drafts this tab kept and has other tabs reload, after a reset or restore replaced the data. */
 export function notifyDataReplaced() {
   forgetResponses()
+  forgetJournalDrafts()
   store(restoreEventKey, String(Date.now()))
 }

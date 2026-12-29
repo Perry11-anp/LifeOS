@@ -6,7 +6,7 @@ from e2e_support import PHONE, BrowserTest
 
 
 PAGES = [
-    "/", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments",
+    "/", "/journal", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments",
     "/settings", "/more",
 ]
 DESKTOP = {"viewport": {"width": 1440, "height": 900}}
@@ -73,6 +73,8 @@ class DesignSystemBrowserTest(BrowserTest):
         hobby = self.create("hobbies", name="绘画")
         self.create("hobby-entries", hobbyId=hobby, name="窗边", kind="work", date=day, notes="第一张水彩")
         self.create("moments", title="第一次办展", year=2026, significance="有人为一张照片停下来")
+        self.create("journal-entries", date="2026-10-31", feeling="期待")
+        self.create("journal-entries", date=day, feeling="踏实", wins="写完总结\n跑了三公里", other="回家路上看到晚霞")
 
     def visit(self, page, path):
         page.goto(f"{self.origin}/#{path}")

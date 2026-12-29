@@ -12,10 +12,12 @@ import { healthValue, readHealth } from '@/health'
 import { dashboardRecordKey } from '@/home-source'
 import { t } from '@/i18n'
 import { formatDate, formatMinutes, formatMonth, shortMonthName } from '@/i18n/format'
+import { readJournalSummary } from '@/journal'
 import { readHobbies, readLearning, readMoments } from '@/library'
 import { monthGoalLink, readPlanning, readPractice } from '@/planning'
 import type { PlanningData, PracticeData } from '@/planning'
 import { pageIcon } from '@/navigation'
+import { useQuickCreateLinks } from '@/quick-create'
 import { readSettings, summaryModules } from '@/settings'
 import type { SummaryModule } from '@/settings'
 import { money, readWealthSummary, wealthMonthLink } from '@/wealth'
@@ -34,7 +36,9 @@ interface ModuleSummary {
 }
 
 const emit = defineEmits<{ settled: [] }>()
+const createLink = useQuickCreateLinks()
 const visible = ref<SummaryModule[]>([])
+const journal = ref<Awaited<ReturnType<typeof readJournalSummary>>>()
 const planning = ref<PlanningData>()
 const practice = ref<PracticeData>()
 const wealth = ref<WealthSummary>()
@@ -79,6 +83,11 @@ const summaries = computed<Record<SummaryModule, ModuleSummary>>(() => {
   const lastMoment = moments.value?.moments[0]
 
   return {
+    // Whether it is written, and never what: others may see this page.
+    journal: !journal.value ? { description: t('summary.journal.unavailable') } : journal.value.written ? {
+      headline: t('summary.journal.written'),
+      description: t('summary.journal.month', { n: journal.value.monthCount }),
+    } : { headline: t('summary.journal.none'), description: t('summary.journal.start'), empty: true, to: createLink('journal') },
     dreams: goals ? {
       metric: { value: String(goals.dreams.length), label: t('summary.dreams.count') },
       headline: goals.dreams.length ? undefined : t('summary.dreams.none'),
@@ -200,6 +209,7 @@ async function loadSummaries() {
   // The settings only choose which cards show, so every module is read at the same time as them.
   const planningRead = settle(readPlanning(), (data) => { planning.value = data })
   const reads: Record<SummaryModule, Promise<string>> = {
+    journal: settle(readJournalSummary(), (data) => { journal.value = data }),
     dreams: planningRead,
     'annual-plan': planningRead,
     career: settle(readCareer(), (data) => { career.value = data }),

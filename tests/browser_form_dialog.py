@@ -168,6 +168,7 @@ class FormDialogBrowserTest(BrowserTest):
         page = self.page
         for path, label, field in (
             ("moments", "记录重要时刻", "时刻名称"),
+            ("journal", "写成功日记", "今日核心感受"),
             ("hobbies", "新建爱好", "爱好名称"),
             ("learning", "新建学习方向", "方向名称"),
             ("health", "安排运动", "运动项目"),
