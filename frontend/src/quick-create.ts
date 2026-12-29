@@ -10,6 +10,7 @@ const createQuery = { create: '1' }
 /** Offered by the + of the top bar and of the phone's tab bar. */
 export const quickCreateActions = [
   { label: 'quickCreate.action', icon: 'check', name: 'home' },
+  { label: 'quickCreate.journal', icon: 'journal', name: 'journal' },
   { label: 'quickCreate.annualGoal', icon: 'target', name: 'annual-plan' },
   { label: 'quickCreate.health', icon: 'health', name: 'health' },
   { label: 'quickCreate.moment', icon: 'star', name: 'moments' },

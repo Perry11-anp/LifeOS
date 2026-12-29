@@ -99,10 +99,14 @@ class BrowserCloudAuthTest(unittest.TestCase):
 
         logout_url = f"{origin}/api/auth/logout"
         mobile.route(logout_url, lambda route: route.fulfill(status=503))
+        drafts = "localStorage.getItem('lifeos:journal-drafts')"
+        mobile.evaluate("localStorage.setItem('lifeos:journal-drafts', JSON.stringify({ '2026-11-22': {} }))")
         revoke.tap()
         expect(device_settings.get_by_role("alert")).to_have_text("取消设备授权失败，请重试。")
+        self.assertIsNotNone(mobile.evaluate(drafts))
         mobile.unroute(logout_url)
         revoke.tap()
         expect(mobile.get_by_label("设备授权码", exact=True)).to_be_visible()
+        self.assertIsNone(mobile.evaluate(drafts))  # What was written stays on no device that was signed out.
         mobile.reload()
         expect(mobile.get_by_label("设备授权码", exact=True)).to_be_visible()

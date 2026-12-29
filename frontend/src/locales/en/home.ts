@@ -67,6 +67,13 @@ export default {
     },
   },
   summary: {
+    journal: {
+      written: 'Written today',
+      month: '{n} entry this month | {n} entries this month',
+      none: 'Nothing written today',
+      start: 'Write about today',
+      unavailable: 'The journal isn’t available',
+    },
     dreams: {
       count: 'dreams',
       none: 'No dreams yet',

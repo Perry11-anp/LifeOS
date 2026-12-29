@@ -1,6 +1,7 @@
 export default {
   nav: {
     home: '首页总览',
+    journal: '成功日记',
     dreams: '人生理想',
     'annual-plan': '年度计划',
     career: '事业发展',
@@ -35,6 +36,7 @@ export default {
   quickCreate: {
     title: '新建',
     action: '新增事项',
+    journal: '写成功日记',
     annualGoal: '新建年度目标',
     health: '添加健康记录',
     moment: '记录重要时刻',

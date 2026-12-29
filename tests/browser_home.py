@@ -8,7 +8,7 @@ from e2e_support import BrowserTest, pick_date
 
 
 NAVIGATION = [
-    "首页总览", "人生理想", "年度计划", "事业发展", "健康管理", "财富管理",
+    "首页总览", "成功日记", "人生理想", "年度计划", "事业发展", "健康管理", "财富管理",
     "刻意练习", "终身学习", "兴趣爱好", "重要时刻", "数据与设置",
 ]
 
@@ -56,7 +56,7 @@ class HomeBrowserTest(BrowserTest):
         page = self.page
         self.go("/")
         boards = self.region("板块入口")
-        expect(boards.get_by_role("heading", level=3)).to_have_count(9)
+        expect(boards.get_by_role("heading", level=3)).to_have_count(10)
         page.get_by_role("link", name="记健康数据").click()
         form = self.dialog("记录健康数据")
         form.get_by_label("体重（公斤）").fill("71.25")

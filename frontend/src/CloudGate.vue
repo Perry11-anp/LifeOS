@@ -8,6 +8,7 @@ import { Input } from './components/ui/input'
 import { Panel } from './components/ui/panel'
 import { t } from './i18n'
 import type { MessageKey } from './i18n'
+import { forgetJournalDrafts } from './journal-drafts'
 
 const state = ref<'checking' | 'signed-out' | 'signed-in' | 'unavailable'>('checking')
 const email = ref('')
@@ -87,6 +88,7 @@ async function logout() {
   try {
     const response = await fetch('/api/auth/logout', { method: 'POST' })
     if (!response.ok) throw new Error()
+    forgetJournalDrafts()
     state.value = 'signed-out'
     error.value = undefined
   } catch {

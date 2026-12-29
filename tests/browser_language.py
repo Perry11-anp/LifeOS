@@ -8,7 +8,7 @@ from e2e_support import PHONE, BrowserTest
 
 CHINESE = re.compile(r"[\u4e00-\u9fff]")
 PAGES = [
-    "/", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments",
+    "/", "/journal", "/dreams", "/annual-plan", "/career", "/health", "/wealth", "/practice", "/learning", "/hobbies", "/moments",
     "/settings", "/more",
 ]
 # Everything a person reads or hears on the page, without the name each language has for itself.
@@ -43,6 +43,8 @@ class LanguageBrowserTest(BrowserTest):
         hobby = self.create("hobbies", name="Painting")
         self.create("hobby-entries", hobbyId=hobby, name="Window", kind="work", date=day, rating=8)
         self.create("moments", title="First show", year=2026)
+        self.create("journal-entries", date="2026-10-31", feeling="Hopeful")
+        self.create("journal-entries", date=day, feeling="Calm", wins="Finished the report", hope="Sleep in", other="A quiet evening")
 
     def assert_english(self, page):
         self.assertEqual([text for text in page.evaluate(TEXTS) if CHINESE.search(text)], [])

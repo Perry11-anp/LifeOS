@@ -13,6 +13,7 @@ import MoreView from './views/MoreView.vue'
 import SettingsView from './views/SettingsView.vue'
 
 const lazyViews = {
+  journal: lazy(() => import('./views/JournalView.vue')),
   dreams: lazy(() => import('./views/DreamsView.vue')),
   'annual-plan': lazy(() => import('./views/AnnualPlanView.vue')),
   career: lazy(() => import('./views/CareerView.vue')),
