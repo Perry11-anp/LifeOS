@@ -64,6 +64,45 @@ class LibraryTests(unittest.TestCase):
         self.write("moments", {"goalId": other["id"]}, moment["id"])
         self.assertEqual(self.read("moments")["moments"], [{**corrected, "goalId": other["id"]}])
 
+    def test_journal_keeps_one_entry_a_day(self):
+        self.assertEqual(self.read("journal"), {"today": "2026-11-22", "entries": []})
+        first = self.write("journal-entries", {"date": "2026-11-22", "feeling": " 平静 ", "wins": "跑步\n读完一章"})
+        self.assertEqual(first, {
+            "id": first["id"], "date": "2026-11-22", "feeling": "平静", "wins": "跑步\n读完一章",
+            "event": "", "emotion": "", "need": "", "hope": "", "other": "",
+        })
+        earlier = self.write("journal-entries", {"date": "2026-10-31", "other": "只写了心事"})
+        with self.assertRaisesRegex(ApiError, "这一天已经写过日记"):
+            self.write("journal-entries", {"date": "2026-11-22", "feeling": "重复"})
+        with self.assertRaisesRegex(ApiError, "这一天已经写过日记"):
+            self.write("journal-entries", {"date": "2026-11-22"}, earlier["id"])
+        self.assertEqual(self.read("journal")["entries"], [first, earlier])
+
+        added = self.write("journal-entries", {"date": "2026-11-22", "hope": "早点睡"}, first["id"])
+        self.assertEqual(added, {**first, "hope": "早点睡"})
+        moved = self.write("journal-entries", {"date": "2026-11-01"}, earlier["id"])
+        self.assertEqual(self.read("journal")["entries"], [added, moved])
+        self.assertTrue(delete_library_record(self.path, "journal-entries", first["id"]))
+        self.assertEqual(self.read("journal")["entries"], [moved])
+
+    def test_journal_entry_needs_a_day_and_something_written(self):
+        for values in ({"feeling": "平静"}, {"date": "2026-11-22"}, {"date": "2026-11-22", "wins": " \n "},
+                       {"date": "2026-02-30", "wins": "跑步"}, {"date": "2026-11-22", "feeling": "字" * 201}):
+            with self.subTest(values=values), self.assertRaises(ApiError):
+                self.write("journal-entries", values)
+        entry = self.write("journal-entries", {"date": "2026-11-22", "feeling": "平静"})
+        with self.assertRaisesRegex(ApiError, "请至少写一项"):
+            self.write("journal-entries", {"feeling": ""}, entry["id"])
+        self.assertEqual(self.read("journal")["entries"], [entry])
+
+    def test_journal_summary_tells_only_whether_and_how_often(self):
+        self.assertEqual(self.read("journal-summary"), {"today": "2026-11-22", "written": False, "monthCount": 0})
+        for day in ("2025-11-22", "2026-10-31", "2026-11-01", "2026-11-21"):
+            self.write("journal-entries", {"date": day, "other": "不外露的内容"})
+        self.assertEqual(self.read("journal-summary"), {"today": "2026-11-22", "written": False, "monthCount": 2})
+        self.write("journal-entries", {"date": "2026-11-22", "feeling": "平静"})
+        self.assertEqual(self.read("journal-summary"), {"today": "2026-11-22", "written": True, "monthCount": 3})
+
     def test_invalid_image_keeps_existing_entry(self):
         hobby = self.write("hobbies", {"name": "绘画"})
         values = {"hobbyId": hobby["id"], "name": "素描", "kind": "work", "date": "2026-11-22"}

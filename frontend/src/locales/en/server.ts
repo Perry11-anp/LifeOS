@@ -3,6 +3,9 @@
 const fields: Record<string, string> = {
   下一步: 'Next step',
   下次改进点: 'Improve next time',
+  今日核心感受: 'Feeling of the day',
+  今日的成功小事: 'Small wins',
+  其他: 'Anything else',
   事项名称: 'To-do',
   交付成果: 'Deliverable',
   优先级: 'Priority',
@@ -13,10 +16,14 @@ const fields: Record<string, string> = {
   实现标准: 'What counts as done',
   年度目标名称: 'Goal',
   应用与成果: 'Put to use',
+  当时的感受: 'What I felt then',
+  情绪提醒的需要: 'What this feeling says I may need',
+  情绪觉察时刻: 'A moment that moved you',
   意义: 'What it means to you',
   成果单位: 'Unit',
   技能名称: 'Skill',
   文件名: 'File name',
+  明日小期待: 'Looking forward to tomorrow',
   时刻名称: 'Title',
   月度回顾: 'Review',
   月目标名称: 'Goal',
@@ -134,6 +141,10 @@ const messages: Record<string, string> = {
   '请选择书籍、课程或其他资料。': 'Choose book, course or other.',
   '请选择学习状态。': 'Choose a status.',
   '请选择活动或作品。': 'Choose activity or work.',
+
+  // Journal
+  '请至少写一项。': 'Write something in at least one field.',
+  '这一天已经写过日记，请打开那一篇补写。': 'This day has an entry already. Open that one to add to it.',
 
   // Settings
   '排序设置无效。': 'This order is not valid.',

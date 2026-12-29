@@ -8,7 +8,7 @@ from .database import PAGE_TABLES, connect
 
 
 SUMMARY_MODULES = (
-    "dreams", "annual-plan", "career", "health", "wealth", "practice", "learning", "hobbies", "moments",
+    "journal", "dreams", "annual-plan", "career", "health", "wealth", "practice", "learning", "hobbies", "moments",
 )
 SUMMARY_KEY = "homeSummaries"
 VIEW_PREFIX = "view:"
