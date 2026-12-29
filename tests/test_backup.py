@@ -59,6 +59,7 @@ def seed_records(path):
         database.execute("INSERT INTO attachments VALUES (15,'测试图.gif','image/gif',?,?)", (
             IMAGE, hashlib.sha256(IMAGE).hexdigest(),
         ))
+        database.execute("INSERT INTO journal_entries(id,occurred_on,feeling,other) VALUES (16,'2026-11-22','平静','心事')")
 
 
 class BackupTests(unittest.TestCase):
@@ -113,6 +114,8 @@ class BackupTests(unittest.TestCase):
                 planning = request(self.target, "GET", "/api/planning?year=2026")[1]
                 self.assertEqual((planning["annualGoals"][0]["dreamId"], planning["monthGoals"][0]["annualGoalId"],
                                   planning["actions"][0]["monthGoalId"]), (10, 11, 12))
+                (entry,) = request(self.target, "GET", "/api/journal")[1]["entries"]
+                self.assertEqual((entry["id"], entry["date"], entry["feeling"], entry["other"]), (16, "2026-11-22", "平静", "心事"))
                 with closing(connect(self.target.database_path)) as database:
                     self.assertEqual(database.execute("SELECT content FROM attachments").fetchone()[0], IMAGE)
                     self.assertEqual(database.execute("SELECT COUNT(*) FROM actions").fetchone()[0], 1)
@@ -169,18 +172,22 @@ class BackupTests(unittest.TestCase):
         self.assertEqual(self.restore(data, token)[0], 200)
 
     def test_restores_compatible_earlier_snapshot(self):
-        with patch("backend.database.MIGRATIONS", MIGRATIONS[:2]):
-            previous = initialize_database(self.root / "previous")
-        with closing(connect(previous)) as source, source:
-            source.execute("INSERT INTO actions(title,scheduled_date) VALUES ('旧资料','2026-11-22')")
-        export_dir = self.root / "earlier"
-        export_dir.mkdir()
-        archive = export_dir / "earlier.lifeos"
-        export_backup(previous, archive)
-        data = archive.read_bytes()
-        self.assertEqual(self.restore(data, self.preview(data))[0], 200)
-        self.assertEqual(request(self.target, "GET", "/api/actions?date=2026-11-22")[1]["actions"][0]["title"], "旧资料")
-        self.assertEqual(request(self.target, "GET", "/api/settings")[0], 200)
+        for version in (2, 11):
+            with self.subTest(version=version):
+                with patch("backend.database.MIGRATIONS", MIGRATIONS[:version]):
+                    previous = initialize_database(self.root / f"previous-{version}")
+                with closing(connect(previous)) as source, source:
+                    source.execute("INSERT INTO actions(title,scheduled_date) VALUES (?,'2026-11-22')", (f"旧资料 {version}",))
+                export_dir = self.root / f"earlier-{version}"
+                export_dir.mkdir()
+                archive = export_dir / "earlier.lifeos"
+                export_backup(previous, archive)
+                data = archive.read_bytes()
+                self.assertEqual(self.restore(data, self.preview(data))[0], 200)
+                (action,) = request(self.target, "GET", "/api/actions?date=2026-11-22")[1]["actions"]
+                self.assertEqual(action["title"], f"旧资料 {version}")
+                self.assertEqual(request(self.target, "GET", "/api/settings")[0], 200)
+                self.assertEqual(request(self.target, "GET", "/api/journal")[1]["entries"], [])
 
     def test_reset_requires_confirmation_and_exported_backup_can_restore_all_records(self):
         endpoint = "/api/settings/reset"

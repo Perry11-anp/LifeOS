@@ -319,6 +319,23 @@ MIGRATIONS = (
             for resource, table in PAGE_TABLES.items()
         ),
     ),
+    (
+        """
+        CREATE TABLE journal_entries (
+            id INTEGER PRIMARY KEY,
+            occurred_on TEXT NOT NULL UNIQUE,
+            feeling TEXT NOT NULL DEFAULT '',
+            wins TEXT NOT NULL DEFAULT '',
+            event TEXT NOT NULL DEFAULT '',
+            emotion TEXT NOT NULL DEFAULT '',
+            need TEXT NOT NULL DEFAULT '',
+            hope TEXT NOT NULL DEFAULT '',
+            other TEXT NOT NULL DEFAULT ''
+        )
+        """,
+        # Boards chosen before the journal existed could not name it; it starts out shown, like every board.
+        "UPDATE settings SET value = json_insert(value, '$[#]', 'journal') WHERE key = 'homeSummaries'",
+    ),
 )
 
 ACTION_SELECT = """

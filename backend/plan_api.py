@@ -24,7 +24,7 @@ from .database import add_action, get_action, list_actions, update_action
 from .action_links import link_options, save_action_link
 from .career import career_snapshot, delete_career_record, save_communication, save_contact, save_project, save_project_todo
 from .health import day_activities, delete_health_record, health_snapshot, save_health_record, save_occurrence, save_schedule
-from .library import delete_library_record, library_snapshot, save_library_record
+from .library import delete_library_record, journal_summary, library_snapshot, save_library_record
 from .planning import delete_planning_record, planning_snapshot, practice_snapshot, save_record
 from .wealth import delete_wealth_record, month_end_review, save_cash_flow, save_item, save_review, wealth_snapshot, wealth_summary
 
@@ -70,7 +70,7 @@ CAREER_WRITES = {
     "career-communications": save_communication,
 }
 HEALTH_WRITES = {"health-records": save_health_record, "health-schedules": save_schedule}
-LIBRARY_WRITES = {"learning-directions", "learning-resources", "hobbies", "hobby-entries", "moments"}
+LIBRARY_WRITES = {"learning-directions", "learning-resources", "hobbies", "hobby-entries", "moments", "journal-entries"}
 DELETE_HANDLERS = {
     **dict.fromkeys(("actions", *RECORDS), delete_planning_record),
     **dict.fromkeys(CAREER_WRITES, delete_career_record),
@@ -206,8 +206,10 @@ def read_resource(database_path: Path, today: date, path: str, query: str) -> di
             requested = query_choice(query, "date")
             selected = today if requested is None else date.fromisoformat(calendar_date(requested))
             return health_snapshot(database_path, today, selected)
-        if resource in ("learning", "hobbies", "moments"):
+        if resource in ("learning", "hobbies", "moments", "journal"):
             return library_snapshot(database_path, today, resource)
+        if resource == "journal-summary":
+            return journal_summary(database_path, today)
     raise not_found()
 
 

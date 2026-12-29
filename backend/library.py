@@ -75,6 +75,13 @@ MOMENT_FIELDS = {
     "title": partial(title, name="时刻名称"), "year": calendar_year, "date": nullable(calendar_date),
     "significance": partial(text, name="意义", maximum=8000), "goalId": nullable(identifier),
 }
+JOURNAL_FIELDS = {
+    "date": calendar_date,
+    "feeling": partial(text, name="今日核心感受", maximum=200, single_line=True),
+    "wins": partial(text, name="今日的成功小事"), "event": partial(text, name="情绪觉察时刻"),
+    "emotion": partial(text, name="当时的感受"), "need": partial(text, name="情绪提醒的需要"),
+    "hope": partial(text, name="明日小期待"), "other": partial(text, name="其他", maximum=8000),
+}
 
 COLUMNS = {
     "learning_directions": {"name": "name", "description": "description"},
@@ -91,16 +98,19 @@ COLUMNS = {
         "title": "title", "year": "year", "date": "occurred_on",
         "significance": "significance", "goalId": "annual_goal_id",
     },
+    "journal_entries": {"date": "occurred_on", **{field: field for field in JOURNAL_FIELDS if field != "date"}},
 }
 VALIDATORS = {
     "learning_directions": PARENT_FIELDS, "hobbies": PARENT_FIELDS,
     "learning_resources": LEARNING_FIELDS, "hobby_entries": HOBBY_FIELDS, "moments": MOMENT_FIELDS,
+    "journal_entries": JOURNAL_FIELDS,
 }
 REQUIRED = {
     "learning_directions": ("name",), "hobbies": ("name",),
     "learning_resources": ("directionId", "name", "kind", "status"),
     "hobby_entries": ("hobbyId", "name", "kind", "date"),
     "moments": ("title", "year"),
+    "journal_entries": ("date",),
 }
 
 
@@ -124,6 +134,10 @@ def library_snapshot(path: Path, today: date, module: str) -> dict:
                 "entries": records(connection, "hobby_entries", "ORDER BY occurred_on DESC, id DESC"),
                 "actions": read_actions(connection, "a.kind = 'hobby'"),
             }
+        if module == "journal":
+            return {
+                "today": today.isoformat(), "entries": records(connection, "journal_entries", "ORDER BY occurred_on DESC"),
+            }
         goals = [dict(row) for row in connection.execute("""
             SELECT id, title, year, CASE WHEN target IS NULL THEN completed ELSE achieved >= target END AS completed
             FROM annual_goals ORDER BY year DESC, id
@@ -132,6 +146,25 @@ def library_snapshot(path: Path, today: date, module: str) -> dict:
             "today": today.isoformat(), "goals": [{**goal, "completed": bool(goal["completed"])} for goal in goals],
             "moments": records(connection, "moments", "ORDER BY year DESC, occurred_on DESC, id DESC"),
         }
+
+
+def journal_summary(path: Path, today: date) -> dict:
+    """What the home page shows of the journal: whether today is written, and nothing of what was written."""
+    with closing(connect(path)) as connection:
+        written, month_count = connection.execute(
+            "SELECT count(*) FILTER (WHERE occurred_on = ?), count(*) FROM journal_entries WHERE substr(occurred_on, 1, 7) = ?",
+            (today.isoformat(), today.isoformat()[:7]),
+        ).fetchone()
+    return {"today": today.isoformat(), "written": bool(written), "monthCount": month_count}
+
+
+def validate_journal_entry(connection, fields, previous):
+    values = {**(previous or {}), **fields}
+    if not any(values.get(field) for field in JOURNAL_FIELDS if field != "date"):
+        raise invalid("请至少写一项。")
+    same_day = connection.execute("SELECT id FROM journal_entries WHERE occurred_on = ?", (values["date"],)).fetchone()
+    if same_day and same_day["id"] != (previous or {}).get("id"):
+        raise invalid("这一天已经写过日记，请打开那一篇补写。")
 
 
 def validate_moment(connection, fields, previous):
@@ -163,6 +196,8 @@ def save_library_record(path: Path, resource: str, payload: dict, record_id: int
             require_reference(connection, "hobbies", fields["hobbyId"], "找不到关联的爱好。")
         if table == "moments":
             validate_moment(connection, fields, previous)
+        if table == "journal_entries":
+            validate_journal_entry(connection, fields, previous)
         obsolete = None
         if "image" in fields:
             image = fields.pop("image")

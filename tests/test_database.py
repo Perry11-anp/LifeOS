@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from backend.database import MIGRATIONS, add_action, connect, initialize_database, list_actions
+from backend.settings import SUMMARY_MODULES, read_settings
 
 
 class DatabaseTests(unittest.TestCase):
@@ -34,6 +35,22 @@ class DatabaseTests(unittest.TestCase):
         with closing(connect(database)) as connection:
             goal = connection.execute("SELECT title, priority FROM annual_goals").fetchone()
             self.assertEqual(tuple(goal), ("Existing", ""))
+
+    def test_boards_chosen_before_the_journal_gain_it_on_upgrade(self):
+        for name, stored, expected in (
+            ("chosen", '["dreams", "health"]', ["dreams", "health", "journal"]), ("none", "[]", ["journal"]), ("default", None, None),
+        ):
+            with self.subTest(name=name):
+                data_dir = self.database_path.parent / name
+                with patch("backend.database.MIGRATIONS", MIGRATIONS[:11]):
+                    database = initialize_database(data_dir)
+                action = add_action(database, "取快递", self.day)
+                if stored:
+                    with closing(connect(database)) as connection, connection:
+                        connection.execute("INSERT INTO settings VALUES ('homeSummaries', ?)", (stored,))
+                initialize_database(data_dir)
+                self.assertEqual(list_actions(database, self.day), [action])
+                self.assertEqual(read_settings(database)["homeSummaries"], expected or list(SUMMARY_MODULES))
 
     def test_upgrade_applies_next_migration_and_keeps_existing_actions(self):
         action = add_action(self.database_path, "取快递", self.day)
